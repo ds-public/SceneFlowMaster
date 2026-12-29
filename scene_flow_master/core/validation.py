@@ -14,9 +14,9 @@ CONTROLS = {"Button", "TabButton", "CheckBox", "RadioButton", "Slider", "TextInp
 LEAVES = {"GoToScreen", "GoBack", "Quit"}
 
 
-def validate(model):
-    """(エラー, 警告, 抑制した警告) を返す。"""
-    errors, warnings = [], []
+def validate(model, more=()):
+    """(エラー, 警告, 抑制した警告) を返す。more は、配置と描画で見つけた警告。"""
+    errors, warnings = [], list(more)
     for document in model.documents():
         errors += _references(model, document)
         if document.id is not None:
@@ -27,6 +27,7 @@ def validate(model):
         errors.append(Problem("START_SCREEN_NOT_SET", "最初のスクリーンが決まっていません。", **model.project.place, path="startScreen"))
     flows = {name: screen_transitions(model, name) for name, item in model.scenes.items() if item.kind == "Screen"}
     errors += _dialogs(model)
+    errors += _font_sizes(model)
     warnings += _buttons(model)
     warnings += _movement(model, start, flows)
     warnings += _provisional(model)
@@ -213,6 +214,28 @@ def _movement(model, start, flows):
                 if move.action == "GoBack":
                     yield Problem("BACK_WITHOUT_HISTORY", f"スクリーン {screen} では、戻る先がないことがあります。",
                                   **model.scenes[move.scene].place, **({} if move.element is None else dict(element=move.element)))
+
+
+def _font_sizes(model):
+    """ビットマップ系のフォントは、基準の大きさの整数倍だけで使える。"""
+    default = model.project.data["font"]
+
+    def wrong(name, size):
+        font = model.assets.data["assets"].get(name)
+        return font and font["kind"] == "Font" and font["render"] == "Bitmap" and size % font["baseSize"]
+
+    def problem(name, size, place):
+        base = model.assets.data["assets"][name]["baseSize"]
+        return Problem("INVALID_VALUE", f"{name} の文字の大きさは、{base} の整数倍にしてください。", **place, value=size)
+    if wrong(default["asset"], default["size"]):
+        yield problem(default["asset"], default["size"], model.project.place | dict(path="font.size"))
+    for document in (*model.scenes.values(), *model.components.values()):
+        for _, element in elements(document):
+            text = element.get("text")
+            if text and (text["font"] or text["size"]):
+                name, size = text["font"] or default["asset"], text["size"] or default["size"]
+                if wrong(name, size):
+                    yield problem(name, size, document.place | dict(element=element["id"], path="text.size"))
 
 
 def _provisional(model):

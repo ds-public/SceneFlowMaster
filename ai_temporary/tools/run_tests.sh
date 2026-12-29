@@ -1,13 +1,22 @@
 #!/bin/sh
-# 試験をファイルごとに分け、同時に実行する。1 つでも失敗すれば 1 を返す。
+# 試験をファイルごとに分け、同時に実行する。時間のかかるファイルは、さらに分ける。1 つでも失敗すれば 1 を返す。
 cd "$(dirname "$0")/../.." || exit 1
 out=ai_temporary/test_logs
 mkdir -p "$out"
 pids=
 for file in ai_temporary/tests/test_*.py; do
 	name=$(basename "$file" .py)
-	.venv/Scripts/python.exe -m pytest -q "$file" > "$out/$name.log" 2>&1 &
-	pids="$pids $!:$name"
+	case $name in
+		test_operations | test_saving) whole=4 ;;
+		*) whole=1 ;;
+	esac
+	part=1
+	while [ $part -le $whole ]; do
+		log=$name-$part
+		.venv/Scripts/python.exe -m pytest -q "$file" --part "$part/$whole" > "$out/$log.log" 2>&1 &
+		pids="$pids $!:$log"
+		part=$((part + 1))
+	done
 done
 failed=0
 for item in $pids; do

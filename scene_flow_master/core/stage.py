@@ -1,0 +1,227 @@
+"""シーンを、描く順に並べた部品に展開する。自動の整列、再利用する部品、リストの項目を含む。
+
+プレビューが変える内容は live で渡す。キーは部品の名前で、値は次の項目を持てる。
+- states: 加える状態。values: 置き換える項目。scroll: 動かした量（右と下が正）
+- tween: position、rotation、scale、opacity、color
+部品の名前は、シーンの部品では ID、再利用する部品の中では 親/ID、リストの項目では 親#番号/ID とする。
+"""
+
+import copy
+from dataclasses import dataclass, field
+
+from . import layout
+from .looks import look
+
+SELECTED = dict(TabButton="selected", RadioButton="selected", CheckBox="checked")
+# スクロールバーの太さ
+BAR = 4
+
+
+@dataclass(eq=False)
+class Node:
+    key: str
+    element: dict
+    size: tuple
+    matrix: tuple
+    look: dict
+    opacity: float
+    enabled: bool
+    # 切り抜く範囲。(行列, 大きさ) の組
+    clips: tuple = ()
+    parent: "Node | None" = None
+    path: tuple = ()
+    children: list = field(default_factory=list)
+    # 親の整列で位置が決まるか、スクロールする内容の中か、シーンに直接置いたものか
+    arranged: bool = False
+    scrolled: bool = False
+    direct: bool = True
+    content: tuple | None = None
+    offset: tuple = (0.0, 0.0)
+    # 子を置く (行列, 広さ)
+    inner: tuple = ()
+    colors: tuple = ()
+
+    def walk(self):
+        yield self
+        for child in self.children:
+            yield from child.walk()
+
+
+def shown_values(element):
+    """見本の値を、表示する項目に当てはめた部品。"""
+    data = element["data"]
+    if data is None or data["sample"] is None:
+        return element
+    value, kind = data["sample"], element["type"]
+    text = data["format"].replace("{value}", str(value))
+    if isinstance(value, bool):
+        return element | {SELECTED[kind]: value} if kind in SELECTED else element
+    if "text" in element:
+        return element | dict(text=element["text"] | dict(value=text))
+    if kind == "Image" and data["valueType"] == "Image":
+        return element | dict(image=value)
+    if kind in ("Slider", "ProgressBar") and data["valueType"] in ("Integer", "Number"):
+        return element | dict(value=min(max(value, element["min"]), element["max"]))
+    if kind == "TextInput":
+        return element | dict(value=text)
+    return element
+
+
+def filled_component(component, values):
+    """公開した項目に値を入れた、根の部品。"""
+    root = copy.deepcopy(component.data["root"])
+    found = {}
+
+    def collect(element):
+        found[element["id"]] = element
+        for child in element.get("children", ()):
+            collect(child)
+    collect(root)
+    for name, value in values.items():
+        item = component.data["properties"].get(name)
+        if item is None or value is None or item["element"] not in found:
+            continue
+        target = found[item["element"]]
+        *parents, last = item["path"].split(".")
+        for part in parents:
+            target = target[part]
+        target[last] = item["format"].replace("{value}", str(value)) if isinstance(target[last], str) and item["valueType"] != "Image" else value
+        # 置いた側の値を、部品の見本より優先する
+        if item["path"] in ("text.value", "value", "image", "checked"):
+            found[item["element"]]["data"] = None
+    return root
+
+
+class Stage:
+    """1 つの文書を、area の広さに展開したもの。nodes は、シーンの直下の部品。hidden なら、表示しない部品も含める。"""
+
+    def __init__(self, model, document, area, live=None, hidden=False):
+        self.model, self.document, self.live, self.hidden = model, document, live or {}, hidden
+        self.area = tuple(map(float, area))
+        self.matrix = layout.IDENTITY
+        data = document.data
+        if document.kind == "Toast":
+            rect = layout.numbers(data["rect"])
+            size = layout.size_of(rect, self.area)
+            self.matrix, self.area = layout.local(rect, size, layout.origin_of(rect, self.area)), size
+        if document.kind == "Component":
+            root = layout.numbers(data["root"]["rect"])
+            self.area = tuple(max(0.0, value) for value in root["sizeDelta"])
+            self.nodes = [self._node(data["root"], ("root",), None, "", self.matrix, self.area, whole=True)]
+        else:
+            self.nodes = [node for index, element in enumerate(data["elements"])
+                          if (node := self._node(element, ("elements", index), None, "", self.matrix, self.area))]
+
+    def walk(self):
+        for node in self.nodes:
+            yield from node.walk()
+
+    def _node(self, element, path, parent, prefix, matrix, area, box=None, whole=False, states=frozenset(), direct=True):
+        """部品を展開する。表示しなければ None。
+
+        box は、整列で決まった左下の位置と大きさ。whole なら、親の全体に広げる。
+        """
+        key = prefix + element["id"]
+        live = self.live.get(key, {})
+        if "values" in live:
+            element = element | live["values"]
+        if not element["visible"] and not self.hidden:
+            return None
+        element = shown_values(element)
+        enabled = element["enabled"] and (parent is None or parent.enabled) and "Disabled" not in states
+        states = set(states) | set(live.get("states", ()))
+        if not enabled:
+            states.add("Disabled")
+        own = states | {"Selected"} if element.get(SELECTED.get(element["type"])) else states
+        shape = look(self.model, element, own)
+        rect = layout.numbers(element["rect"])
+        if whole:
+            size, origin = area, [p * a for p, a in zip(rect["pivot"], area)]
+            rect |= dict(rotation=0.0, scale=[1.0, 1.0])
+        elif box:
+            size = box[1]
+            origin = [b + p * s for b, p, s in zip(box[0], rect["pivot"], size)]
+        else:
+            size, origin = layout.size_of(rect, area), layout.origin_of(rect, area)
+        tween = live.get("tween", {})
+        origin = [o + t for o, t in zip(origin, tween.get("position", (0, 0)))]
+        rect["rotation"] += tween.get("rotation", 0)
+        rect["scale"] = [s * t * float(shape["scale"]) for s, t in zip(rect["scale"], tween.get("scale", (1, 1)))]
+        opacity = float(element["opacity"]) * float(shape["opacity"]) * tween.get("opacity", 1) * (parent.opacity if parent else 1)
+        colors = (parent.colors if parent else ()) + ((tween["color"],) if "color" in tween else ())
+        clips = parent.clips if parent else ()
+        if parent is not None and parent.content is not None:
+            clips += ((parent.matrix, parent.size),)
+        node = Node(key, element, size, layout.multiply(matrix, layout.local(rect, size, origin)), shape, opacity, enabled, clips,
+                    parent, path, arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
+        self._children(node, states, live)
+        return node
+
+    def _children(self, node, states, live):
+        element, kind = node.element, node.element["type"]
+        prefix = node.key + "/" if kind in ("Component", "ListView") else node.key.rpartition("/")[0]
+        if prefix and not prefix.endswith("/"):
+            prefix += "/"
+        if kind == "Component":
+            component = self.model.components.get(element["component"])
+            if component:
+                root = filled_component(component, element["overrides"])
+                child = self._node(root, node.path, node, prefix, node.matrix, node.size, whole=True, states=states, direct=False)
+                node.children = [child] if child else []
+        elif kind == "ListView":
+            self._items(node, live, states)
+        elif kind in ("Panel", "ScrollArea"):
+            matrix, area = node.matrix, node.size
+            if kind == "ScrollArea":
+                node.content = tuple(map(float, element["contentSize"]))
+                matrix, area = self._scrolled(node, live), node.content
+            node.inner = matrix, area
+            # 状態は、再利用する部品とリストの項目の中だけで、子孫に及ぶ
+            inner = frozenset(states if not node.direct else ())
+            places = self._arranged(node) if element.get("arrange", "None") != "None" else {}
+            for index, item in enumerate(element["children"]):
+                child = self._node(item, (*node.path, "children", index), node, prefix, matrix, area, places.get(index), states=inner, direct=node.direct)
+                if child:
+                    node.children.append(child)
+
+    def _arranged(self, node):
+        element = node.element
+        shown = [(index, tuple(max(0.0, float(value)) for value in item["rect"]["sizeDelta"]))
+                 for index, item in enumerate(element["children"]) if item["visible"]]
+        found = layout.arrange(element["arrange"], [size for _, size in shown], node.size, [float(v) for v in element["padding"]],
+                               [float(v) for v in element["spacing"]], element["columns"], element["childAlign"])
+        return {index: (at, size) for (index, size), at in zip(shown, found)}
+
+    def _scrolled(self, node, live):
+        """スクロールする内容の行列。動かしていなければ、内容の左上を部品の左上に合わせる。"""
+        most = [max(0.0, content - size) for content, size in zip(node.content, node.size)]
+        node.offset = tuple(min(max(0.0, float(value)), limit) for value, limit in zip(live.get("scroll", (0, 0)), most))
+        move = -node.offset[0], node.size[1] - node.content[1] + node.offset[1]
+        return layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, *move))
+
+    def _items(self, node, live, states):
+        element = node.element
+        component = self.model.components.get(element["itemComponent"])
+        node.content = node.size
+        if component is None:
+            return
+        size = tuple(max(0.0, float(value)) for value in component.data["root"]["rect"]["sizeDelta"])
+        left, bottom, right, top = (float(value) for value in element["padding"])
+        gap, lines, count = [float(value) for value in element["spacing"]], element["columns"], len(element["sampleItems"])
+        vertical = element["direction"] == "Vertical"
+        rows = -(-count // lines)
+        across, down = (min(lines, count), rows) if vertical else (rows, min(lines, count))
+        node.content = tuple(before + after + number * length + max(0, number - 1) * space for before, after, number, length, space in
+                             ((left, right, across, size[0], gap[0]), (bottom, top, down, size[1], gap[1])))
+        matrix = self._scrolled(node, live)
+        for index, item in enumerate(element["sampleItems"]):
+            row, column = divmod(index, lines) if vertical else divmod(index, lines)[::-1]
+            at = left + column * (size[0] + gap[0]), node.content[1] - top - size[1] - row * (size[1] + gap[1])
+            key = f"{node.key}#{index}"
+            extra = set() if item["state"] == "Normal" else {item["state"]}
+            extra |= set(states & {"Disabled"}) | set(self.live.get(key, {}).get("states", ()))
+            root = filled_component(component, item["values"])
+            child = self._node(root, (*node.path, "sampleItems", index), node, key + "/", layout.multiply(matrix, (1.0, 0.0, 0.0, 1.0, *at)), size,
+                               whole=True, states=frozenset(extra), direct=False)
+            if child:
+                node.children.append(child)

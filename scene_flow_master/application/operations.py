@@ -8,6 +8,7 @@ import copy
 from ..adapters import json_io
 from ..core.model import Document, elements
 from ..core.problem import Problem, Problems
+from . import arranging
 from .editing import FOLDERS, Key, merge
 
 OPERATIONS = {}
@@ -438,6 +439,8 @@ def move_element(edit, item):
     edit.guard(document, path)
     target = edit.scene(item["toScene"]) if "toScene" in item else document
     parent = item.get("parent") if target is not document or "parent" in item else _parent(edit, document, path)
+    keep = item.get("keepPosition", True) and (target is not document or parent != _parent(edit, document, path))
+    old = arranging.node(edit, document, item["id"]) if keep else None
     if target is document:
         if parent in {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}:
             raise edit.problem("INVALID_VALUE", "自分の子孫の中へは、動かせません。", document, element=item["id"])
@@ -448,7 +451,55 @@ def move_element(edit, item):
         _drop_suppressed(document, gone)
         edit.siblings(document, path).remove(element)
         edit.rename_inside(element, target)
-    _put(edit, target, parent, item.get("index"), element)
+    path = _put(edit, target, parent, item.get("index"), element)
+    if keep:
+        arranging.keep(edit, target, element, old)
+        edit.check(target, path)
+
+
+def _movable(edit, document, ids):
+    """位置を変える部品。自動で整列する部品と、親子の関係にある組は、動かせない。"""
+    paths = {}
+    for id in ids:
+        paths[id] = path = edit.find(document, id)[0]
+        edit.guard(document, path)
+        if path == ("root",):
+            raise edit.problem("INVALID_VALUE", "再利用する部品の根は、動かせません。", document, element=id)
+    for id, path in paths.items():
+        if any(other != path and path[:len(other)] == other for other in paths.values()):
+            raise edit.problem("INVALID_VALUE", f"{id} の親も指定されています。", document, element=id)
+    stage = edit.stage(document)
+    nodes = [arranging.found(stage, id) for id in ids]
+    for node in nodes:
+        if node.arranged:
+            raise edit.problem("INVALID_VALUE", f"{node.key} の位置は、親が自動で整列しています。", document, element=node.key)
+    return stage, nodes
+
+
+@operation
+def align_elements(edit, item):
+    document = edit.owner(item)
+    arranging.align(edit, document, *_movable(edit, document, item["ids"]), item["mode"])
+
+
+@operation
+def distribute_elements(edit, item):
+    document = edit.owner(item)
+    if "spacing" not in item and len(item["ids"]) < 3:
+        raise edit.problem("INVALID_VALUE", "spacing を省く場合は、3 つ以上を指定してください。", document)
+    arranging.distribute(edit, document, *_movable(edit, document, item["ids"]), item["mode"], item.get("spacing"))
+
+
+@operation
+def set_anchor(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    edit.guard(document, path)
+    old = arranging.node(edit, document, item["id"]) if item.get("keepPosition", True) else None
+    element["rect"] |= {key: item[key] for key in ("anchorMin", "anchorMax", "pivot") if key in item}
+    if old and not old.arranged and path != ("root",):
+        arranging.keep(edit, document, element, old)
+    edit.check(document, path)
 
 
 @operation

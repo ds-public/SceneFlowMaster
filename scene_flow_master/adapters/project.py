@@ -73,9 +73,13 @@ class Project:
             raise Problems(self.problems)
         self._unused_files()
         self.revision = revision(self.files)
+        # シーンのほかがすべて同じなら、変更前に作った素材と、シーンごとの結果を引き継ぐ
+        self.shared = revision({file: value for file, value in self.files.items() if not file.startswith("Scenes/")})
+        same = base is not None and base.shared == self.shared
+        self.painter, self.looked = (base.painter, base.looked) if same else (None, {})
         self.base = None
 
-    def _bytes(self, file):
+    def bytes(self, file):
         """変更を反映した内容。なければ None。"""
         return self.changes[file] if file in self.changes else content(self.root / file)
 
@@ -94,7 +98,7 @@ class Project:
     def _read(self, file, kind, id=None, missing=None):
         """検査を通った文書。問題があれば記録して None を返す。"""
         try:
-            raw = self._bytes(file)
+            raw = self.bytes(file)
         except OSError as exc:
             self.problems.append(Problem("READ_FAILED", f"{file} を読み込めません。{exc.strerror}", file=file))
             return None
@@ -140,13 +144,17 @@ class Project:
             self.unknown += [f"Scenes/{path.name}" + "/" * path.is_dir() for path in sorted(scenes.iterdir())
                              if f"Scenes/{path.name}" not in FOLDERS]
         known = asset_paths(self.model.assets.data)
+        for file in sorted(known):
+            try:
+                raw = self.bytes(file)
+            except OSError:
+                continue  # 読めないことは、素材の検証で示す
+            if raw is not None:
+                self.files[file] = digest(raw)
         for path in sorted((self.root / "Assets").rglob("*")):
             file = path.relative_to(self.root).as_posix()
-            if path.is_file() and self.changes.get(file, b"") is not None:
-                if file in known:
-                    self.files[file] = digest(path.read_bytes())
-                else:
-                    self.unknown.append(file)
+            if path.is_file() and file not in known and self.changes.get(file, b"") is not None:
+                self.unknown.append(file)
 
     def saved(self, document):
         """保存する形の内容。既定値と同じ項目を省く。"""

@@ -12,6 +12,7 @@ from ..core.ids import check_id
 from ..core.model import SCENE_KINDS, Document, Model, elements
 from ..core.problem import Problem, Problems
 from ..core.references import all_references
+from ..core.stage import Stage
 
 FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Component": "Components"}
 
@@ -61,6 +62,8 @@ class Edit:
                            {name: copied(item) for name, item in old.components.items()},
                            copied(old.styles), copied(old.assets), copied(old.view), old.schemas)
         self.renamed, self.confirmations, self.operation = [], [], None
+        # 新しく置く素材のファイル
+        self.assets = {}
 
     # ---- 問題の報告
 
@@ -130,6 +133,17 @@ class Edit:
         for item in walk(element):
             if item.get("locked"):
                 raise self.problem("ELEMENT_LOCKED", f"{item['id']} はロックされています。", document, element=item["id"])
+
+    # ---- 配置
+
+    def stage(self, document):
+        """初期の広さで展開した、今の配置。"""
+        def filled(item):
+            return Document(item.kind, item.file, json_io.filled(item.kind, item.data), item.id)
+        model = self.model
+        shown = Model(filled(model.project), {}, {name: filled(item) for name, item in model.components.items()},
+                      filled(model.styles), filled(model.assets), None, model.schemas)
+        return Stage(shown, filled(document), shown.project.data["resolution"]["size"], hidden=True)
 
     # ---- 参照
 
@@ -237,7 +251,7 @@ class Edit:
                               f"もう一度変えてください。{same[file.casefold()]} → {file}", file=file)
         # 登録を外した素材は、ファイルも消す
         unused = asset_paths(self.project.saved(self.project.model.assets)) - asset_paths(self.model.assets.data)
-        return result | {file: None for file in sorted(gone | unused) if file in self.project.files}
+        return result | {file: None for file in sorted(gone | unused) if file in self.project.files} | self.assets
 
     def finish(self):
         """(書き込む内容, 変更後のプロジェクト) を返す。"""

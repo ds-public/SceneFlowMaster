@@ -3,14 +3,17 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from io import BytesIO
 import re
 import sys
 
 from .. import VERSION
 from ..adapters import json_io, work
 from ..adapters.project import find_project
-from ..application import queries, saving
+from ..adapters.files import replace
+from ..application import importing, queries, rendering, saving
 from ..application.operations import OPERATIONS
+from ..core.looks import STATES
 from ..core.problem import Problem, Problems
 
 COMMON = {
@@ -105,6 +108,61 @@ def validate(project, args, warnings):
     return data
 
 
+def border(text):
+    """左、下、右、上の順の四辺。"""
+    if not re.fullmatch(r"\d+(,\d+){3}", text):
+        raise Problem("INVALID_ARGUMENT", f"四辺は、8,8,8,8 のように、左、下、右、上の順で指定してください。{text}", value=text)
+    return [int(value) for value in text.split(",")]
+
+
+def names(text):
+    """カンマで区切った ID。空文字なら、なしとする。"""
+    return [name.strip() for name in text.split(",") if name.strip()]
+
+
+def import_files(args, warnings):
+    root, kind = located(args), importing.KINDS[args.kind]
+    values = dict(provisional=not args.final)
+    if kind != "Image" and args.border:
+        raise Problem("INVALID_ARGUMENT", "--border は、画像だけで指定できます。")
+    if kind != "Font" and (args.base_size or args.license):
+        raise Problem("INVALID_ARGUMENT", "--base-size と --license は、フォントだけで指定できます。")
+    if args.border:
+        values["border"] = args.border
+    if args.base_size:
+        values |= dict(render="Bitmap", baseSize=args.base_size)
+    items = importing.load(args.files, kind, args.id)
+    license = importing.read(args.license) if args.license else None
+    return saving.change(root, lambda edit: importing.add(edit, items, kind, values, license), warnings, "import",
+                         args.message, **choices(args))
+
+
+def render(project, args, warnings):
+    scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.toasts, args.screen)
+    focus = scenery.add_state(args.focus, "Focused") if args.focus else None
+    hover = scenery.add_state(args.hover, "Hover") if args.hover else None
+    if args.press:
+        scenery.add_state(args.press, "Pressed")
+    for item in args.state:
+        name, _, state = item.rpartition("=")
+        if state not in STATES or not name:
+            raise Problem("INVALID_ARGUMENT", f"--state は、部品=状態 と指定してください。状態は {'、'.join(STATES)} です。", value=item)
+        scenery.add_state(name, state)
+    image = scenery.image(focus, hover, args.guides)
+    if args.zoom > 1:
+        image = image.resize((image.width * args.zoom, image.height * args.zoom), 0)
+    path, buffer = Path(args.output).resolve(), BytesIO()
+    if path.suffix.lower() != ".png":
+        raise Problem("INVALID_ARGUMENT", "--output には、PNG のファイルを指定してください。", value=args.output)
+    image.save(buffer, "PNG")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        replace(path, buffer.getvalue())
+    except OSError as exc:
+        raise Problem("WRITE_FAILED", f"{path} を書き込めません。{exc.strerror}", value=str(path)) from exc
+    return dict(output=str(path), size=list(image.size), scenes=[document.id for document in scenery.documents])
+
+
 def argument(name, help, **config):
     return name, dict(help=help, **config)
 
@@ -112,6 +170,7 @@ def argument(name, help, **config):
 PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PATH")
 KIND = argument("kind", "種別", choices=list(queries.KINDS), metavar="種別")
 ID = argument("id", "ID", metavar="ID")
+SIZE = argument("--size", "仮想画面の広さ。解像度可変だけで変えられる", type=size, metavar="WxH")
 DRY_RUN = argument("--dry-run", "検証と結果の計算だけを行い、書き込まない", action="store_true")
 CHANGE = (PROJECT, DRY_RUN, argument("--confirm", "確認が必要な影響を承認する", action="store_true"),
           argument("--expect-revision", "照合値が一致する場合だけ変更する", metavar="HASH"))
@@ -151,6 +210,30 @@ COMMANDS = {
                     (PROJECT, KIND, ID)),
     "validate": Command("検証の結果を示す", reads(validate), "[シーン]",
                         (PROJECT, argument("scene", "このシーンの問題だけを示す", nargs="?", metavar="シーン"))),
+    "rects": Command("部品ごとの、画面の上での位置と大きさを示す",
+                     reads(lambda project, args, warnings: queries.rects(project, args.scene, args.size)), "シーン [--size WxH]",
+                     (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE)),
+    "render": Command("シーンの PNG を作る", reads(render), "シーン --output FILE", (
+        PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
+        argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE"),
+        argument("--zoom", "1〜4 の倍率", type=int, choices=[1, 2, 3, 4], default=1, metavar="N"),
+        argument("--layouts", "重ねるレイアウト。省くと、最初から表示するもの", type=names, metavar="ID,..."),
+        argument("--dialogs", "重ねるダイアログ", type=names, metavar="ID,..."),
+        argument("--toasts", "重ねるトースト", type=names, metavar="ID,..."),
+        argument("--screen", "レイアウトなどの背後に表示するスクリーン", metavar="ID"),
+        argument("--focus", "カーソルを合わせる部品", metavar="部品"), argument("--hover", "マウスを重ねる部品", metavar="部品"),
+        argument("--press", "押している部品", metavar="部品"),
+        argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
+        argument("--guides", "部品の枠と ID、グリッドを重ねる", action="store_true"))),
+    "import": Command("素材を取り込む", import_files, "FILE... --kind 種別", (
+        *CHANGE, argument("files", "取り込むファイル", nargs="+", metavar="FILE"),
+        argument("--kind", "image、bgm、se、font", required=True, choices=list(importing.KINDS), metavar="種別"),
+        argument("--id", "素材の ID。省くと、ファイル名から作る", metavar="ID"),
+        argument("--final", "仮の印を付けない", action="store_true"),
+        argument("--border", "9 スライスの四辺", type=border, metavar="L,B,R,T"),
+        argument("--base-size", "ビットマップ系のフォントの、基準の大きさ", type=int, metavar="N"),
+        argument("--license", "フォントのライセンスの文書", metavar="FILE"),
+        argument("--message", "保存の履歴に付ける説明", default="", metavar="TEXT"))),
     "history": Command("保存の履歴を示す", lambda args, warnings: saving.listing(located(args)), "", (PROJECT,)),
     "create-project": Command("プロジェクトを作る", create_project,
                               "PATH --mode fixed|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]",

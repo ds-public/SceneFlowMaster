@@ -9,6 +9,15 @@ import pytest
 os.environ["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
 
 
+def pytest_addoption(parser):
+    parser.addoption("--part", default="1/1", help="時間のかかるファイルを分けて実行する。2/3 なら、3 つに分けた 2 つ目")
+
+
+def pytest_collection_modifyitems(config, items):
+    number, whole = map(int, config.getoption("--part").split("/"))
+    items[:] = items[number - 1::whole]
+
+
 @pytest.fixture(autouse=True)
 def personal(tmp_path, monkeypatch):
     """利用者の個人設定を、読み書きしない。"""

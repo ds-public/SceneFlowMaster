@@ -1,11 +1,14 @@
 """情報の取得。CLI と GUI で共有する。"""
 
-from ..adapters import asset_files, json_io
+from ..adapters import asset_files, images, json_io
+from ..core import layout, visuals
 from ..core.flow import all_transitions
 from ..core.model import SCENE_KINDS, elements
 from ..core.problem import Problem
 from ..core.references import all_references
+from ..core.stage import Stage
 from ..core.validation import validate as validate_model
+from . import rendering
 
 SCENES = {kind.lower(): kind for kind in SCENE_KINDS}
 # 種別と、それを定める JSON の type
@@ -92,12 +95,44 @@ def refs(project, kind, id):
                             if item.name == id and item.kind.partition(":")[0] in wanted])
 
 
+def visual(project):
+    """配置と描画で分かる警告。内容が同じシーンは、調べ直さない。"""
+    found = []
+    for document in project.model.scenes.values():
+        key = document.file, project.files[document.file]
+        if key not in project.looked:
+            project.looked[key] = list(visuals.check(project.model, document, images.painter(project)))
+        found += project.looked[key]
+    return found
+
+
+def rects(project, scene, size=None):
+    """部品ごとの、画面の上での位置と大きさ。"""
+    model = project.model
+    if scene not in model.scenes:
+        raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
+    area = rendering.area(model, size)
+    found = []
+    for node in Stage(model, model.scenes[scene], area).walk():
+        if node.direct:
+            left, bottom, right, top = layout.bounds(node.matrix, node.size)
+            found.append(dict(id=node.element["id"], type=node.element["type"], parent=node.parent and node.parent.key,
+                              position=[_short(left), _short(bottom)], size=[_short(right - left), _short(top - bottom)],
+                              rectSize=[_short(value) for value in node.size]))
+    return dict(size=list(area), elements=found)
+
+
+def _short(value):
+    value = round(value, 3)
+    return int(value) if value == int(value) else value
+
+
 def validate(project, scene=None):
     """(エラー, 警告, 件数など) を返す。"""
     if scene is not None and scene not in project.model.scenes:
         raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
-    errors, warnings, suppressed = validate_model(project.model)
-    errors += asset_files.check(project.root, project.model.assets)
+    errors, warnings, suppressed = validate_model(project.model, visual(project))
+    errors += asset_files.check(project)
     warnings += [Problem("UNKNOWN_FILE", "仕様にないファイルです。使いません。", file=file) for file in project.unknown]
     if scene is not None:
         errors, warnings, suppressed = ([item for item in found if item.place.get("scene") == scene]

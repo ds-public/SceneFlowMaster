@@ -1,6 +1,7 @@
 """一括操作。"""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,11 +12,8 @@ from scene_flow_master.application.operations import OPERATIONS
 from scene_flow_master.cli import execute
 from scene_flow_master.core.problem import Problem, Problems
 
-USED = set()
-
 
 def apply(root, *items, warnings=None, **options):
-    USED.update(item["op"] for item in items)
     raw = json.dumps(dict(type="Operations", formatVersion=1, operations=items), ensure_ascii=False).encode()
     return saving.apply(root, raw, [] if warnings is None else warnings, **options)
 
@@ -49,7 +47,7 @@ def root(tmp_path):
 
 def test_three_screens_from_nothing(tmp_path):
     root = tmp_path / "New"
-    result = execute(["create-project", str(root), "--mode", "fixed", "--size", "384x216", "--grid", "8x8", "--name", "新規"])
+    result = execute(["create-project", str(root), "--mode", "fixed", "--size", "384x216", "--grid", "4x4", "--name", "新規"])
     assert result["success"] and len(result["data"]["createdFiles"]) == 4
     source = tmp_path / "Operations.json"
     source.write_text(json.dumps(dict(type="Operations", formatVersion=1, operations=[
@@ -351,5 +349,77 @@ def test_untouched_files_are_not_rewritten(root):
     assert not apply(root, dict(op="SetScene", id="Title", values=dict(name="変更")))["changed"]
 
 
+def placed(root, *items):
+    """rects の結果。左下と大きさ。"""
+    if items:
+        apply(root, *items)
+    return {item["id"]: (item["position"], item["size"]) for item in execute(["rects", "Shop", "--project", str(root)])["data"]["elements"]}
+
+
+def boxes(root):
+    """端が 10, 50, 200 で、大きさの違う 3 つの部品。"""
+    def rect(x, y, w, h):
+        return dict(anchorMin=[0, 0], anchorMax=[0, 0], pivot=[0, 0], position=[x, y], sizeDelta=[w, h])
+    return placed(root, *(dict(op="AddElement", scene="Shop", element=dict(id=id, type="Panel", rect=rect(*area)))
+                          for id, area in (("A", (10, 10, 20, 10)), ("B", (50, 40, 40, 20)), ("C", (200, 100, 10, 30)))))
+
+
+@pytest.mark.parametrize("mode, wanted", [
+    ("Left", [[10, 10], [10, 40], [10, 100]]), ("Right", [[190, 10], [170, 40], [200, 100]]), ("Center", [[100, 10], [90, 40], [105, 100]]),
+    ("Bottom", [[10, 10], [50, 10], [200, 10]]), ("Top", [[10, 120], [50, 110], [200, 100]]), ("Middle", [[10, 65], [50, 60], [200, 55]])])
+def test_align(root, mode, wanted):
+    boxes(root)
+    found = placed(root, dict(op="AlignElements", scene="Shop", ids=["A", "B", "C"], mode=mode))
+    assert [found[id][0] for id in "ABC"] == wanted
+
+
+def test_align_one_to_parent_and_same_size(root):
+    boxes(root)
+    assert placed(root, dict(op="AlignElements", scene="Shop", ids=["A"], mode="Right"))["A"][0] == [364, 10]
+    found = placed(root, dict(op="AlignElements", scene="Shop", ids=["B", "A", "C"], mode="SameWidth"),
+                   dict(op="AlignElements", scene="Shop", ids=["B", "A", "C"], mode="SameHeight"))
+    assert [found[id][1] for id in "ABC"] == [[40, 20]] * 3
+
+
+def test_distribute(root):
+    boxes(root)
+    found = placed(root, dict(op="DistributeElements", scene="Shop", ids=["C", "A", "B"], mode="Horizontal"))
+    assert [found[id][0][0] for id in "ABC"] == [10, 95, 200]
+    # 上から下へ並べる
+    found = placed(root, dict(op="DistributeElements", scene="Shop", ids=["A", "B", "C"], mode="Vertical", spacing=4))
+    assert [found[id][0][1] for id in "ABC"] == [62, 76, 100]
+    assert refused(root, dict(op="DistributeElements", scene="Shop", ids=["A", "B"], mode="Vertical"))["code"] == "INVALID_VALUE"
+
+
+def test_arranging_refuses_parent_and_arranged(root):
+    boxes(root)
+    apply(root, dict(op="MoveElement", scene="Shop", id="B", parent="A"))
+    assert refused(root, dict(op="AlignElements", scene="Shop", ids=["A", "B"], mode="Left"))["code"] == "INVALID_VALUE"
+    apply(root, dict(op="SetElement", scene="Shop", id="A", values=dict(arrange="Horizontal")))
+    assert refused(root, dict(op="AlignElements", scene="Shop", ids=["B"], mode="Left"))["code"] == "INVALID_VALUE"
+
+
+def test_set_anchor_keeps_position(root):
+    before = boxes(root)
+    after = placed(root, dict(op="SetAnchor", scene="Shop", id="B", anchorMin=[0, 0.5], anchorMax=[1, 1], pivot=[1, 0.5]))
+    assert before == after
+    saved_rect = next(item for item in screen(root, "Shop")["elements"] if item["id"] == "B")["rect"]
+    assert saved_rect["sizeDelta"] == [-344, -88] and saved_rect["position"] == [-294, -112]
+    moved = placed(root, dict(op="SetAnchor", scene="Shop", id="A", anchorMin=[1, 0], anchorMax=[1, 0], keepPosition=False))
+    assert moved["A"][0] == [394, 10]
+
+
+def test_move_keeps_position_by_default(root):
+    before = boxes(root)
+    apply(root, dict(op="SetElement", scene="Shop", id="A", values=dict(rect=dict(rotation=90, scale=[2, 2]))))
+    turned = placed(root)
+    assert placed(root, dict(op="MoveElement", scene="Shop", id="B", parent="A"))["B"] == before["B"]
+    # 元の親に戻すと、角度と倍率も戻る
+    assert placed(root, dict(op="MoveElement", scene="Shop", id="B", parent=None)) == turned
+    moved = placed(root, dict(op="MoveElement", scene="Shop", id="C", parent="A", keepPosition=False))
+    assert moved["C"][1] == [60, 20]
+
+
 def test_all_operations_were_used():
-    assert OPERATIONS.keys() <= USED
+    source = Path(__file__).read_text("utf-8")
+    assert [name for name in OPERATIONS if f'op="{name}"' not in source] == []

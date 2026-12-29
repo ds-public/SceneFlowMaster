@@ -65,7 +65,7 @@ GUI が開いているときに続けて変更する場合は、作業の全体�
 | --- | --- |
 | `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]` | プロジェクトを作り、付属のフォントを `DefaultFont` として加える。シーンは作らない。空でないフォルダにはエラーとする |
 | `apply --input FILE` | 一括操作を適用する。[第 4 章](#4-一括操作) |
-| `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替える |
+| `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替え、指定していない項目を保つ。フォントでは、ビットマップ系の基準の大きさを `--base-size N`、ライセンスの文書を `--license FILE` で指定できる |
 | `undo`、`redo` | 保存の履歴を 1 つ戻す、やり直す |
 | `recover --id ID`、`discard-autosave --id ID` | 退避したデータを保存する、捨てる |
 
@@ -86,6 +86,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
 | `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿 |
 | `--guides` | なし | 部品の枠と ID、グリッドを重ねる |
+
+部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
 
 `render-flow --output FILE` は、遷移図の PNG を出力する。
 
@@ -182,6 +184,10 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | フロー編集 | `SetNodePosition`、`ArrangeNodes`、`SetNotes` | `id`、`position`、`notes` |
 
 - UI 部品の操作では、`scene` の代わりに `component` を書くと、再利用する部品の中を変える。
+- `AlignElements` の `mode` は、`Left`、`Center`、`Right`、`Top`、`Middle`、`Bottom`、`SameWidth`、`SameHeight` とする。選んだものの全体の端か中央に揃え、1 つだけなら親に揃える。大きさは、`ids` の最初のものに合わせる。
+- `DistributeElements` の `mode` は、`Horizontal`（左から右）、`Vertical`（上から下）とする。`spacing` を省くと、両端の部品を動かさず、間を等しくする。
+- `keepPosition` は、既定で `true` とし、画面の上での位置、大きさ、角度を保つ。`MoveElement` では、親が変わる場合だけ働く。
+- 自動で整列する部品は、`AlignElements` と `DistributeElements` で動かせない。
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
 - `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。

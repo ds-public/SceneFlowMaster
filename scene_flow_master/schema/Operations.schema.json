@@ -70,6 +70,15 @@
 						"$ref": "#/$defs/Op_MoveElement"
 					},
 					{
+						"$ref": "#/$defs/Op_AlignElements"
+					},
+					{
+						"$ref": "#/$defs/Op_DistributeElements"
+					},
+					{
+						"$ref": "#/$defs/Op_SetAnchor"
+					},
+					{
 						"$ref": "#/$defs/Op_SetInteraction"
 					},
 					{
@@ -162,6 +171,9 @@
 					"RenameElement",
 					"DeleteElement",
 					"MoveElement",
+					"AlignElements",
+					"DistributeElements",
+					"SetAnchor",
 					"SetInteraction",
 					"DeleteInteraction",
 					"SetTrigger",
@@ -716,6 +728,162 @@
 					"type": "string",
 					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 					"x-id": true
+				},
+				"keepPosition": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_AlignElements": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "AlignElements"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"minItems": 1,
+					"uniqueItems": true
+				},
+				"mode": {
+					"type": "string",
+					"enum": [
+						"Left",
+						"Center",
+						"Right",
+						"Top",
+						"Middle",
+						"Bottom",
+						"SameWidth",
+						"SameHeight"
+					]
+				}
+			},
+			"required": [
+				"op",
+				"ids",
+				"mode"
+			],
+			"additionalProperties": false
+		},
+		"Op_DistributeElements": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DistributeElements"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"minItems": 2,
+					"uniqueItems": true
+				},
+				"mode": {
+					"type": "string",
+					"enum": [
+						"Horizontal",
+						"Vertical"
+					]
+				},
+				"spacing": {
+					"type": "number"
+				}
+			},
+			"required": [
+				"op",
+				"ids",
+				"mode"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetAnchor": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetAnchor"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"anchorMin": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"anchorMax": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"pivot": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"keepPosition": {
+					"type": "boolean"
 				}
 			},
 			"required": [
