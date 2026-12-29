@@ -1,0 +1,89 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster CommandResult v1",
+	"type": "object",
+	"$defs": {
+		"diagnostic": {
+			"type": "object",
+			"properties": {
+				"code": {
+					"type": "string"
+				},
+				"message": {
+					"type": "string"
+				},
+				"operation": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"file": {
+					"type": "string"
+				},
+				"scene": {
+					"type": "string"
+				},
+				"element": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"value": {}
+			},
+			"required": [
+				"code",
+				"message"
+			],
+			"additionalProperties": false
+		}
+	},
+	"properties": {
+		"type": {
+			"const": "CommandResult"
+		},
+		"formatVersion": {
+			"const": 1
+		},
+		"success": {
+			"type": "boolean"
+		},
+		"exitCode": {
+			"type": "integer"
+		},
+		"command": {
+			"type": [
+				"string",
+				"null"
+			]
+		},
+		"data": {
+			"type": [
+				"object",
+				"null"
+			]
+		},
+		"warnings": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/diagnostic"
+			}
+		},
+		"errors": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/diagnostic"
+			}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion",
+		"success",
+		"exitCode",
+		"command",
+		"data",
+		"warnings",
+		"errors"
+	],
+	"additionalProperties": false
+}

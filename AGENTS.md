@@ -50,3 +50,10 @@ SceneFlowMaster は、ゲームやツールの画面仕様を作成するツー�
 - 仕様書は `documents/` に `{2 桁の番号}-{名前}.md` で置き、`documents/README.md` の一覧に加える。
 - 削除してもソフトウェアの動作に問題がない開発用のフォルダとファイルは、`ai_temporary/` に置く。
 - レジストリや利用者のフォルダなど、ツールのフォルダの外には、ツールに関わる情報を残さない。すべての制作プロジェクトに共通の個人用の設定は、ルート直下の `.system/` に置き、Git で管理しない。
+
+## 起動と試験
+
+- `setup.bat`: 専用の Python 環境（`.venv/`）を準備する。画面を使わない場合は `--cli`、試験には `--dev` を付ける。
+- `sfm.bat`: AI の操作用。`sfm.bat <コマンド>` で使う。使えるコマンドは `capabilities` で確かめる。
+- `sfm-gui.bat`: 人間の操作用。画面は M6 で実装する。
+- 試験は `.venv\Scripts\python.exe -m pytest` で実行する。試験は `ai_temporary/tests/` に置き、片付けるときも消さない。
