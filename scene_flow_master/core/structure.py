@@ -1,0 +1,200 @@
+"""1 つの文書の中だけで分かる、形式の誤り。Schema では表せないものを調べる。"""
+
+from .forms import joined
+from .ids import RESERVED, repeated
+from .model import elements
+from .problem import Problem
+
+# 待つもののない動作。並びの最後にだけ書ける
+FINAL = {"GoToScreen", "GoBack", "CloseDialog", "CloseAllDialogs", "Quit"}
+SAMPLES = dict(Text=str, Image=str, Boolean=bool, Integer=int)
+
+
+def fits(kind, value):
+    """見本の値が、型に合うか。"""
+    if kind == "List":
+        return False
+    if kind in ("Integer", "Number") and isinstance(value, bool):
+        return False
+    return isinstance(value, SAMPLES[kind]) if kind in SAMPLES else not isinstance(value, str)
+
+
+def action_lists(actions, path):
+    """動作の並びを、入れ子も含めて (場所, 並び) で返す。"""
+    yield path, actions
+    for index, item in enumerate(actions):
+        for spot, inner in branches(item):
+            yield from action_lists(inner, (*path, index, *spot))
+
+
+def branches(action):
+    """1 つの動作の中にある、続きの動作の並び。"""
+    if action["action"] == "OpenDialog":
+        return [(("results", name), inner) for name, inner in action["results"].items()]
+    if action["action"] == "Branch":
+        return [(("cases", index, "actions"), case["actions"]) for index, case in enumerate(action["cases"])]
+    return []
+
+
+def starts(document):
+    """動作の並びの起点を (部品, 場所, きっかけ, 並び) で返す。スクリーンの上書きは含まない。"""
+    for path, element in elements(document):
+        for index, item in enumerate(element.get("interactions", ())):
+            yield element, (*path, "interactions", index), item, item["actions"]
+    for index, item in enumerate(document.data.get("triggers", ())):
+        yield None, ("triggers", index), item, item["actions"]
+
+
+def check(document):
+    """問題を順に返す。内容は、既定値を補ったものとする。"""
+    data = document.data
+
+    def problem(code, message, path=(), element=None, **more):
+        spot = dict(path=joined(path)) if path else {}
+        return Problem(code, message, **document.place, **({} if element is None else dict(element=element["id"])), **spot, **more)
+
+    if document.kind == "SceneFlowProject":
+        yield from _project(data, problem)
+    elif document.kind == "AssetList":
+        yield from _assets(data, problem)
+    elif document.kind == "StyleList":
+        for group in ("styles", "tweenPresets"):
+            yield from _keys(data[group], (group,), problem)
+        for name, preset in data["tweenPresets"].items():
+            yield from _tweens(preset["tweens"], ("tweenPresets", name), None, problem)
+    elif document.kind != "FlowView":
+        yield from _scene(document, problem)
+
+
+def _keys(table, path, problem):
+    for name in repeated(table):
+        yield problem("DUPLICATE_ID", f"{name} は、大文字と小文字の違いを除いて重複しています。", path, value=name)
+    for name in table:
+        if name.upper() in RESERVED:
+            yield problem("INVALID_ID", f"{name} は予約されているため使えません。", path, value=name)
+
+
+def _project(data, problem):
+    resolution = data["resolution"]
+    if "minSize" in resolution:
+        if resolution["mode"] == "Fixed":
+            yield problem("INVALID_VALUE", "minSize は、解像度可変だけで使えます。", ("resolution", "minSize"))
+        elif any(low > size for low, size in zip(resolution["minSize"], resolution["size"])):
+            yield problem("INVALID_VALUE", "minSize は、size 以下にしてください。", ("resolution", "minSize"))
+    yield from _keys(data["inputs"], ("inputs",), problem)
+
+
+def _assets(data, problem):
+    yield from _keys(data["assets"], ("assets",), problem)
+    for name, item in data["assets"].items():
+        for key in ("path", "license"):
+            if item.get(key) and any(part in ("", ".", "..") for part in item[key].split("/")):
+                yield problem("INVALID_VALUE", "Assets/ の中のファイルを指定してください。", ("assets", name, key), value=item[key])
+        if item["kind"] == "Font" and item["render"] == "Bitmap" and item["baseSize"] is None:
+            yield problem("INVALID_VALUE", "render が Bitmap のときは、baseSize が必要です。", ("assets", name, "baseSize"))
+
+
+def _tweens(tweens, path, element, problem):
+    for phase, items in tweens.items():
+        names = [item["property"] for item in items]
+        for name in sorted({name for name in names if names.count(name) > 1}):
+            yield problem("INVALID_VALUE", f"{name} の Tween が重複しています。", (*path, "tweens", phase), element)
+
+
+def _rect(rect, path, element, problem):
+    if any(low > high for low, high in zip(rect["anchorMin"], rect["anchorMax"])):
+        yield problem("INVALID_VALUE", "anchorMin は、anchorMax 以下にしてください。", (*path, "rect"), element)
+
+
+def _actions(actions, path, element, problem):
+    for spot, items in action_lists(actions, path):
+        for index, item in enumerate(items):
+            if item["action"] in FINAL and index < len(items) - 1:
+                yield problem("INVALID_VALUE", f"{item['action']} は、並びの最後にだけ書けます。", (*spot, index), element)
+            if item["action"] == "Branch":
+                names = [case["name"] for case in item["cases"]]
+                for name in sorted({name for name in names if names.count(name) > 1}):
+                    yield problem("DUPLICATE_ID", f"分岐の行き先 {name} が重複しています。", (*spot, index, "cases"), element, value=name)
+
+
+def _scene(document, problem):
+    data = document.data
+    found = list(elements(document))
+    names = [element["id"] for _, element in found]
+    for name in repeated(names):
+        yield problem("DUPLICATE_ID", f"部品の ID {name} が重複しています。", value=name)
+    triggers = [item["id"] for _, element in found for item in element.get("interactions", ())]
+    triggers += [item["id"] for item in data.get("triggers", ())]
+    for name in repeated(triggers):
+        yield problem("DUPLICATE_ID", f"きっかけの ID {name} が重複しています。", value=name)
+    for name in {*names, *triggers}:
+        if name.upper() in RESERVED | {"AUTO", "NONE"}:
+            yield problem("INVALID_ID", f"{name} は予約されているため使えません。", value=name)
+    yield from _tweens(data.get("tweens", {}), (), None, problem)
+    if "rect" in data:
+        yield from _rect(data["rect"], (), None, problem)
+    selected = set()
+    for _, element in found:
+        yield from _rect(element["rect"], (), element, problem)
+        yield from _tweens(element["tweens"], (), element, problem)
+        yield from _element(element, selected, problem)
+    for index, item in enumerate(data.get("triggers", ())):
+        yield from _actions(item["actions"], ("triggers", index, "actions"), None, problem)
+    if document.kind == "Screen":
+        if data["bgm"]["mode"] == "Play" and data["bgm"]["asset"] is None:
+            yield problem("INVALID_VALUE", "mode が Play のときは、asset が必要です。", ("bgm", "asset"))
+        used = [item["layout"] for item in data["layouts"]]
+        for name in repeated(used):
+            yield problem("DUPLICATE_ID", f"レイアウト {name} が重複しています。", ("layouts",), value=name)
+        for index, item in enumerate(data["layouts"]):
+            for name, actions in item["overrides"].items():
+                yield from _actions(actions, ("layouts", index, "overrides", name), None, problem)
+    elif document.kind == "Dialog":
+        names = [item["id"] for item in data["results"]]
+        for name in repeated(names):
+            yield problem("DUPLICATE_ID", f"結果 {name} が重複しています。", ("results",), value=name)
+        if data["cancelResult"] is not None and data["cancelResult"] not in names:
+            yield problem("UNKNOWN_ID", f"結果 {data['cancelResult']} は存在しません。", ("cancelResult",), value=data["cancelResult"])
+    elif document.kind == "Component":
+        yield from _published(data, {element["id"]: element for _, element in found}, problem)
+
+
+def _element(element, selected, problem):
+    kind = element["type"]
+    events = [item["event"] for item in element.get("interactions", ())]
+    for name in sorted({name for name in events if events.count(name) > 1}):
+        yield problem("INVALID_VALUE", f"{name} のきっかけが重複しています。", ("interactions",), element)
+    for index, item in enumerate(element.get("interactions", ())):
+        yield from _actions(item["actions"], ("interactions", index, "actions"), element, problem)
+    if kind in ("TabButton", "RadioButton") and element["selected"]:
+        if (kind, element["group"]) in selected:
+            yield problem("INVALID_VALUE", f"グループ {element['group']} で、2 つ以上が選択されています。", ("selected",), element)
+        selected.add((kind, element["group"]))
+    if kind in ("Slider", "ProgressBar"):
+        if element["min"] >= element["max"]:
+            yield problem("INVALID_VALUE", "min は、max より小さくしてください。", ("min",), element)
+        elif not element["min"] <= element["value"] <= element["max"]:
+            yield problem("INVALID_VALUE", "value は、min から max までにしてください。", ("value",), element)
+    if kind == "DropDown":
+        names = [item["id"] for item in element["options"]]
+        for name in repeated(names):
+            yield problem("DUPLICATE_ID", f"選択肢 {name} が重複しています。", ("options",), element, value=name)
+        if element["selected"] is not None and element["selected"] not in names:
+            yield problem("UNKNOWN_ID", f"選択肢 {element['selected']} は存在しません。", ("selected",), element, value=element["selected"])
+    shown = element["data"]
+    if shown is not None and shown["sample"] is not None and not fits(shown["valueType"], shown["sample"]):
+        yield problem("INVALID_VALUE", f"sample が、valueType の {shown['valueType']} に合いません。", ("data", "sample"), element)
+
+
+def _published(data, found, problem):
+    """公開する項目と操作の、対象があるか。"""
+    for group in ("properties", "events"):
+        yield from _keys(data[group], (group,), problem)
+    for name, item in data["properties"].items():
+        value = found.get(item["element"])
+        if value is None:
+            continue
+        for part in item["path"].split("."):
+            value = value.get(part, KeyError) if isinstance(value, dict) else KeyError
+        if value is KeyError or isinstance(value, (dict, list)):
+            yield problem("INVALID_VALUE", f"{item['path']} は、公開できる項目ではありません。", ("properties", name, "path"), value=item["path"])

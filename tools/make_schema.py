@@ -1,0 +1,359 @@
+"""JSON Schema を作り直す。documents/03-DataFormat.md の項目を変えたら、ここを直して実行する。
+
+使い方: python tools/make_schema.py
+
+Schema の独自の項目は次のとおり。
+- x-id は、ID の規則に従う文字列。
+- x-ref は、参照先の種別。asset は、asset:Image のように素材の種類を付ける。
+- x-element は、UI 部品。診断で場所を示すために使う。
+- x-decimals は、小数点以下の最大の桁数。
+- x-discriminator は、oneOf のどれを使うかを決める項目。x-names は、oneOf の順に並べた、その値。
+"""
+
+import json
+from pathlib import Path
+
+FOLDER = Path(__file__).resolve().parents[1] / "scene_flow_master" / "schema"
+END = "(?![\\s\\S])"
+
+# --- 書き方の部品 ---
+
+
+def default(schema, value):
+    return dict(schema, default=value)
+
+
+def optional(schema):
+    """省略でき、既定値が状況で変わる項目。"""
+    return dict(schema, **{"x-optional": True})
+
+
+def obj(properties, extra=None):
+    required = [key for key, part in properties.items() if "default" not in part and not part.get("x-optional")]
+    cleaned = {key: {k: v for k, v in part.items() if k != "x-optional"} for key, part in properties.items()}
+    return dict(type="object", properties=cleaned, required=required, additionalProperties=extra or False)
+
+
+def table(item, names=None):
+    """ID をキーとする表。"""
+    return dict(type="object", propertyNames=names or ID, additionalProperties=item)
+
+
+def array(item, **limits):
+    return dict(type="array", items=item, **limits)
+
+
+def enum(*values):
+    return dict(type="string", enum=list(values))
+
+
+def number(low=None, high=None, kind="number"):
+    return dict(type=kind) | ({} if low is None else dict(minimum=low)) | ({} if high is None else dict(maximum=high))
+
+
+def nullable(schema):
+    return dict(schema, type=[schema["type"], "null"])
+
+
+def union(key, names):
+    return {"oneOf": [ref(name) for name in names], "x-discriminator": key, "x-names": [name.split("_")[-1] for name in names]}
+
+
+def ref(name):
+    return {"$ref": f"#/$defs/{name}"}
+
+
+def text(limit=None, low=None):
+    return dict(type="string") | ({} if limit is None else dict(maxLength=limit)) | ({} if low is None else dict(minLength=low))
+
+
+ID = {"type": "string", "pattern": f"^[A-Za-z0-9_-]{{1,64}}{END}", "x-id": True}
+BOOL = dict(type="boolean")
+COLOR = dict(type="string", pattern=f"^#([0-9A-Fa-f]{{6}}|[0-9A-Fa-f]{{8}}){END}", format="argb")
+SECONDS = {"type": "number", "minimum": 0, "x-decimals": 3}
+RATIO = number(0, 1)
+NAME, MEMO = default(text(100), ""), default(text(4000), "")
+KEY = text(100, 1)
+
+
+def target(kind):
+    return dict(ID, **{"x-ref": kind})
+
+
+def vector(item=None, count=2):
+    return array(item or number(), minItems=count, maxItems=count)
+
+
+EDGES = vector(number(0), 4)
+OFF = default(BOOL, False)
+ON = default(BOOL, True)
+WHITE = "#FFFFFFFF"
+HEAD = dict(formatVersion=dict(type="integer", const=1))
+
+
+def head(kind, field="type"):
+    return {field: dict(type="string", const=kind)}
+
+
+# --- Tween、文字、見た目 ---
+
+EASES = ["Linear", "Step", *(side + curve for curve in
+         ("Sine", "Quad", "Cubic", "Quart", "Quint", "Expo", "Circ", "Back", "Elastic", "Bounce")
+         for side in ("In", "Out", "InOut"))]
+TIMES = dict(delay=default(SECONDS, 0), duration=default(SECONDS, 0.15), ease=default(enum(*EASES), "Linear"))
+TWEEN_VALUES = dict(position=("offset", vector()), rotation=("offset", number()), scale=("value", vector(number(0))),
+                    opacity=("value", RATIO), color=("value", COLOR))
+TWEENS = {f"Tween_{name}": obj(head(name, "property") | {field: value} | TIMES)
+          for name, (field, value) in TWEEN_VALUES.items()}
+TWEENS["Tweens"] = obj(dict.fromkeys(("enter", "exit"), default(array(union("property", list(TWEENS))), [])))
+RECT = obj(dict(anchorMin=default(vector(RATIO), [0.5, 0.5]), anchorMax=default(vector(RATIO), [0.5, 0.5]),
+                pivot=default(vector(), [0.5, 0.5]), position=default(vector(), [0, 0]), sizeDelta=vector(),
+                rotation=default(number(), 0), scale=default(vector(number(0)), [1, 1])))
+IMAGE = nullable(target("asset:Image"))
+STATE = obj({key: optional(part) for key, part in dict(
+    background=COLOR, image=IMAGE, tint=COLOR, textColor=COLOR, fillColor=COLOR, fillImage=IMAGE, markImage=IMAGE,
+    borderColor=COLOR, borderWidth=number(0), cornerRadius=number(0), scale=number(0), opacity=RATIO).items()})
+STATES = obj({key: optional(ref("State")) for key in ("Normal", "Selected", "Focused", "Hover", "Pressed", "Disabled")})
+VALUE_TYPES = ("Text", "Integer", "Number", "Boolean", "Image")
+DATA = obj(dict(key=KEY, valueType=enum(*VALUE_TYPES, "List"),
+                sample=default(dict(type=["string", "number", "boolean", "null"]), None),
+                format=default(text(200), "{value}"), memo=MEMO))
+PIVOT_NAMES = [v + h for v in ("Top", "Middle", "Bottom") for h in ("Left", "Center", "Right")]
+
+
+def words(align="Center"):
+    return default(obj(dict(
+        value=default(text(), ""), font=default(nullable(target("asset:Font")), None),
+        size=default(nullable(number(1)), None), align=default(enum("Left", "Center", "Right"), align),
+        verticalAlign=default(enum("Top", "Middle", "Bottom"), "Middle"), wrap=OFF,
+        overflow=default(enum("Visible", "Clip", "Ellipsis"), "Visible"), lineSpacing=default(number(), 0),
+        letterSpacing=default(number(), 0), padding=default(EDGES, [0, 0, 0, 0]))), {})
+
+
+# --- UI 部品 ---
+
+DIRECTION = default(enum("Horizontal", "Vertical"), "Horizontal")
+VALUE_CHANGED = ("ValueChanged",)
+# 種類ごとの (固有の項目, 発生する操作)。操作が None の種類は、操作とカーソルの項目を持たない
+ELEMENTS = dict(
+    Panel=(dict(arrange=default(enum("None", "Horizontal", "Vertical", "Grid"), "None"),
+                padding=default(EDGES, [0, 0, 0, 0]), spacing=default(vector(), [0, 0]),
+                columns=default(number(1, kind="integer"), 1), childAlign=default(enum(*PIVOT_NAMES), "TopLeft")), None),
+    Label=(dict(text=words("Left")), None),
+    Image=(dict(image=target("asset:Image"), fit=default(enum("Stretch", "Contain", "Cover", "Slice", "Tile"), "Stretch"),
+                tint=default(COLOR, WHITE)), None),
+    Placeholder=(dict(content=default(enum("Sprite", "Video", "Model3D", "Other"), "Sprite"), text=words()), None),
+    Button=(dict(text=words(), longPress=default(SECONDS, 0.5)), ("Click", "LongPress")),
+    TabButton=(dict(text=words(), group=KEY, selected=OFF, layout=default(nullable(target("layout")), None)), ("Selected",)),
+    CheckBox=(dict(text=words(), checked=OFF), VALUE_CHANGED),
+    RadioButton=(dict(text=words(), group=KEY, value=KEY, selected=OFF), VALUE_CHANGED),
+    Slider=(dict(min=default(number(), 0), max=default(number(), 1), step=default(number(0), 0.1), value=default(number(), 0),
+                 direction=DIRECTION, handleSize=default(nullable(vector(number(0))), None)), VALUE_CHANGED),
+    ProgressBar=(dict(min=default(number(), 0), max=default(number(), 1), value=default(number(), 0.5), direction=DIRECTION), None),
+    TextInput=(dict(inputType=default(enum("Text", "Integer", "Number", "Password"), "Text"),
+                    maxLength=default(number(0, kind="integer"), 0), multiline=OFF, hint=default(text(), ""),
+                    value=default(text(), "")), ("ValueChanged", "Submit")),
+    DropDown=(dict(options=default(array(obj(dict(id=ID, text=text()))), []), selected=default(nullable(ID), None),
+                   visibleRows=default(number(1, kind="integer"), 5)), VALUE_CHANGED),
+    ScrollArea=(dict(horizontal=OFF, vertical=ON, contentSize=vector(number(0)), showScrollBar=ON), None),
+    ListView=(dict(itemComponent=target("component"), direction=default(enum("Vertical", "Horizontal"), "Vertical"),
+                   columns=default(number(1, kind="integer"), 1), spacing=default(vector(), [0, 0]),
+                   padding=default(EDGES, [0, 0, 0, 0]), showScrollBar=ON,
+                   sampleItems=default(array(obj(dict(
+                       values=default(table(dict(type=["string", "number", "boolean", "null"])), {}),
+                       state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), [])),
+              ("ItemFocused", "ItemSubmit")),
+    Component=(dict(component=target("component"), overrides=default(table(
+        dict(type=["string", "number", "boolean", "null"])), {})), ()),
+)
+CONTAINERS = ("Panel", "ScrollArea")
+MOVE = {"oneOf": [dict(type="string", pattern=f"^(Auto|None|[A-Za-z0-9_-]{{1,64}}){END}", **{"x-ref": "move"}),
+                  obj(dict(scene=target("scene"), element=ID))]}
+
+
+def elements(names, interactive):
+    """使える種類を限った、UI 部品の定義。"""
+    found = {}
+    for name in names:
+        own, events = ELEMENTS[name]
+        parts = dict(id=ID) | head(name) | dict(
+            name=NAME, memo=MEMO, locked=OFF, visible=ON, enabled=ON, opacity=default(RATIO, 1), rect=RECT,
+            style=default(nullable(target("style")), None), styleOverrides=default(STATES, {})) | own | dict(
+            data=default(dict(DATA, type=["object", "null"]), None), tweens=default(ref("Tweens"), {}))
+        if events is not None:
+            if interactive:
+                event = ID if name == "Component" else enum(*events, "Focused")
+                parts["interactions"] = default(array(obj(dict(id=ID, event=event, memo=MEMO, actions=default(ref("Actions"), [])))), [])
+            if interactive is not None:
+                parts["navigation"] = default(obj({key: default(MOVE, "Auto") for key in ("up", "down", "left", "right")}), {})
+                parts["focusable"] = ON
+        if name in CONTAINERS:
+            parts["children"] = default(array(ref("Element")), [])
+        found[name] = obj(parts) | {"x-element": True}
+    return found | dict(Element=union("type", names), State=STATE) | TWEENS
+
+
+# --- 動作 ---
+
+FADE = dict(enabled=BOOL, color=COLOR, out=SECONDS, hold=SECONDS, overlapTween=BOOL) | {"in": SECONDS}
+FADE = {key: FADE[key] for key in ("enabled", "color", "out", "hold", "in", "overlapTween")}
+ACTION_FADE = optional(obj({key: optional(part) for key, part in FADE.items()}))
+
+
+def actions(kind):
+    items = dict(
+        GoToScreen=dict(screen=target("screen"), history=default(enum("Push", "Replace", "Clear"), "Push"), fade=ACTION_FADE),
+        GoBack=dict(fade=ACTION_FADE),
+        OpenLayout=dict(layout=target("layout")),
+        CloseLayout=dict(layout=default(nullable(target("layout")), None) if kind == "Layout" else target("layout")),
+        OpenDialog=dict(dialog=target("dialog"), results=default(table(ref("Actions")), {})),
+        CloseDialog=dict(result=default(nullable(ID), None)),
+        CloseAllDialogs={},
+        ShowToast=dict(toast=target("toast"), text=default(table(text()), {})),
+        PlaySe=dict(asset=target("asset:Se"), volume=default(RATIO, 1)),
+        Branch=dict(cases=array(obj(dict(name=KEY, memo=MEMO, actions=default(ref("Actions"), []))))),
+        RuntimeCall=dict(name=KEY, memo=MEMO, wait=ON),
+        Quit={})
+    if kind != "Dialog":
+        del items["CloseDialog"]
+    found = {f"Action_{name}": obj(head(name, "action") | parts) for name, parts in items.items()}
+    return found | dict(Actions=array(union("action", list(found))))
+
+
+TRIGGERS = {f"Trigger_{name}": obj(dict(id=ID) | head(name, "event") | parts | dict(memo=MEMO, actions=default(ref("Actions"), [])))
+            for name, parts in dict(Shown={}, Timer=dict(seconds=SECONDS, repeat=OFF), Input=dict(input=target("input")),
+                                    RuntimeEvent=dict(name=KEY)).items()}
+
+
+# --- 文書 ---
+
+def document(kind, parts, defs=None):
+    result = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": f"SceneFlowMaster {kind} v1"}
+    result |= obj(head(kind) | HEAD | parts)
+    if defs:
+        # 使っている定義だけを入れる
+        used, waiting = {}, [json.dumps(parts)]
+        while waiting:
+            now = waiting.pop()
+            for name, part in defs.items():
+                if name not in used and f'"#/$defs/{name}"' in now:
+                    used[name] = part
+                    waiting.append(json.dumps(part))
+        result["$defs"] = {name: part for name, part in defs.items() if name in used}
+    return result
+
+
+SUPPRESSED = default(array(obj(dict(code=KEY, element=default(nullable(target("element")), None), reason=text(1000, 1)))), [])
+COMMON = dict(name=NAME, memo=MEMO, locked=OFF)
+ALL = list(ELEMENTS)
+
+
+def scene(kind, own):
+    parts = COMMON | own | dict(tweens=default(ref("Tweens"), {}))
+    if kind == "Toast":
+        defs = elements(["Panel", "Label", "Image", "Placeholder", "ProgressBar", "Component"], None)
+    else:
+        parts |= dict(
+            focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=OFF, remember=ON)), {}),
+            triggers=default(array(union("event", list(TRIGGERS))), []))
+        defs = elements(ALL, True) | actions(kind) | TRIGGERS
+    parts |= dict(elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
+    return document(kind, parts, defs)
+
+
+BUTTONS = ["South", "East", "West", "North", "LeftShoulder", "RightShoulder", "LeftTrigger", "RightTrigger", "Start", "Select",
+           *(part + side for part in ("DPad", "LeftStick") for side in ("Up", "Down", "Left", "Right"))]
+KEYS = [*(chr(c) for c in range(65, 91)), *map(str, range(10)), *(f"F{n}" for n in range(1, 13)), "Up", "Down", "Left", "Right",
+        "Enter", "Space", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Shift",
+        "Control", "Alt"]
+INPUT = obj(dict(name=NAME, keys=default(array(enum(*KEYS), uniqueItems=True), []),
+                 buttons=default(array(enum(*BUTTONS), uniqueItems=True), [])))
+
+
+def assigned(name, keys, buttons):
+    return default(INPUT, dict(name=name, keys=keys, buttons=buttons))
+
+
+INPUTS = dict(
+    Submit=assigned("決定", ["Enter", "Space"], ["South"]), Cancel=assigned("キャンセル", ["Escape"], ["East"]),
+    Up=assigned("上", ["Up", "W"], ["DPadUp", "LeftStickUp"]), Down=assigned("下", ["Down", "S"], ["DPadDown", "LeftStickDown"]),
+    Left=assigned("左", ["Left", "A"], ["DPadLeft", "LeftStickLeft"]),
+    Right=assigned("右", ["Right", "D"], ["DPadRight", "LeftStickRight"]),
+    TabPrevious=assigned("前のタブ", ["Q"], ["LeftShoulder"]), TabNext=assigned("次のタブ", ["E"], ["RightShoulder"]),
+    Menu=assigned("メニュー", ["Tab"], ["Start"]))
+SIZE = vector(number(1, 8192, "integer"))
+SE = default(nullable(target("asset:Se")), None)
+ALIGNED = dict(name=NAME, memo=MEMO)
+
+
+def assets():
+    path = dict(type="string", pattern=f"^Assets/[^\\\\:]+{END}")
+    found = dict(
+        Image=dict(border=default(nullable(EDGES), None), filter=default(enum("Nearest", "Linear"), "Nearest")), Bgm={}, Se={},
+        Font=dict(render=default(enum("Smooth", "Bitmap"), "Smooth"), baseSize=default(nullable(number(1, kind="integer")), None),
+                  license=default(nullable(path), None)))
+    return {f"Asset_{name}": obj(ALIGNED | head(name, "kind") | dict(path=path, provisional=OFF) | parts)
+            for name, parts in found.items()}
+
+
+def build():
+    yield document("SceneFlowProject", dict(
+        name=NAME, memo=MEMO,
+        resolution=obj(dict(mode=enum("Fixed", "Variable"), size=SIZE, minSize=optional(SIZE))),
+        snap=default(obj(dict(mode=default(enum("Pixel", "Grid"), "Pixel"), size=default(SIZE, [8, 8]))), {}),
+        startScreen=default(nullable(target("screen")), None),
+        font=obj(dict(asset=target("asset:Font"), size=number(1))),
+        fade=default(obj({key: default(FADE[key], value) for key, value in zip(
+            FADE, (True, "#FF000000", 0.15, 0, 0.15, False))}), {}),
+        se=default(obj(dict(focus=SE, submit=SE, cancel=SE, disabled=SE)), {}),
+        toast=default(obj(dict(overlap=default(enum("Queue", "Replace", "Stack"), "Queue"),
+                               direction=default(enum("Up", "Down", "Left", "Right"), "Down"), spacing=default(number(), 4))), {}),
+        cursor=default(obj(dict(
+            hover=default(enum("Pointer", "Focus"), "Pointer"),
+            pointer=default(obj(dict(image=default(IMAGE, None), hotspot=default(vector(RATIO), [0, 1]))), {}),
+            focus=default(obj(dict(image=default(IMAGE, None), fit=default(enum("Point", "Frame"), "Point"),
+                                   anchor=default(vector(), [0, 0.5]), pivot=default(vector(), [1, 0.5]),
+                                   offset=default(vector(), [-2, 0]), padding=default(EDGES, [0, 0, 0, 0]))), {}))), {}),
+        inputs=default(obj(INPUTS, INPUT) | dict(propertyNames=ID), {})))
+    layout = obj(dict(layout=target("layout"), initial=OFF, overrides=default(table(ref("Actions")), {})))
+    bgm = obj(dict(mode=default(enum("Keep", "Play", "Stop"), "Keep"), asset=default(nullable(target("asset:Bgm")), None),
+                   restart=OFF, fade=default(SECONDS, 0), volume=default(RATIO, 1)))
+    yield scene("Screen", dict(background=default(COLOR, "#FF000000"), bgm=default(bgm, {}), layouts=default(array(layout), [])))
+    yield scene("Layout", dict(order=default(number(kind="integer"), 0), group=default(nullable(KEY), None), focusable=ON))
+    yield scene("Dialog", dict(
+        backdrop=default(COLOR, "#80000000"), results=default(array(obj(dict(id=ID, name=NAME))), []),
+        cancelResult=default(nullable(ID), None), closeOnBackdrop=OFF))
+    yield scene("Toast", dict(duration=default(SECONDS, 2), rect=RECT))
+    yield document("Component", COMMON | dict(
+        root=ref("Element"),
+        properties=default(table(obj(dict(element=target("element"), path=dict(
+            type="string", pattern=f"^[A-Za-z]+(\\.[A-Za-z]+)*{END}"), valueType=enum(*VALUE_TYPES),
+            format=default(text(200), "{value}")))), {}),
+        events=default(table(obj(dict(element=target("element"), event=KEY))), {})),
+        elements([name for name in ALL if name != "Component"], False))
+    style = obj(ALIGNED | dict(states=default(STATES, {}), stateDuration=default(SECONDS, 0)))
+    yield document("StyleList", dict(
+        styles=default(table(style), {}), tweenPresets=default(table(obj(ALIGNED | dict(tweens=ref("Tweens")))), {})),
+        TWEENS | dict(State=STATE))
+    yield document("AssetList", dict(assets=default(table(union("kind", list(assets()))), {})), assets())
+    yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
+                                    notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), [])))
+    blank = nullable(ID)
+    yield document("RuntimeSceneFlow", dict(startScreen=nullable(ID), transitions=array(obj(dict(
+        screen=ID, scene=ID, element=blank, trigger=blank, event=KEY,
+        conditions=array(obj(dict(kind=enum("Branch", "DialogResult"), name=KEY))),
+        action=enum("GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "ShowToast", "Quit"),
+        target=blank, overridden=BOOL)))))
+
+
+def files():
+    """ファイル名と内容の組。"""
+    for schema in build():
+        kind = schema["properties"]["type"]["const"]
+        yield f"{kind}.schema.json", (json.dumps(schema, ensure_ascii=False, indent="\t") + "\n").encode()
+
+
+if __name__ == "__main__":
+    for name, data in files():
+        (FOLDER / name).write_bytes(data)
+        print(name, len(data))

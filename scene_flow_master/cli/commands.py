@@ -4,7 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .. import VERSION
-from ..core.problem import Problem
+from ..adapters import json_io
+from ..adapters.project import Project, find_project
+from ..application import queries
+from ..core.problem import Problem, Problems
 
 COMMON = {
     "--json": "結果を、1 つの JSON で標準出力に書く",
@@ -23,11 +26,37 @@ class Command:
 
 
 def version(args, warnings):
-    return dict(version=VERSION)
+    return dict(version=VERSION, formatVersions=dict.fromkeys(json_io.kinds(), 1))
 
 
 def capabilities(args, warnings):
-    return dict(version=VERSION, commands=sorted(COMMANDS))
+    parts = json_io.schema("Dialog")["$defs"]
+    return dict(version=VERSION, commands=sorted(COMMANDS), elements=parts["Element"]["x-names"],
+                actions=parts["Actions"]["items"]["x-names"])
+
+
+def reads(run):
+    """プロジェクトを読むコマンド。"""
+    def wrapped(args, warnings):
+        return run(Project(find_project(args.project)), args, warnings)
+    return wrapped
+
+
+def validate(project, args, warnings):
+    errors, found, data = queries.validate(project, args.scene)
+    warnings += found
+    if errors:
+        raise Problems(errors, data)
+    return data
+
+
+def argument(name, help, **config):
+    return name, dict(help=help, **config)
+
+
+PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PATH")
+KIND = argument("kind", "種別", choices=list(queries.KINDS), metavar="種別")
+ID = argument("id", "ID", metavar="ID")
 
 
 def help_text(args, warnings):
@@ -43,8 +72,25 @@ def help_text(args, warnings):
 
 
 COMMANDS = {
-    "version": Command("ツールの版を示す", version),
+    "version": Command("ツールと、対応する形式の版を示す", version),
     "capabilities": Command("使えるコマンドの一覧を示す", capabilities),
     "help": Command("使い方を示す", help_text, "[コマンド]",
-                    (("topic", dict(nargs="?", metavar="コマンド", help="使い方を調べるコマンド")),)),
+                    (argument("topic", "使い方を調べるコマンド", nargs="?", metavar="コマンド"),)),
+    "schema": Command("JSON Schema を示す", lambda args, warnings: queries.schema(args.kind), "種別",
+                      (argument("kind", "種別か、JSON の type", metavar="種別"),)),
+    "info": Command("プロジェクトの設定、件数、照合値を示す", reads(lambda project, args, warnings: queries.info(project)), "",
+                    (PROJECT,)),
+    "list": Command("シーン、再利用する部品、スタイル、素材などの一覧を示す",
+                    reads(lambda project, args, warnings: queries.listing(project, args.kind)), "[--kind 種別]",
+                    (PROJECT, argument("--kind", "種別", choices=[kind for kind in queries.KINDS if kind != "project"], metavar="種別"))),
+    "get": Command("定義を示す", reads(lambda project, args, warnings: queries.get(project, args.kind, args.id, args.element)),
+                   "種別 [ID] [--element 部品]",
+                   (PROJECT, KIND, argument("id", "ID。project では省く", nargs="?", metavar="ID"),
+                    argument("--element", "部品の ID", metavar="部品"))),
+    "flow": Command("遷移の一覧を示す", reads(lambda project, args, warnings: queries.flow(project, args.start)), "[--from シーン]",
+                    (PROJECT, argument("--from", "このシーンからの遷移だけを示す", dest="start", metavar="シーン"))),
+    "refs": Command("参照元を示す", reads(lambda project, args, warnings: queries.refs(project, args.kind, args.id)), "種別 ID",
+                    (PROJECT, KIND, ID)),
+    "validate": Command("検証の結果を示す", reads(validate), "[シーン]",
+                        (PROJECT, argument("scene", "このシーンの問題だけを示す", nargs="?", metavar="シーン"))),
 }

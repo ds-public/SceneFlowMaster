@@ -1,0 +1,606 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster StyleList v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "StyleList"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"styles": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 100,
+						"default": ""
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000,
+						"default": ""
+					},
+					"states": {
+						"type": "object",
+						"properties": {
+							"Normal": {
+								"$ref": "#/$defs/State"
+							},
+							"Selected": {
+								"$ref": "#/$defs/State"
+							},
+							"Focused": {
+								"$ref": "#/$defs/State"
+							},
+							"Hover": {
+								"$ref": "#/$defs/State"
+							},
+							"Pressed": {
+								"$ref": "#/$defs/State"
+							},
+							"Disabled": {
+								"$ref": "#/$defs/State"
+							}
+						},
+						"required": [],
+						"additionalProperties": false,
+						"default": {}
+					},
+					"stateDuration": {
+						"type": "number",
+						"minimum": 0,
+						"x-decimals": 3,
+						"default": 0
+					}
+				},
+				"required": [],
+				"additionalProperties": false
+			},
+			"default": {}
+		},
+		"tweenPresets": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 100,
+						"default": ""
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000,
+						"default": ""
+					},
+					"tweens": {
+						"$ref": "#/$defs/Tweens"
+					}
+				},
+				"required": [
+					"tweens"
+				],
+				"additionalProperties": false
+			},
+			"default": {}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion"
+	],
+	"additionalProperties": false,
+	"$defs": {
+		"Tween_position": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "position"
+				},
+				"offset": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"offset"
+			],
+			"additionalProperties": false
+		},
+		"Tween_rotation": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "rotation"
+				},
+				"offset": {
+					"type": "number"
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"offset"
+			],
+			"additionalProperties": false
+		},
+		"Tween_scale": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "scale"
+				},
+				"value": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Tween_opacity": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "opacity"
+				},
+				"value": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Tween_color": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "color"
+				},
+				"value": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Tweens": {
+			"type": "object",
+			"properties": {
+				"enter": {
+					"type": "array",
+					"items": {
+						"oneOf": [
+							{
+								"$ref": "#/$defs/Tween_position"
+							},
+							{
+								"$ref": "#/$defs/Tween_rotation"
+							},
+							{
+								"$ref": "#/$defs/Tween_scale"
+							},
+							{
+								"$ref": "#/$defs/Tween_opacity"
+							},
+							{
+								"$ref": "#/$defs/Tween_color"
+							}
+						],
+						"x-discriminator": "property",
+						"x-names": [
+							"position",
+							"rotation",
+							"scale",
+							"opacity",
+							"color"
+						]
+					},
+					"default": []
+				},
+				"exit": {
+					"type": "array",
+					"items": {
+						"oneOf": [
+							{
+								"$ref": "#/$defs/Tween_position"
+							},
+							{
+								"$ref": "#/$defs/Tween_rotation"
+							},
+							{
+								"$ref": "#/$defs/Tween_scale"
+							},
+							{
+								"$ref": "#/$defs/Tween_opacity"
+							},
+							{
+								"$ref": "#/$defs/Tween_color"
+							}
+						],
+						"x-discriminator": "property",
+						"x-names": [
+							"position",
+							"rotation",
+							"scale",
+							"opacity",
+							"color"
+						]
+					},
+					"default": []
+				}
+			},
+			"required": [],
+			"additionalProperties": false
+		},
+		"State": {
+			"type": "object",
+			"properties": {
+				"background": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"image": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"tint": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"textColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"fillColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"fillImage": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"markImage": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"borderColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"borderWidth": {
+					"type": "number",
+					"minimum": 0
+				},
+				"cornerRadius": {
+					"type": "number",
+					"minimum": 0
+				},
+				"scale": {
+					"type": "number",
+					"minimum": 0
+				},
+				"opacity": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				}
+			},
+			"required": [],
+			"additionalProperties": false
+		}
+	}
+}

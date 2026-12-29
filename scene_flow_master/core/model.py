@@ -1,0 +1,72 @@
+"""制作データの全体。内容は、既定値を補った形で持つ。"""
+
+from dataclasses import dataclass, field
+
+SCENE_KINDS = ("Screen", "Layout", "Dialog", "Toast")
+
+
+@dataclass(frozen=True)
+class Document:
+    """1 つの JSON ファイル。id は、シーンと再利用する部品だけが持つ。"""
+
+    kind: str
+    file: str
+    data: dict
+    id: str | None = None
+
+    @property
+    def place(self):
+        """診断の場所。"""
+        return dict(file=self.file) | (dict(scene=self.id) if self.kind in SCENE_KINDS else {})
+
+
+@dataclass
+class Model:
+    project: Document
+    scenes: dict = field(default_factory=dict)
+    components: dict = field(default_factory=dict)
+    styles: Document = None
+    assets: Document = None
+    view: Document = None
+    # 文書の種類ごとの JSON Schema
+    schemas: dict = field(default_factory=dict)
+
+    def documents(self):
+        yield self.project
+        yield from self.scenes.values()
+        yield from self.components.values()
+        yield from (self.styles, self.assets, self.view)
+
+    def exists(self, kind, name):
+        """x-ref の種別と ID で示すものがあるか。"""
+        kind, _, detail = kind.partition(":")
+        match kind:
+            case "asset":
+                found = self.assets.data["assets"].get(name)
+                return found is not None and found["kind"] == detail
+            case "style":
+                return name in self.styles.data["styles"]
+            case "tween-preset":
+                return name in self.styles.data["tweenPresets"]
+            case "component":
+                return name in self.components
+            case "input":
+                return name in self.project.data["inputs"]
+            case "scene":
+                return name in self.scenes
+        return name in self.scenes and self.scenes[name].kind.lower() == kind
+
+
+def elements(document):
+    """UI 部品を、階層の順に (場所, 部品) で返す。"""
+    if document.kind == "Component":
+        yield from _tree(("root",), document.data["root"])
+    else:
+        for index, item in enumerate(document.data.get("elements", ())):
+            yield from _tree(("elements", index), item)
+
+
+def _tree(path, element):
+    yield path, element
+    for index, item in enumerate(element.get("children", ())):
+        yield from _tree((*path, "children", index), item)

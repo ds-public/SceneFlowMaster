@@ -222,7 +222,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 }
 ```
 
-- 診断の `code` と `message` は必須とする。`operation`（0 から数える）、`scene`、`element`、`path`、`value` は、該当する場合だけ付ける。
+- 診断の `code` と `message` は必須とする。`operation`（0 から数える）、`file`、`scene`、`element`、`path`、`value` は、該当する場合だけ付ける。
 - 変更に成功した場合の `data` には、`committed`、`changed`、`revision`、`createdFiles`、`modifiedFiles`、`deletedFiles` を返す。`--dry-run` でも同じ項目を返す。
 - 進行状況とログは、標準エラーに書く。
 

@@ -1,0 +1,227 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster AssetList v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "AssetList"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"assets": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/Asset_Image"
+					},
+					{
+						"$ref": "#/$defs/Asset_Bgm"
+					},
+					{
+						"$ref": "#/$defs/Asset_Se"
+					},
+					{
+						"$ref": "#/$defs/Asset_Font"
+					}
+				],
+				"x-discriminator": "kind",
+				"x-names": [
+					"Image",
+					"Bgm",
+					"Se",
+					"Font"
+				]
+			},
+			"default": {}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion"
+	],
+	"additionalProperties": false,
+	"$defs": {
+		"Asset_Image": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"default": ""
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000,
+					"default": ""
+				},
+				"kind": {
+					"type": "string",
+					"const": "Image"
+				},
+				"path": {
+					"type": "string",
+					"pattern": "^Assets/[^\\\\:]+(?![\\s\\S])"
+				},
+				"provisional": {
+					"type": "boolean",
+					"default": false
+				},
+				"border": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 4,
+					"maxItems": 4,
+					"default": null
+				},
+				"filter": {
+					"type": "string",
+					"enum": [
+						"Nearest",
+						"Linear"
+					],
+					"default": "Nearest"
+				}
+			},
+			"required": [
+				"kind",
+				"path"
+			],
+			"additionalProperties": false
+		},
+		"Asset_Bgm": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"default": ""
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000,
+					"default": ""
+				},
+				"kind": {
+					"type": "string",
+					"const": "Bgm"
+				},
+				"path": {
+					"type": "string",
+					"pattern": "^Assets/[^\\\\:]+(?![\\s\\S])"
+				},
+				"provisional": {
+					"type": "boolean",
+					"default": false
+				}
+			},
+			"required": [
+				"kind",
+				"path"
+			],
+			"additionalProperties": false
+		},
+		"Asset_Se": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"default": ""
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000,
+					"default": ""
+				},
+				"kind": {
+					"type": "string",
+					"const": "Se"
+				},
+				"path": {
+					"type": "string",
+					"pattern": "^Assets/[^\\\\:]+(?![\\s\\S])"
+				},
+				"provisional": {
+					"type": "boolean",
+					"default": false
+				}
+			},
+			"required": [
+				"kind",
+				"path"
+			],
+			"additionalProperties": false
+		},
+		"Asset_Font": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"default": ""
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000,
+					"default": ""
+				},
+				"kind": {
+					"type": "string",
+					"const": "Font"
+				},
+				"path": {
+					"type": "string",
+					"pattern": "^Assets/[^\\\\:]+(?![\\s\\S])"
+				},
+				"provisional": {
+					"type": "boolean",
+					"default": false
+				},
+				"render": {
+					"type": "string",
+					"enum": [
+						"Smooth",
+						"Bitmap"
+					],
+					"default": "Smooth"
+				},
+				"baseSize": {
+					"type": [
+						"integer",
+						"null"
+					],
+					"minimum": 1,
+					"default": null
+				},
+				"license": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^Assets/[^\\\\:]+(?![\\s\\S])",
+					"default": null
+				}
+			},
+			"required": [
+				"kind",
+				"path"
+			],
+			"additionalProperties": false
+		}
+	}
+}

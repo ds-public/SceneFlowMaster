@@ -80,7 +80,7 @@ def lines(value, indent=""):
 def emit(result, as_json, pretty):
     if as_json:
         style = dict(indent="\t") if pretty else dict(separators=(",", ":"))
-        print(json.dumps(result, ensure_ascii=False, allow_nan=False, **style))
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False, default=float, **style))
         return
     if result["data"] is not None:
         print("\n".join(lines(result["data"])))

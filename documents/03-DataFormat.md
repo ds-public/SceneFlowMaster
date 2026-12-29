@@ -27,7 +27,7 @@ MyGame/
 
 - 管理ファイルのあるフォルダを、制作プロジェクトとみなす。フォルダの名前を変えても、直下の `*.sfm.json` が 1 つなら使う。複数あれば、フォルダと同じ名前のものを使い、なければエラーとする。
 - 遷移は、きっかけになる部品とシーンの JSON だけに書く。フロー編集の線と、指示書の `Flow.json` は、そこから作る。
-- 仕様にないファイルは、変更も削除もしない。
+- 仕様にないファイルは、変更も削除もしない。検証の警告 `UNKNOWN_FILE` で示すのは、直下の JSON、`Scenes/` と `Components/` の中、`Assets/` の登録していないファイルとする。
 
 ## 2. 共通の規則
 
@@ -41,6 +41,8 @@ MyGame/
 - 半角英数字、`_`、`-` の 1〜64 文字とする。Windows の予約名（`CON`、`NUL` など）は使えない。
 - 大文字と小文字は保持する。大文字と小文字だけが違う ID は、同じ範囲に共存できない。
 - ファイル名から分かる ID は、JSON の中に書かない。
+- UI 部品ときっかけの ID には、`navigation` の値と区別するため、`Auto` と `None` も使えない。
+- 再利用する部品が公開する項目と操作の名前、プルダウンの選択肢の `id`、ダイアログの結果の `id` も、同じ書き方とする。
 
 | 対象 | 一意である範囲 |
 | --- | --- |
@@ -521,4 +523,6 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 - `screen` は、そのとき表示しているスクリーンとする。共有するレイアウトの遷移は、使うスクリーンごとに並べる。ダイアログでは、開く元になるスクリーンごとに並べる。
 - `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）とダイアログの結果（`DialogResult`）を、外側から順に並べる。
 - 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`ShowToast`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
-- 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順とする。
+- シーンのきっかけでは、`element` を `null` とする。
+- 動作として書かない遷移も並べ、`trigger` を `null` とする。`TabButton` の `layout` は `event` が `Selected` の `OpenLayout`、ダイアログの `cancelResult` は `event` が `Cancel` の `CloseDialog` とする。
+- 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順（部品、シーンのきっかけ、`cancelResult`）とする。

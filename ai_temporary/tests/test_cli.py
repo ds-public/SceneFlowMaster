@@ -27,7 +27,8 @@ def test_responses(argv, code):
 
 def test_capabilities_lists_only_implemented_commands():
     data = execute(["capabilities"])["data"]
-    assert data == dict(version=scene_flow_master.VERSION, commands=sorted(COMMANDS))
+    assert data["version"] == scene_flow_master.VERSION and data["commands"] == sorted(COMMANDS)
+    assert len(data["elements"]) == 15 and len(data["actions"]) == 12
 
 
 def test_json_is_the_only_output(capsys):
