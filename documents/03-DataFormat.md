@@ -1,0 +1,524 @@
+# データ形式
+
+制作データのフォルダ構成と、JSON の項目を定める。動作は [仕様書](02-Specification.md) に示す。
+
+## 1. フォルダ構成
+
+```text
+MyGame/
+├─ MyGame.sfm.json            管理ファイル
+├─ Scenes/
+│  ├─ Screens/{ID}.json
+│  ├─ Layouts/{ID}.json
+│  ├─ Dialogs/{ID}.json
+│  └─ Toasts/{ID}.json
+├─ Components/{ID}.json       再利用する部品
+├─ Styles.json                共通のスタイルと、登録した Tween
+├─ Assets.json                素材の一覧
+├─ Assets/
+│  ├─ Images/
+│  ├─ Bgm/
+│  ├─ Se/
+│  └─ Fonts/
+├─ FlowView.json              フロー編集のノードの位置と注釈
+├─ Output/                    指示書
+└─ .SceneFlowMaster/          ロック、履歴、自動保存。Git で管理しない
+```
+
+- 管理ファイルのあるフォルダを、制作プロジェクトとみなす。フォルダの名前を変えても、直下の `*.sfm.json` が 1 つなら使う。複数あれば、フォルダと同じ名前のものを使い、なければエラーとする。
+- 遷移は、きっかけになる部品とシーンの JSON だけに書く。フロー編集の線と、指示書の `Flow.json` は、そこから作る。
+- 仕様にないファイルは、変更も削除もしない。
+
+## 2. 共通の規則
+
+- UTF-8（BOM なし）、LF、タブ、末尾改行とする。
+- 先頭に `type` と `formatVersion` を書く。初版の `formatVersion` は 1 とする。種別が違うものと、対応しない版は、エラーとする。
+- 既定値と同じ項目は、省略して保存する。以下の表で「必須」としたものは省略できない。
+- 知らない項目は、書き間違いを見逃さないよう、形式の誤りとする。
+
+### 2.1 ID
+
+- 半角英数字、`_`、`-` の 1〜64 文字とする。Windows の予約名（`CON`、`NUL` など）は使えない。
+- 大文字と小文字は保持する。大文字と小文字だけが違う ID は、同じ範囲に共存できない。
+- ファイル名から分かる ID は、JSON の中に書かない。
+
+| 対象 | 一意である範囲 |
+| --- | --- |
+| シーン | プロジェクト。4 種類を通して一意とする |
+| 再利用する部品、スタイル、登録した Tween、素材、論理的な入力 | プロジェクトの、それぞれの種別 |
+| UI 部品 | シーン、または再利用する部品 |
+| きっかけ（`interactions` と `triggers`） | シーン、または再利用する部品 |
+
+### 2.2 値の書き方
+
+| 型 | 書き方 |
+| --- | --- |
+| 座標、大きさ | `[X, Y]` |
+| 四辺 | `[左, 下, 右, 上]` |
+| 色 | `#AARRGGBB`。大文字とする。入力では、不透明とみなす `#RRGGBB` も許す |
+| 時間 | 秒。0 以上、小数点以下 3 桁まで |
+| 不透明度、音量 | 0〜1 |
+| `name`、`memo` | `name` は 100 文字、`memo` は 4,000 文字まで。日本語を使える。既定は空文字 |
+
+## 3. 管理ファイル
+
+```json
+{
+	"type": "SceneFlowProject",
+	"formatVersion": 1,
+	"name": "森のゲーム",
+	"memo": "",
+	"resolution": { "mode": "Fixed", "size": [384, 216] },
+	"snap": { "mode": "Grid", "size": [8, 8] },
+	"startScreen": "Title",
+	"font": { "asset": "DefaultFont", "size": 12 },
+	"fade": { "enabled": true, "color": "#FF000000", "out": 0.15, "hold": 0, "in": 0.15, "overlapTween": false },
+	"se": { "focus": "Cursor", "submit": "Decide", "cancel": "Cancel", "disabled": "Buzzer" },
+	"toast": { "overlap": "Queue", "direction": "Down", "spacing": 4 },
+	"cursor": {
+		"hover": "Focus",
+		"pointer": { "image": null, "hotspot": [0, 1] },
+		"focus": { "image": "HandCursor", "fit": "Point", "anchor": [0, 0.5], "pivot": [1, 0.5], "offset": [-2, 0] }
+	},
+	"inputs": {
+		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"] },
+		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"] }
+	}
+}
+```
+
+| 項目 | 型 | 既定 | 内容 |
+| --- | --- | --- | --- |
+| `resolution.mode` | `Fixed`、`Variable` | 必須 | 固定か可変か |
+| `resolution.size` | 大きさ | 必須 | 仮想解像度、または初期解像度。各辺 1〜8192 の整数 |
+| `resolution.minSize` | 大きさ | `size` と同じ | 最小の広さ。`Variable` だけで使える |
+| `snap.mode` | `Pixel`、`Grid` | `Pixel` | スナップの方法 |
+| `snap.size` | 大きさ | `[8, 8]` | グリッドの幅と高さ |
+| `startScreen` | Screen の ID | `null` | 最初のスクリーン |
+| `font` | - | 必須 | 既定のフォントと大きさ |
+| `fade` | - | 上の例の値 | スクリーンの切り替えの、既定のフェード |
+| `se` | 素材の ID | すべて `null` | 共通の SE |
+| `toast.overlap` | `Queue`、`Replace`、`Stack` | `Queue` | トーストが重なるときの動作 |
+| `toast.direction` | `Up`、`Down`、`Left`、`Right` | `Down` | `Stack` で、前のものをずらす方向 |
+| `toast.spacing` | 数値 | 4 | `Stack` での間隔 |
+| `cursor.hover` | `Pointer`、`Focus` | `Pointer` | マウスを重ねたときに使うカーソル |
+| `cursor.pointer.image` | 画像の ID | `null` | ポインター専用のカーソル。`null` なら、OS の、指の形のカーソル |
+| `cursor.pointer.hotspot` | 座標 | `[0, 1]` | 指す点。画像の左下を (0, 0)、右上を (1, 1) とする |
+| `cursor.focus.image` | 画像の ID | `null` | コンソール操作用のカーソル。`null` なら、部品の `Focused` の見た目だけで示す |
+| `cursor.focus.fit` | `Point`、`Frame` | `Point` | 部品の決まった位置に置くか、部品を囲む枠にするか |
+| `cursor.focus.anchor`、`pivot`、`offset` | 座標 | 上の例の値 | `Point` での、部品の基準点、画像の中心点、ずらす量 |
+| `cursor.focus.padding` | 四辺 | `[0, 0, 0, 0]` | `Frame` での、部品の外側への広がり |
+| `inputs` | - | [仕様書 第 5.4 節](02-Specification.md#54-入力の割り当て) | 論理的な入力の ID をキーとする割り当て |
+
+`buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight`、`LeftStickUp`、`LeftStickDown`、`LeftStickLeft`、`LeftStickRight` とする。
+
+## 4. シーン
+
+### 4.1 共通の項目
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `type` | 必須 | `Screen`、`Layout`、`Dialog`、`Toast` |
+| `name`、`memo` | 空文字 | 表示名と説明 |
+| `locked` | `false` | ロック |
+| `tweens` | なし | シーン全体の Tween。[第 7 章](#7-tween) |
+| `triggers` | `[]` | シーンのきっかけ。[第 6 章](#6-きっかけと動作)。Toast では使えない |
+| `focus.initial` | `null` | 最初にカーソルを置く部品。Toast では `focus` を使えない |
+| `focus.wrap` | `false` | 端で反対側に移るか |
+| `focus.remember` | `true` | 前の位置を復元するか |
+| `elements` | `[]` | UI 部品。親はシーンの範囲とする |
+| `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
+
+Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
+
+### 4.2 種類ごとの項目
+
+| 種類 | 項目 | 既定 | 内容 |
+| --- | --- | --- | --- |
+| Screen | `background` | `#FF000000` | 背景の色 |
+| Screen | `bgm` | `{ "mode": "Keep" }` | `mode`、`asset`、`restart`（`false`）、`fade`（0）、`volume`（1） |
+| Screen | `layouts` | `[]` | `{ "layout", "initial", "overrides" }` の配列。`initial` の既定は `false` |
+| Layout | `order` | 0 | 重なる順。整数 |
+| Layout | `group` | `null` | 1 つだけを表示するグループの名前 |
+| Layout | `focusable` | `true` | カーソルの移動の範囲に含めるか |
+| Dialog | `backdrop` | `#80000000` | 背後を覆う色 |
+| Dialog | `results` | `[]` | `{ "id", "name" }` の配列。`name` は「はい」などの表示名 |
+| Dialog | `cancelResult` | `null` | キャンセルの入力で閉じるときの結果 |
+| Dialog | `closeOnBackdrop` | `false` | 外側を押したときも、`cancelResult` で閉じるか |
+| Toast | `duration` | 2 | 表示する時間。Tween を含まない |
+| Toast | `rect` | 必須 | 表示する位置と大きさ。部品の親は、この範囲とする |
+
+`overrides` は、レイアウトのきっかけの ID をキー、置き換える `actions` を値とする。
+
+### 4.3 例
+
+```json
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "タイトル",
+	"background": "#FF102030",
+	"bgm": { "mode": "Play", "asset": "TitleTheme", "fade": 0.5 },
+	"focus": { "initial": "Start", "wrap": true },
+	"layouts": [
+		{
+			"layout": "Footer",
+			"initial": true,
+			"overrides": { "Back_Click": [ { "action": "Quit" } ] }
+		}
+	],
+	"elements": [
+		{
+			"id": "Start",
+			"type": "Button",
+			"name": "はじめる",
+			"style": "PrimaryButton",
+			"rect": { "anchorMin": [0.5, 0], "anchorMax": [0.5, 0], "position": [0, 56], "sizeDelta": [96, 24] },
+			"text": { "value": "はじめる" },
+			"tweens": {
+				"enter": [ { "property": "position", "offset": [0, -40], "delay": 0.1, "duration": 0.15, "ease": "OutCubic" } ],
+				"exit": [ { "property": "opacity", "value": 0, "duration": 0.15 } ]
+			},
+			"interactions": [
+				{
+					"id": "Start_Click",
+					"event": "Click",
+					"memo": "セーブデータの有無で分ける",
+					"actions": [
+						{
+							"action": "Branch",
+							"cases": [
+								{ "name": "セーブデータあり", "actions": [ { "action": "OpenDialog", "dialog": "SelectSave" } ] },
+								{ "name": "セーブデータなし", "actions": [ { "action": "GoToScreen", "screen": "Opening" } ] }
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}
+```
+
+## 5. UI 部品
+
+### 5.1 共通の項目
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `id` | 必須 | 部品の ID |
+| `type` | 必須 | 種類 |
+| `name`、`memo` | 空文字 | 表示名と説明 |
+| `locked` | `false` | ロック |
+| `visible`、`enabled` | `true` | 最初の表示と、有効か |
+| `opacity` | 1 | 不透明度 |
+| `rect` | 必須 | 配置。[第 5.2 節](#52-配置) |
+| `style` | `null` | スタイルの ID |
+| `styleOverrides` | `{}` | スタイルの一部の上書き。スタイルの `states` と同じ形 |
+| `data` | `null` | ランタイムで表示する情報。[第 5.5 節](#55-ランタイムで表示する情報) |
+| `tweens` | なし | 登場と退場の Tween |
+| `interactions` | `[]` | 操作と動作。操作のない種類では使えない |
+| `navigation` | すべて `Auto` | `up`、`down`、`left`、`right`。値は `Auto`、`None`、部品の ID |
+| `focusable` | `true` | カーソルを合わせられるか。操作のある種類だけで使える |
+| `children` | `[]` | 子。`Panel` と `ScrollArea` だけで使える |
+
+レイアウトの部品から、スクリーンの部品へ移る場合は、`navigation` に `{ "scene": "シーンの ID", "element": "部品の ID" }` と書く。
+
+### 5.2 配置
+
+| 項目 | 既定 |
+| --- | --- |
+| `anchorMin`、`anchorMax` | `[0.5, 0.5]` |
+| `pivot` | `[0.5, 0.5]` |
+| `position` | `[0, 0]` |
+| `sizeDelta` | 必須 |
+| `rotation` | 0 |
+| `scale` | `[1, 1]` |
+
+### 5.3 文字
+
+`Label`、`Button`、`TabButton`、`CheckBox`、`RadioButton`、`Placeholder` は、`text` を持つ。
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `value` | 空文字 | 文。改行できる |
+| `font`、`size` | プロジェクトの設定 | フォントの素材の ID と、大きさ |
+| `align` | `Center`。`Label` は `Left` | `Left`、`Center`、`Right` |
+| `verticalAlign` | `Middle` | `Top`、`Middle`、`Bottom` |
+| `wrap` | `false` | 折り返すか |
+| `overflow` | `Visible` | `Visible`、`Clip`、`Ellipsis` |
+| `lineSpacing`、`letterSpacing` | 0 | 行と文字の間隔に加える量 |
+| `padding` | `[0, 0, 0, 0]` | 内側の余白 |
+
+文字の色は、スタイルの `textColor` で指定する。
+
+### 5.4 種類ごとの項目
+
+| 種類 | 項目（括弧内は既定） |
+| --- | --- |
+| `Panel` | `arrange`（`None`）: `None`、`Horizontal`、`Vertical`、`Grid`。`padding`（すべて 0）、`spacing`（`[0, 0]`）、`columns`（1。`Grid` だけ）、`childAlign`（`TopLeft`） |
+| `Image` | `image`（必須）、`fit`（`Stretch`）: `Stretch`、`Contain`、`Cover`、`Slice`、`Tile`。`tint`（`#FFFFFFFF`） |
+| `Placeholder` | `content`（`Sprite`）: `Sprite`、`Video`、`Model3D`、`Other` |
+| `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数 |
+| `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`） |
+| `CheckBox` | `checked`（`false`） |
+| `RadioButton` | `group`（必須）、`value`（必須）、`selected`（`false`） |
+| `Slider` | `min`（0）、`max`（1）、`step`（0.1）、`value`（0）、`direction`（`Horizontal`）、`handleSize` |
+| `ProgressBar` | `min`（0）、`max`（1）、`value`（0.5）、`direction`（`Horizontal`） |
+| `TextInput` | `inputType`（`Text`）: `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 で制限なし）、`multiline`（`false`）、`hint`、`value` |
+| `DropDown` | `options`（`[ { "id", "text" } ]`）、`selected`（`null`）、`visibleRows`（5） |
+| `ScrollArea` | `horizontal`（`false`）、`vertical`（`true`）、`contentSize`（必須）、`showScrollBar`（`true`） |
+| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sampleItems`（`[]`） |
+| `Component` | `component`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
+
+- `childAlign` は、`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`MiddleCenter`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight` とする。
+- 同じグループで `selected` を `true` にできる `TabButton` と `RadioButton` は、1 つだけとする。グループの範囲は、シーンの中とする。
+
+### 5.5 ランタイムで表示する情報
+
+```json
+{
+	"key": "player.money",
+	"valueType": "Integer",
+	"sample": 1200,
+	"format": "{value} G",
+	"memo": "所持金。変化したらすぐに反映する"
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `key` | 必須 | ランタイムの、どの情報かを表す名前 |
+| `valueType` | 必須 | `Text`、`Integer`、`Number`、`Boolean`、`Image`、`List` |
+| `sample` | `null` | 見本の値。`Image` では素材の ID。`List` では使わず、`sampleItems` を使う |
+| `format` | `{value}` | 表示の書式 |
+| `memo` | 空文字 | 更新する時期や、条件の説明 |
+
+`sample` があれば、`text.value`、`value`、`image` などの代わりに表示する。
+
+### 5.6 リストビュー
+
+```json
+{
+	"id": "Goods",
+	"type": "ListView",
+	"name": "販売品",
+	"memo": "所持金が足りない項目は、暗くして選べなくする",
+	"rect": { "sizeDelta": [160, 120] },
+	"itemComponent": "ShopItem",
+	"spacing": [0, 2],
+	"data": { "key": "shop.goods", "valueType": "List" },
+	"sampleItems": [
+		{ "values": { "name": "銅の剣", "price": 100 } },
+		{ "values": { "name": "鋼の剣", "price": 9800 }, "state": "Disabled" }
+	],
+	"interactions": [
+		{
+			"id": "Goods_Submit",
+			"event": "ItemSubmit",
+			"actions": [ { "action": "OpenDialog", "dialog": "ConfirmBuy" } ]
+		}
+	]
+}
+```
+
+`values` のキーは、ひな形の部品が公開した項目の名前とする。`state` は `Normal`（既定）、`Selected`、`Disabled` とし、ひな形の根の部品と、その子孫に当てはめる。
+
+## 6. きっかけと動作
+
+### 6.1 きっかけ
+
+| 項目 | 内容 |
+| --- | --- |
+| `id` | 必須。スクリーンごとの上書きと、フロー編集で使う |
+| `event` | 必須。きっかけの種類 |
+| `memo` | 説明 |
+| `actions` | 動作の配列 |
+| `seconds`、`repeat` | `Timer` だけで使う。`seconds` は必須。`repeat` の既定は `false` |
+| `input` | `Input` だけで使う。論理的な入力の ID。必須 |
+| `name` | `RuntimeEvent` だけで使う。通知の名前。必須 |
+
+1 つの部品で、同じ `event` を 2 回使うことはできない。
+
+### 6.2 動作
+
+| `action` | 項目（括弧内は既定） |
+| --- | --- |
+| `GoToScreen` | `screen`（必須）、`history`（`Push`）、`fade`（共通設定） |
+| `GoBack` | `fade`（共通設定） |
+| `OpenLayout` | `layout`（必須） |
+| `CloseLayout` | `layout`（自分） |
+| `OpenDialog` | `dialog`（必須）、`results`（`{}`）: 結果の ID をキーとする動作の配列 |
+| `CloseDialog` | `result`（`null`） |
+| `CloseAllDialogs` | なし |
+| `ShowToast` | `toast`（必須）、`text`（`{}`）: 部品の ID をキーとする、置き換える文 |
+| `PlaySe` | `asset`（必須）、`volume`（1） |
+| `Branch` | `cases`（必須）: `{ "name", "memo", "actions" }` の配列。`name` は、その分岐の中で一意とする |
+| `RuntimeCall` | `name`（必須）、`memo`、`wait`（`true`） |
+| `Quit` | なし |
+
+- `fade` は、管理ファイルの `fade` と同じ形とする。書かなかった項目は、共通設定に従う。
+- `CloseLayout` の `layout` は、Layout の中でだけ省略できる。
+- `CloseDialog` は、Dialog の中でだけ使える。
+
+## 7. Tween
+
+```json
+{
+	"enter": [
+		{ "property": "position", "offset": [0, -40], "delay": 0.1, "duration": 0.15, "ease": "OutCubic" },
+		{ "property": "opacity", "value": 0, "duration": 0.15 }
+	],
+	"exit": []
+}
+```
+
+| `property` | 値の項目 | 内容 |
+| --- | --- | --- |
+| `position` | `offset` | 配置した位置からの差 |
+| `rotation` | `offset` | 配置した角度からの差 |
+| `scale` | `value` | 配置した拡大率に掛ける倍率。`[X, Y]` |
+| `opacity` | `value` | 配置した不透明度に掛ける値 |
+| `color` | `value` | 部品全体に掛ける色。配置した姿は `#FFFFFFFF` とする |
+
+`delay` の既定は 0、`duration` の既定は 0.15、`ease` の既定は `Linear` とする。`ease` の種類と式は [イージングの計算仕様](06-Easing.md) に従う。シーン全体の `tweens` でも、同じ形を使う。
+
+## 8. スタイル
+
+```json
+{
+	"type": "StyleList",
+	"formatVersion": 1,
+	"styles": {
+		"PrimaryButton": {
+			"name": "主なボタン",
+			"states": {
+				"Normal": { "image": "ButtonFrame", "textColor": "#FFFFFFFF" },
+				"Focused": { "textColor": "#FFFFE080" },
+				"Pressed": { "scale": 0.95 },
+				"Disabled": { "opacity": 0.5 }
+			},
+			"stateDuration": 0.05
+		}
+	},
+	"tweenPresets": {
+		"SlideUp": {
+			"name": "下から現れる",
+			"tweens": { "enter": [ { "property": "position", "offset": [0, -40], "duration": 0.15, "ease": "OutCubic" } ] }
+		}
+	}
+}
+```
+
+| `states` の項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `background` | `#00000000` | 背景の色 |
+| `image` | `null` | 背景の画像。`border` があれば 9 スライスで表示する |
+| `tint` | `#FFFFFFFF` | 背景の画像に掛ける色 |
+| `textColor` | `#FFFFFFFF` | 文字の色 |
+| `fillColor`、`fillImage` | `#FFFFFFFF`、`null` | `Slider` と `ProgressBar` の満ちた部分 |
+| `markImage` | `null` | チェックの印、つまみ、プルダウンの矢印 |
+| `borderColor`、`borderWidth` | `#00000000`、0 | 枠の色と太さ |
+| `cornerRadius` | 0 | 角の丸み |
+| `scale` | 1 | 倍率 |
+| `opacity` | 1 | 不透明度 |
+
+`stateDuration` は、状態が変わるときに、色、倍率、不透明度を変える時間とする。既定は 0 とする。
+
+## 9. 再利用する部品
+
+```json
+{
+	"type": "Component",
+	"formatVersion": 1,
+	"name": "販売品の項目",
+	"root": {
+		"id": "Root",
+		"type": "Panel",
+		"rect": { "sizeDelta": [160, 16] },
+		"children": [
+			{ "id": "Name", "type": "Label", "rect": { "position": [-24, 0], "sizeDelta": [104, 16] }, "text": { "value": "品名" } },
+			{ "id": "Price", "type": "Label", "rect": { "position": [52, 0], "sizeDelta": [48, 16] }, "text": { "value": "0", "align": "Right" } }
+		]
+	},
+	"properties": {
+		"name": { "element": "Name", "path": "text.value", "valueType": "Text" },
+		"price": { "element": "Price", "path": "text.value", "valueType": "Integer", "format": "{value} G" }
+	},
+	"events": {}
+}
+```
+
+- `root` は、1 つの部品とする。`type` に `Component` は使えない。
+- `properties` は、公開する項目の名前をキーとし、対象の部品と、その項目の場所を書く。
+- `events` は、公開する操作の名前をキーとし、`{ "element", "event" }` を書く。置いた側の `interactions` の `event` に、この名前を使う。
+- 部品の中には、`interactions` を書けない。動作は、置いた側に書く。
+
+## 10. 素材
+
+```json
+{
+	"type": "AssetList",
+	"formatVersion": 1,
+	"assets": {
+		"TitleTheme": { "kind": "Bgm", "path": "Assets/Bgm/TitleTheme.ogg", "provisional": true },
+		"ButtonFrame": { "kind": "Image", "path": "Assets/Images/ButtonFrame.png", "border": [8, 8, 8, 8] },
+		"DefaultFont": { "kind": "Font", "path": "Assets/Fonts/DefaultFont.ttf", "render": "Smooth", "license": "Assets/Fonts/DefaultFont.LICENSE.txt" }
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `kind` | 必須 | `Image`、`Bgm`、`Se`、`Font` |
+| `path` | 必須 | 制作プロジェクトからの相対パス。`Assets/` の中に限る |
+| `provisional` | `false` | 仮の素材か。取り込んだときは `true` を書く |
+| `name`、`memo` | 空文字 | 表示名と説明 |
+| `border` | `null` | 9 スライスの四辺。`Image` だけで使う |
+| `filter` | `Nearest` | 拡大の方法。`Nearest`、`Linear`。`Image` だけで使う |
+| `render` | `Smooth` | `Smooth`、`Bitmap`。`Font` だけで使う |
+| `baseSize` | `null` | `Bitmap` での基準の大きさ。文字の大きさは、この整数倍とする。`Bitmap` では必須 |
+| `license` | `null` | ライセンスの文書。`Font` だけで使う |
+
+## 11. フロー編集の表示
+
+```json
+{
+	"type": "FlowView",
+	"formatVersion": 1,
+	"nodes": { "Title": { "position": [0, 0] }, "Opening": { "position": [400, 0] } },
+	"notes": [ { "text": "ここから本編", "position": [400, 200], "size": [240, 60] } ]
+}
+```
+
+ここだけは編集画面の座標とし、単位は等倍で表示したときのピクセル、Y は上を正とする。位置のないノードは、自動で並べて表示する。
+
+## 12. 指示書の遷移の一覧
+
+`Output/Flow.json` は、出力のたびに作る。
+
+```json
+{
+	"type": "RuntimeSceneFlow",
+	"formatVersion": 1,
+	"startScreen": "Title",
+	"transitions": [
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Start",
+			"trigger": "Start_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "セーブデータなし" } ],
+			"action": "GoToScreen",
+			"target": "Opening",
+			"overridden": false
+		}
+	]
+}
+```
+
+- `screen` は、そのとき表示しているスクリーンとする。共有するレイアウトの遷移は、使うスクリーンごとに並べる。ダイアログでは、開く元になるスクリーンごとに並べる。
+- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）とダイアログの結果（`DialogResult`）を、外側から順に並べる。
+- 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`ShowToast`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
+- 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順とする。

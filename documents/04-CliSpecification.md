@@ -1,0 +1,257 @@
+# CLI 仕様
+
+AI が、制作のすべての操作を行うためのコマンドを定める。オプション、応答、終了コードは、TileMapMaster と同じ体系とする。
+
+## 1. 呼び出し
+
+```text
+sfm.bat <コマンド> [対象] [オプション]
+python -m scene_flow_master <コマンド> [対象] [オプション]
+```
+
+- 対話の入力は求めない。確認が必要な操作は、`--confirm` がなければ終了コード 7 で止まる。
+- プロジェクトは、`--project PATH`、環境変数 `SCENEFLOWMASTER_PROJECT`、現在のフォルダから上へ探した最寄りのプロジェクトの順で決める。明示した場所が無効なら、ほかを探さずエラーとする。
+- 入出力のファイルの相対パスは、現在のフォルダを基準とする。
+- `--input -` は、標準入力から読む。
+- CLI は、PySide6 を読み込まない。
+
+## 2. 共通のオプション
+
+| オプション | 内容 |
+| --- | --- |
+| `--json` | 結果を、1 つの JSON で標準出力に書く |
+| `--pretty` | JSON を整形する |
+| `--strict` | 警告をエラーとして扱う |
+| `--dry-run` | 検証と結果の計算だけを行い、書き込まない |
+| `--confirm` | 確認が必要な影響を承認する |
+| `--expect-revision HASH` | 照合値が一致する場合だけ変更する |
+| `--message TEXT` | 保存の履歴に説明を付ける |
+
+## 3. コマンド
+
+### 3.1 情報の取得
+
+| コマンド | 結果 |
+| --- | --- |
+| `version` | ツールと、対応する形式の版 |
+| `capabilities` | 使えるコマンド、操作、UI 部品、動作の一覧 |
+| `help [コマンド]` | 使い方 |
+| `schema 種別` | JSON Schema |
+| `info` | プロジェクトの設定、件数、照合値、指示書の新旧 |
+| `list [--kind 種別]` | シーン、再利用する部品、スタイル、素材の一覧 |
+| `get 種別 ID [--element 部品]` | 定義 |
+| `flow [--from シーン]` | 遷移の一覧。[データ形式 第 12 章](03-DataFormat.md#12-指示書の遷移の一覧) と同じ形 |
+| `refs 種別 ID` | 参照元 |
+| `rects シーン [--size WxH]` | 部品ごとの、画面の上での位置と大きさ |
+| `validate [シーン]` | 検証の結果 |
+| `history` | 保存の履歴 |
+| `autosaves` | 自動で退避したデータの一覧 |
+
+種別は、`project`、`screen`、`layout`、`dialog`、`toast`、`component`、`style`、`tween-preset`、`asset`、`input` とする。
+
+### 3.2 作業区間
+
+| コマンド | 内容 |
+| --- | --- |
+| `work begin TEXT` | 作業を始め、GUI の操作を止める。TEXT は、画面に示す 1〜200 文字 |
+| `work end` | 作業を終え、GUI の操作を戻す |
+| `work status` | 作業の状態 |
+
+GUI が開いているときに続けて変更する場合は、作業の全体を `work begin` と `work end` で囲む。
+
+### 3.3 変更
+
+| コマンド | 内容 |
+| --- | --- |
+| `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]` | プロジェクトを作る。空でないフォルダにはエラーとする |
+| `apply --input FILE` | 一括操作を適用する。[第 4 章](#4-一括操作) |
+| `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替える |
+| `undo`、`redo` | 保存の履歴を 1 つ戻す、やり直す |
+| `recover --id ID`、`discard-autosave --id ID` | 退避したデータを保存する、捨てる |
+
+### 3.4 描画
+
+```text
+sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm --focus Start
+```
+
+| オプション | 既定 | 内容 |
+| --- | --- | --- |
+| `--output FILE` | 必須 | 出力する PNG。既存のファイルは置き換える |
+| `--size WxH` | 解像度の設定 | 仮想画面の広さ。`Variable` だけで変えられる |
+| `--zoom N` | 1 | 1〜4 の倍率 |
+| `--layouts`、`--dialogs`、`--toasts` | 最初から表示するもの | 重ねて表示するシーン。空文字なら、なし |
+| `--screen ID` | なし | レイアウトなどを描くときに、背後に表示するスクリーン |
+| `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
+| `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
+| `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿 |
+| `--guides` | なし | 部品の枠と ID、グリッドを重ねる |
+
+`render-flow --output FILE` は、遷移図の PNG を出力する。
+
+### 3.5 プレビューの操作
+
+`simulate --input FILE [--output-dir DIR]` は、手順のとおりにプレビューを進め、結果を返す。
+
+```json
+{
+	"type": "SimulationScript",
+	"formatVersion": 1,
+	"start": "Title",
+	"steps": [
+		{ "do": "Wait", "until": "Idle" },
+		{ "do": "Click", "element": "Start", "choose": ["セーブデータなし"] },
+		{ "do": "Wait", "seconds": 0.15 },
+		{ "do": "Capture", "file": "Fade.png" },
+		{ "do": "Wait", "until": "Idle" },
+		{ "do": "Input", "input": "Cancel" },
+		{ "do": "Expect", "screen": "Opening", "dialogs": [] }
+	]
+}
+```
+
+| `do` | 内容 |
+| --- | --- |
+| `Wait` | 秒数か、`until` の `Idle`（動作と Tween がすべて終わるまで）を待つ |
+| `Click`、`LongPress`、`Hover` | マウスで部品を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く |
+| `Input` | 論理的な入力を送る |
+| `SetValue` | スライダーや入力欄の値を変える |
+| `RuntimeEvent` | 通知を発生させる |
+| `Resize` | 仮想画面の広さを変える |
+| `Capture` | その時点の PNG を、`--output-dir` に出力する |
+| `Expect` | `screen`、`layouts`、`dialogs`、`toasts`、`focus`、`bgm` が一致しなければ、エラーとする |
+
+- `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。足りなければエラーとする。
+- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、再生中の BGM、鳴らした SE、実行した動作を示す。音は鳴らさない。
+- 時間は計算で進めるため、同じ手順からは、常に同じ結果になる。
+
+### 3.6 指示書の出力
+
+`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。
+
+## 4. 一括操作
+
+```json
+{
+	"type": "Operations",
+	"formatVersion": 1,
+	"operations": [
+		{ "op": "CreateScene", "kind": "Screen", "id": "Title", "values": { "name": "タイトル" } },
+		{
+			"op": "AddElement",
+			"scene": "Title",
+			"element": {
+				"id": "Start",
+				"type": "Button",
+				"rect": { "position": [0, -40], "sizeDelta": [96, 24] },
+				"text": { "value": "はじめる" }
+			}
+		},
+		{
+			"op": "SetInteraction",
+			"scene": "Title",
+			"element": "Start",
+			"interaction": { "id": "Start_Click", "event": "Click", "actions": [ { "action": "Quit" } ] }
+		},
+		{ "op": "SetProject", "values": { "startScreen": "Title" } }
+	]
+}
+```
+
+- 操作は上から順に適用し、後の操作は、前の結果を参照できる。
+- すべてを適用し、形式の誤りがない場合だけ、1 つの単位として保存する。エラーと警告は、結果に示す。
+- `values` は、書いた項目だけを変える。入れ子の項目も同じとし、配列は全体を置き換える。`null` は既定に戻す。
+
+| 対象 | 操作 | 主な項目 |
+| --- | --- | --- |
+| プロジェクト | `SetProject` | `values` |
+| 入力の割り当て | `SetInput`、`RenameInput`、`DeleteInput` | `id`、`values`、`to` |
+| シーン | `CreateScene`、`SetScene`、`DuplicateScene`、`RenameScene`、`DeleteScene` | `kind`、`id`、`values`、`to` |
+| 使うレイアウト | `SetScreenLayout`、`RemoveScreenLayout`、`MoveScreenLayout` | `screen`、`layout`、`initial`、`overrides`、`index` |
+| UI 部品 | `AddElement`、`SetElement`、`DuplicateElement`、`RenameElement`、`DeleteElement` | `scene`、`id`、`parent`、`index`、`element`、`values` |
+| UI 部品の移動 | `MoveElement` | `scene`、`id`、`parent`、`index`、`keepPosition`、`toScene` |
+| 整列 | `AlignElements`、`DistributeElements` | `scene`、`ids`、`mode`、`spacing` |
+| アンカー | `SetAnchor` | `scene`、`id`、`anchorMin`、`anchorMax`、`pivot`、`keepPosition` |
+| きっかけ | `SetInteraction`、`DeleteInteraction`、`SetTrigger`、`DeleteTrigger` | `scene`、`element`、`interaction`、`trigger` |
+| Tween | `ApplyTweenPreset` | `scene`、`id`、`preset` |
+| 再利用する部品 | `CreateComponent`、`SetComponent`、`DuplicateComponent`、`RenameComponent`、`DeleteComponent` | `id`、`values`、`fromElement` |
+| スタイル | `SetStyle`、`DuplicateStyle`、`RenameStyle`、`DeleteStyle` | `id`、`values`、`to` |
+| 登録した Tween | `SetTweenPreset`、`RenameTweenPreset`、`DeleteTweenPreset` | `id`、`values`、`to` |
+| 素材 | `SetAsset`、`RenameAsset`、`DeleteAsset` | `id`、`values`、`to` |
+| ロック | `Lock`、`Unlock` | `scene`、`element`、`component` |
+| フロー編集 | `SetNodePosition`、`ArrangeNodes`、`SetNotes` | `id`、`position`、`notes` |
+
+- UI 部品の操作では、`scene` の代わりに `component` を書くと、再利用する部品の中を変える。
+- 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
+- きっかけの一部だけを変える操作はない。`SetInteraction` と `SetTrigger` は、同じ ID があれば全体を置き換え、なければ加える。
+
+## 5. 確認とロック
+
+次の場合は、`--confirm` を必要とする。`--dry-run` では、影響の一覧を警告として返す。
+
+- `Unlock`。AI は、人間の指示があるときだけ使う
+- シーン、再利用する部品の削除
+- 素材の差し替えと削除
+- 解像度の種類の変更
+- 指示書の出力先にある、管理していないファイルの置き換え
+
+ロックした対象への変更は、`--confirm` があっても `ELEMENT_LOCKED` のエラーとする。同じ操作列で `Unlock` してから変えることはできる。
+
+## 6. 応答
+
+```json
+{
+	"type": "CommandResult",
+	"formatVersion": 1,
+	"success": false,
+	"exitCode": 3,
+	"command": "apply",
+	"data": null,
+	"warnings": [],
+	"errors": [
+		{
+			"code": "UNKNOWN_ID",
+			"message": "スクリーン Openning は存在しません。",
+			"operation": 2,
+			"scene": "Title",
+			"element": "Start",
+			"path": "interactions[0].actions[0].screen",
+			"value": "Openning"
+		}
+	]
+}
+```
+
+- 診断の `code` と `message` は必須とする。`operation`（0 から数える）、`scene`、`element`、`path`、`value` は、該当する場合だけ付ける。
+- 変更に成功した場合の `data` には、`committed`、`changed`、`revision`、`createdFiles`、`modifiedFiles`、`deletedFiles` を返す。`--dry-run` でも同じ項目を返す。
+- 進行状況とログは、標準エラーに書く。
+
+| 番号 | 意味 | 主なエラーコード |
+| --- | --- | --- |
+| 0 | 成功。警告を含む場合もある | |
+| 1 | 内部エラー、依存パッケージの不足 | `INTERNAL_ERROR`、`MISSING_DEPENDENCY` |
+| 2 | コマンドか引数の誤り | `INVALID_ARGUMENT` |
+| 3 | データか操作の内容の誤り | [仕様書 第 12 章](02-Specification.md#12-検証) のコード、`UNSUPPORTED_VERSION`、`REFERENCE_IN_USE`、`ELEMENT_LOCKED`、`EXPECTATION_FAILED`、`STRICT_WARNING` |
+| 4 | 入出力の失敗 | `READ_FAILED`、`WRITE_FAILED` |
+| 5 | 使用中、または復旧が必要 | `SESSION_LOCKED`、`SESSION_BUSY`、`RECOVERY_REQUIRED` |
+| 6 | 外部変更の検出 | `EXTERNAL_MODIFICATION` |
+| 7 | 確認が必要 | `CONFIRMATION_REQUIRED` |
+| 8 | 画像の不一致 | `IMAGE_DIFFERENCE` |
+| 130 | 中止 | `CANCELLED` |
+
+## 7. GUI の機能との対応
+
+| GUI の機能 | CLI |
+| --- | --- |
+| プロジェクトの作成と共通設定 | `create-project`、`SetProject`、入力の割り当ての操作 |
+| フロー編集 | シーンときっかけの操作、`flow`、`render-flow`、フロー編集の操作 |
+| シーン編集 | UI 部品、整列、アンカー、Tween、スタイルの操作、`render`、`rects` |
+| 再利用する部品の編集 | 再利用する部品の操作 |
+| 素材の管理 | `import`、素材の操作 |
+| プレビュー | `simulate` |
+| 検証、参照元の確認 | `validate`、`refs` |
+| 履歴、復旧 | `history`、`undo`、`redo`、`autosaves`、`recover`、`discard-autosave` |
+| 指示書の出力 | `deploy` |
+| ロック | `Lock`、`Unlock` |
+
+選択、表示の倍率、パネルの配置、保存前の元に戻す操作は、GUI の表示に属するため、CLI には設けない。音の試聴も設けない。GUI に編集の機能を加えるときは、この表に対応するコマンドを必ず加える。
