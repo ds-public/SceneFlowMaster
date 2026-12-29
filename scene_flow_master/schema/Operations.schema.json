@@ -1,0 +1,1338 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster Operations v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "Operations"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"operations": {
+			"type": "array",
+			"items": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/Op_SetProject"
+					},
+					{
+						"$ref": "#/$defs/Op_SetInput"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameInput"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteInput"
+					},
+					{
+						"$ref": "#/$defs/Op_CreateScene"
+					},
+					{
+						"$ref": "#/$defs/Op_SetScene"
+					},
+					{
+						"$ref": "#/$defs/Op_DuplicateScene"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameScene"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteScene"
+					},
+					{
+						"$ref": "#/$defs/Op_SetScreenLayout"
+					},
+					{
+						"$ref": "#/$defs/Op_RemoveScreenLayout"
+					},
+					{
+						"$ref": "#/$defs/Op_MoveScreenLayout"
+					},
+					{
+						"$ref": "#/$defs/Op_AddElement"
+					},
+					{
+						"$ref": "#/$defs/Op_SetElement"
+					},
+					{
+						"$ref": "#/$defs/Op_DuplicateElement"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameElement"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteElement"
+					},
+					{
+						"$ref": "#/$defs/Op_MoveElement"
+					},
+					{
+						"$ref": "#/$defs/Op_SetInteraction"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteInteraction"
+					},
+					{
+						"$ref": "#/$defs/Op_SetTrigger"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteTrigger"
+					},
+					{
+						"$ref": "#/$defs/Op_ApplyTweenPreset"
+					},
+					{
+						"$ref": "#/$defs/Op_CreateComponent"
+					},
+					{
+						"$ref": "#/$defs/Op_SetComponent"
+					},
+					{
+						"$ref": "#/$defs/Op_DuplicateComponent"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameComponent"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteComponent"
+					},
+					{
+						"$ref": "#/$defs/Op_SetStyle"
+					},
+					{
+						"$ref": "#/$defs/Op_DuplicateStyle"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameStyle"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteStyle"
+					},
+					{
+						"$ref": "#/$defs/Op_SetTweenPreset"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameTweenPreset"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteTweenPreset"
+					},
+					{
+						"$ref": "#/$defs/Op_SetAsset"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameAsset"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteAsset"
+					},
+					{
+						"$ref": "#/$defs/Op_Lock"
+					},
+					{
+						"$ref": "#/$defs/Op_Unlock"
+					},
+					{
+						"$ref": "#/$defs/Op_SetNodePosition"
+					},
+					{
+						"$ref": "#/$defs/Op_SetNotes"
+					}
+				],
+				"x-discriminator": "op",
+				"x-names": [
+					"SetProject",
+					"SetInput",
+					"RenameInput",
+					"DeleteInput",
+					"CreateScene",
+					"SetScene",
+					"DuplicateScene",
+					"RenameScene",
+					"DeleteScene",
+					"SetScreenLayout",
+					"RemoveScreenLayout",
+					"MoveScreenLayout",
+					"AddElement",
+					"SetElement",
+					"DuplicateElement",
+					"RenameElement",
+					"DeleteElement",
+					"MoveElement",
+					"SetInteraction",
+					"DeleteInteraction",
+					"SetTrigger",
+					"DeleteTrigger",
+					"ApplyTweenPreset",
+					"CreateComponent",
+					"SetComponent",
+					"DuplicateComponent",
+					"RenameComponent",
+					"DeleteComponent",
+					"SetStyle",
+					"DuplicateStyle",
+					"RenameStyle",
+					"DeleteStyle",
+					"SetTweenPreset",
+					"RenameTweenPreset",
+					"DeleteTweenPreset",
+					"SetAsset",
+					"RenameAsset",
+					"DeleteAsset",
+					"Lock",
+					"Unlock",
+					"SetNodePosition",
+					"SetNotes"
+				]
+			}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion",
+		"operations"
+	],
+	"additionalProperties": false,
+	"$defs": {
+		"Op_SetProject": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetProject"
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetInput": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetInput"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameInput": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameInput"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteInput": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteInput"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_CreateScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "CreateScene"
+				},
+				"kind": {
+					"type": "string",
+					"enum": [
+						"Screen",
+						"Layout",
+						"Dialog",
+						"Toast"
+					]
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"kind",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetScene"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_DuplicateScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DuplicateScene"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameScene"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteScene"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetScreenLayout": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetScreenLayout"
+				},
+				"screen": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"layout": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"initial": {
+					"type": "boolean"
+				},
+				"overrides": {
+					"type": "object"
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"screen",
+				"layout"
+			],
+			"additionalProperties": false
+		},
+		"Op_RemoveScreenLayout": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RemoveScreenLayout"
+				},
+				"screen": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"layout": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"screen",
+				"layout"
+			],
+			"additionalProperties": false
+		},
+		"Op_MoveScreenLayout": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "MoveScreenLayout"
+				},
+				"screen": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"layout": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"screen",
+				"layout",
+				"index"
+			],
+			"additionalProperties": false
+		},
+		"Op_AddElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "AddElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"parent": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"element": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"element"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_DuplicateElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DuplicateElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"parent": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_MoveElement": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "MoveElement"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"parent": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"toScene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetInteraction": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetInteraction"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"element": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"interaction": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"element",
+				"interaction"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteInteraction": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteInteraction"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"element": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"interaction": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"element",
+				"interaction"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetTrigger": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetTrigger"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"trigger": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"trigger"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteTrigger": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteTrigger"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"trigger": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"trigger"
+			],
+			"additionalProperties": false
+		},
+		"Op_ApplyTweenPreset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "ApplyTweenPreset"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"preset": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"preset"
+			],
+			"additionalProperties": false
+		},
+		"Op_CreateComponent": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "CreateComponent"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				},
+				"fromElement": {
+					"type": "object",
+					"properties": {
+						"scene": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true
+						},
+						"element": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true
+						}
+					},
+					"required": [
+						"scene",
+						"element"
+					],
+					"additionalProperties": false
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetComponent": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetComponent"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_DuplicateComponent": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DuplicateComponent"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameComponent": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameComponent"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteComponent": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteComponent"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetStyle": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetStyle"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_DuplicateStyle": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DuplicateStyle"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameStyle": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameStyle"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteStyle": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteStyle"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetTweenPreset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetTweenPreset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameTweenPreset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameTweenPreset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteTweenPreset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteTweenPreset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetAsset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetAsset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameAsset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameAsset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteAsset": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteAsset"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_Lock": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "Lock"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"element": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op"
+			],
+			"additionalProperties": false
+		},
+		"Op_Unlock": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "Unlock"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"component": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"element": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetNodePosition": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetNodePosition"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"position": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"position"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetNotes": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetNotes"
+				},
+				"notes": {
+					"type": "array",
+					"items": {
+						"type": "object"
+					}
+				}
+			},
+			"required": [
+				"op",
+				"notes"
+			],
+			"additionalProperties": false
+		}
+	}
+}

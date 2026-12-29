@@ -296,7 +296,50 @@ def assets():
             for name, parts in found.items()}
 
 
+ELEMENT_FIELD = dict(scene=optional(ID), component=optional(ID))
+ANY = dict(type="object")
+POSITION = dict(parent=optional(nullable(ID)), index=optional(number(0, kind="integer")))
+TO = dict(id=ID, to=ID)
+VALUES = dict(id=ID, values=ANY)
+ONE = dict(id=ID)
+# 一括操作の項目。values などの中身は、適用した後に、対象の形式で調べる
+OPERATIONS = dict(
+    SetProject=dict(values=ANY),
+    SetInput=VALUES, RenameInput=TO, DeleteInput=ONE,
+    CreateScene=dict(kind=enum("Screen", "Layout", "Dialog", "Toast"), id=ID, values=optional(ANY)),
+    SetScene=VALUES, DuplicateScene=TO, RenameScene=TO, DeleteScene=ONE,
+    SetScreenLayout=dict(screen=ID, layout=ID, initial=optional(BOOL), overrides=optional(ANY), index=POSITION["index"]),
+    RemoveScreenLayout=dict(screen=ID, layout=ID),
+    MoveScreenLayout=dict(screen=ID, layout=ID, index=number(0, kind="integer")),
+    AddElement=ELEMENT_FIELD | POSITION | dict(element=ANY),
+    SetElement=ELEMENT_FIELD | VALUES,
+    DuplicateElement=ELEMENT_FIELD | TO | POSITION,
+    RenameElement=ELEMENT_FIELD | TO,
+    DeleteElement=ELEMENT_FIELD | ONE,
+    MoveElement=ELEMENT_FIELD | ONE | POSITION | dict(toScene=optional(ID)),
+    SetInteraction=dict(scene=ID, element=ID, interaction=ANY),
+    DeleteInteraction=dict(scene=ID, element=ID, interaction=ID),
+    SetTrigger=dict(scene=ID, trigger=ANY),
+    DeleteTrigger=dict(scene=ID, trigger=ID),
+    ApplyTweenPreset=ELEMENT_FIELD | dict(id=ID, preset=ID),
+    CreateComponent=dict(id=ID, values=optional(ANY), fromElement=optional(obj(dict(scene=ID, element=ID)))),
+    SetComponent=VALUES, DuplicateComponent=TO, RenameComponent=TO, DeleteComponent=ONE,
+    SetStyle=VALUES, DuplicateStyle=TO, RenameStyle=TO, DeleteStyle=ONE,
+    SetTweenPreset=VALUES, RenameTweenPreset=TO, DeleteTweenPreset=ONE,
+    SetAsset=VALUES, RenameAsset=TO, DeleteAsset=ONE,
+    Lock=ELEMENT_FIELD | dict(element=optional(ID)),
+    Unlock=ELEMENT_FIELD | dict(element=optional(ID)),
+    SetNodePosition=dict(id=ID, position=nullable(vector())),
+    SetNotes=dict(notes=array(ANY)))
+
+
+def operations():
+    defs = {f"Op_{name}": obj(head(name, "op") | parts) for name, parts in OPERATIONS.items()}
+    return document("Operations", dict(operations=array(union("op", list(defs)))), defs)
+
+
 def build():
+    yield operations()
     yield document("SceneFlowProject", dict(
         name=NAME, memo=MEMO,
         resolution=obj(dict(mode=enum("Fixed", "Variable"), size=SIZE, minSize=optional(SIZE))),

@@ -89,3 +89,9 @@ def build(root, change=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False), "utf-8", newline="\n")
     return root
+
+
+def tree(root):
+    """制作ファイルの内容。管理用のフォルダは除く。"""
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*"))
+            if path.is_file() and ".SceneFlowMaster" not in path.parts}

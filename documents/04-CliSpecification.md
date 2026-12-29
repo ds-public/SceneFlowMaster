@@ -63,7 +63,7 @@ GUI が開いているときに続けて変更する場合は、作業の全体�
 
 | コマンド | 内容 |
 | --- | --- |
-| `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]` | プロジェクトを作る。空でないフォルダにはエラーとする |
+| `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]` | プロジェクトを作り、付属のフォントを `DefaultFont` として加える。シーンは作らない。空でないフォルダにはエラーとする |
 | `apply --input FILE` | 一括操作を適用する。[第 4 章](#4-一括操作) |
 | `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替える |
 | `undo`、`redo` | 保存の履歴を 1 つ戻す、やり直す |
@@ -183,6 +183,13 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 - UI 部品の操作では、`scene` の代わりに `component` を書くと、再利用する部品の中を変える。
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
+- `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
+- `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
+- `index` は 0 から数える。省略すると最後とし、`DuplicateElement` では元の部品の次とする。`MoveElement` では、元の場所から取り除いた後の番号とし、`parent` を省略すると親を変えない。シーンの直下は `null` とする。
+- `RenameScene` などの ID の変更では、参照もすべて直す。大文字と小文字だけを変える場合は、別の ID に変えて保存してから、もう一度変える。
+- 参照されているものの削除は、`--confirm` があっても `REFERENCE_IN_USE` のエラーとする。先に参照を取り除く。同じ操作列で行える。
+- 複製には、ロックを引き継がない。`fromElement` で作る再利用する部品には、`interactions` を含めない。元の部品は変わらない。
+- `DeleteAsset` では、ほかの素材が使っていなければ、ファイルも削除する。保存の履歴から戻せる。
 - きっかけの一部だけを変える操作はない。`SetInteraction` と `SetTrigger` は、同じ ID があれば全体を置き換え、なければ加える。
 
 ## 5. 確認とロック
@@ -190,6 +197,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 次の場合は、`--confirm` を必要とする。`--dry-run` では、影響の一覧を警告として返す。
 
 - `Unlock`。AI は、人間の指示があるときだけ使う
+- ロックした対象の内容か、ロックそのものが変わる `undo` と `redo`。AI は、人間の指示があるときだけ使う
 - シーン、再利用する部品の削除
 - 素材の差し替えと削除
 - 解像度の種類の変更
@@ -224,6 +232,15 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 - 診断の `code` と `message` は必須とする。`operation`（0 から数える）、`file`、`scene`、`element`、`path`、`value` は、該当する場合だけ付ける。
 - 変更に成功した場合の `data` には、`committed`、`changed`、`revision`、`createdFiles`、`modifiedFiles`、`deletedFiles` を返す。`--dry-run` でも同じ項目を返す。
+- `apply` の `data` には、次のものも返す。
+
+| 項目 | 内容 |
+| --- | --- |
+| `renamed` | 自動で付け直した ID |
+| `errors` | この変更で新しく生じた、[仕様書 第 12 章](02-Specification.md#12-検証) のエラー。保存は成功している。`--strict` では、保存せずに失敗とする |
+| `validation` | プロジェクト全体の、エラーと警告の件数 |
+
+- この変更で新しく生じた警告は、応答の `warnings` に示す。前からある問題は、`validate` で調べる。
 - 進行状況とログは、標準エラーに書く。
 
 | 番号 | 意味 | 主なエラーコード |

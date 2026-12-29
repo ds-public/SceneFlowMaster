@@ -1,0 +1,606 @@
+"""一括操作。documents/04-CliSpecification.md 第 4 章の操作を、Edit に適用する。
+
+項目の一覧は tools/make_schema.py の OPERATIONS に置き、ここには動作だけを書く。
+"""
+
+import copy
+
+from ..adapters import json_io
+from ..core.model import Document, elements
+from ..core.problem import Problem, Problems
+from .editing import FOLDERS, Key, merge
+
+OPERATIONS = {}
+# values では変えられない項目
+FIXED = {"type", "formatVersion", "id", "kind"}
+
+
+def operation(function):
+    """関数の名前を PascalCase にしたものを、操作の名前とする。"""
+    OPERATIONS["".join(part.capitalize() for part in function.__name__.split("_"))] = function
+    return function
+
+
+def read(raw):
+    """操作列を読み、形式を確かめる。"""
+    found = []
+    data = json_io.load(raw, "Operations", found.append)
+    if data is None:
+        raise Problems([_numbered(item) for item in found])
+    return data["operations"]
+
+
+def _numbered(problem):
+    """operations[2].id のような場所を、操作の番号と、その中の場所に分ける。"""
+    head, _, rest = problem.place.get("path", "").partition("]")
+    if not head.startswith("operations["):
+        return problem
+    place = {key: value for key, value in problem.place.items() if key not in ("path", "element")}
+    place |= dict(operation=int(head.removeprefix("operations["))) | (dict(path=rest.lstrip(".")) if rest else {})
+    return Problem(problem.code, problem.message, **place)
+
+
+def apply(edit, items):
+    for number, item in enumerate(items):
+        edit.operation = number
+        OPERATIONS[item["op"]](edit, item)
+    edit.operation = None
+
+
+def _values(edit, values, *more):
+    """values で変えてはならない項目を断る。"""
+    for name in values:
+        if name == "locked":
+            raise edit.problem("INVALID_VALUE", "locked は、Lock と Unlock で変えてください。", path="values.locked")
+        if name in FIXED or name in more:
+            raise edit.problem("INVALID_VALUE", f"{name} は、values では変えられません。", path=f"values.{name}")
+    return values
+
+
+def _insert(items, index, value):
+    items.insert(len(items) if index is None else index, value)
+
+
+def _unlocked(value):
+    """複製には、ロックを引き継がない。"""
+    value.pop("locked", None)
+    for item in value.get("elements", []) + value.get("children", []) + ([value["root"]] if "root" in value else []):
+        _unlocked(item)
+    return value
+
+
+# ---- プロジェクトと入力
+
+
+@operation
+def set_project(edit, item):
+    document, values = edit.model.project, _values(edit, item["values"])
+    if "inputs" in values:
+        _fill_inputs(document)
+    mode = document.data["resolution"]["mode"]
+    merge(document.data, values)
+    edit.check(document)
+    if document.data["resolution"]["mode"] != mode:
+        edit.confirm("解像度の種類を変えます。すべてのシーンの表示が変わります。", document, path="resolution.mode")
+
+
+def _fill_inputs(document):
+    """既定の割り当ては、一部だけを変えられるように、すべての項目を書いた形にする。"""
+    document.data["inputs"] = json_io.filled("SceneFlowProject", document.data)["inputs"]
+    return document.data["inputs"]
+
+
+def _entry(edit, table, id, label):
+    if id not in table:
+        raise edit.problem("UNKNOWN_ID", f"{label} {id} は存在しません。", value=id)
+    return table[id]
+
+
+def _set_entry(edit, document, group, label, item):
+    """ID をキーとする表の 1 件を変える。なければ作る。"""
+    table = document.data.setdefault(group, {})
+    if item["id"] not in table:
+        edit.new_name(item["id"], table, label)
+    table[item["id"]] = merge(table.get(item["id"], {}), item["values"])
+    edit.check(document, (group, item["id"]))
+
+
+def _rename_entry(edit, document, group, label, item, kinds):
+    table = document.data.get(group, {})
+    _entry(edit, table, item["id"], label)
+    edit.new_name(item["to"], table.keys() - {item["id"]}, label)
+    places = edit.places(kinds, item["id"])
+    edit.replace([(document, (group, Key(item["id"])))], item["id"], item["to"])
+    edit.replace(places, item["id"], item["to"])
+
+
+def _delete_entry(edit, document, group, label, item, kinds):
+    table = document.data.get(group, {})
+    _entry(edit, table, item["id"], label)
+    edit.refuse_used(edit.places(kinds, item["id"]), f"{label} {item['id']} ")
+    del table[item["id"]]
+
+
+@operation
+def set_input(edit, item):
+    _fill_inputs(edit.model.project)
+    _set_entry(edit, edit.model.project, "inputs", "入力", item)
+
+
+def _custom_input(edit, id):
+    if id in edit.model.schemas["SceneFlowProject"]["properties"]["inputs"]["properties"]:
+        raise edit.problem("INVALID_VALUE", f"{id} は既定の入力のため、名前の変更と削除はできません。", value=id)
+
+
+@operation
+def rename_input(edit, item):
+    _custom_input(edit, item["id"])
+    _fill_inputs(edit.model.project)
+    _rename_entry(edit, edit.model.project, "inputs", "入力", item, {"input"})
+
+
+@operation
+def delete_input(edit, item):
+    _custom_input(edit, item["id"])
+    _delete_entry(edit, edit.model.project, "inputs", "入力", item, {"input"})
+
+
+# ---- シーンと再利用する部品
+
+
+def _add_document(edit, kind, id, data):
+    """新しい文書を加える。"""
+    table, label = (edit.model.components, "再利用する部品") if kind == "Component" else (edit.model.scenes, "シーン")
+    edit.new_name(id, table, label)
+    table[id] = Document(kind, f"{FOLDERS[kind]}/{id}.json", data, id)
+    edit.check(table[id])
+    return table[id]
+
+
+@operation
+def create_scene(edit, item):
+    values = copy.deepcopy(item.get("values", {}))
+    for name in ("type", "formatVersion"):
+        if name in values:
+            raise edit.problem("INVALID_VALUE", f"{name} は、values には書けません。", path=f"values.{name}")
+    _add_document(edit, item["kind"], item["id"], dict(type=item["kind"], formatVersion=1) | values)
+
+
+@operation
+def set_scene(edit, item):
+    document = edit.scene(item["id"])
+    edit.guard(document)
+    merge(document.data, _values(edit, item["values"], "elements"))
+    edit.check(document)
+
+
+def _duplicate(edit, source, id):
+    document = _add_document(edit, source.kind, id, _unlocked(copy.deepcopy(source.data)))
+    # 自分自身への参照は、複製を指すようにする
+    if source.kind != "Component":
+        edit.replace(edit.places({"scene", source.kind.lower()}, source.id, document), source.id, id)
+        for path, element in elements(document):
+            for move in element.get("navigation", {}).values():
+                if isinstance(move, dict) and move["scene"] == source.id:
+                    move["scene"] = id
+    return document
+
+
+@operation
+def duplicate_scene(edit, item):
+    _duplicate(edit, edit.scene(item["id"]), item["to"])
+
+
+def _rename_document(edit, table, document, to, kinds, label):
+    edit.guard(document)
+    edit.new_name(to, table.keys() - {document.id}, label)
+    places = edit.places(kinds, document.id)
+    renamed = Document(document.kind, f"{FOLDERS[document.kind]}/{to}.json", document.data, to)
+    edit.replace(places, document.id, to)
+    del table[document.id]
+    table[to] = renamed
+
+
+@operation
+def rename_scene(edit, item):
+    document = edit.scene(item["id"])
+    _rename_document(edit, edit.model.scenes, document, item["to"], {"scene", document.kind.lower()}, "シーン")
+    nodes = edit.model.view.data.get("nodes", {})
+    if item["id"] in nodes:
+        nodes[item["to"]] = nodes.pop(item["id"])
+
+
+def _delete_document(edit, table, document, places, label):
+    edit.guard(document)
+    for path, element in elements(document):
+        edit.guard_inside(document, element)
+    edit.refuse_used([place for place in places if place[0] is not document], f"{label} {document.id} ")
+    edit.confirm(f"{label} {document.id} を削除します。", document, value=document.id)
+    del table[document.id]
+
+
+@operation
+def delete_scene(edit, item):
+    document = edit.scene(item["id"])
+    _delete_document(edit, edit.model.scenes, document, edit.places({"scene", document.kind.lower()}, document.id), "シーン")
+    edit.model.view.data.get("nodes", {}).pop(item["id"], None)
+
+
+@operation
+def create_component(edit, item):
+    values = copy.deepcopy(item.get("values", {}))
+    for name in ("type", "formatVersion"):
+        if name in values:
+            raise edit.problem("INVALID_VALUE", f"{name} は、values には書けません。", path=f"values.{name}")
+    if "fromElement" in item:
+        if "root" in values:
+            raise edit.problem("INVALID_VALUE", "root と fromElement は、どちらか 1 つを指定してください。", path="values.root")
+        source = edit.scene(item["fromElement"]["scene"])
+        values["root"] = _unlocked(copy.deepcopy(edit.find(source, item["fromElement"]["element"])[1]))
+        _without_interactions(values["root"])
+    _add_document(edit, "Component", item["id"], dict(type="Component", formatVersion=1) | values)
+
+
+def _without_interactions(element):
+    """再利用する部品の中には、操作の動作を書けない。"""
+    element.pop("interactions", None)
+    for item in element.get("children", ()):
+        _without_interactions(item)
+
+
+@operation
+def set_component(edit, item):
+    document = edit.component(item["id"])
+    edit.guard(document)
+    merge(document.data, _values(edit, item["values"], "root"))
+    edit.check(document)
+
+
+@operation
+def duplicate_component(edit, item):
+    _duplicate(edit, edit.component(item["id"]), item["to"])
+
+
+@operation
+def rename_component(edit, item):
+    _rename_document(edit, edit.model.components, edit.component(item["id"]), item["to"], {"component"}, "再利用する部品")
+
+
+@operation
+def delete_component(edit, item):
+    document = edit.component(item["id"])
+    _delete_document(edit, edit.model.components, document, edit.places({"component"}, document.id), "再利用する部品")
+
+
+# ---- 使うレイアウト
+
+
+def _screen(edit, id):
+    document = edit.scene(id)
+    if document.kind != "Screen":
+        raise edit.problem("INVALID_VALUE", f"{id} は、スクリーンではありません。", document, value=id)
+    edit.guard(document)
+    return document
+
+
+def _used_layout(edit, document, id):
+    for index, entry in enumerate(document.data.get("layouts", ())):
+        if entry["layout"] == id:
+            return index
+    raise edit.problem("UNKNOWN_ID", f"スクリーン {document.id} は、レイアウト {id} を使っていません。", document, value=id)
+
+
+@operation
+def set_screen_layout(edit, item):
+    document = _screen(edit, item["screen"])
+    layouts = document.data.setdefault("layouts", [])
+    entry = next((entry for entry in layouts if entry["layout"] == item["layout"]), None)
+    if entry is None:
+        if edit.scene(item["layout"]).kind != "Layout":
+            raise edit.problem("INVALID_VALUE", f"{item['layout']} は、レイアウトではありません。", document, value=item["layout"])
+        entry = dict(layout=item["layout"])
+        _insert(layouts, item.get("index"), entry)
+    elif "index" in item:
+        layouts.remove(entry)
+        layouts.insert(item["index"], entry)
+    merge(entry, {key: item[key] for key in ("initial", "overrides") if key in item})
+    edit.check(document, ("layouts", layouts.index(entry)))
+
+
+@operation
+def remove_screen_layout(edit, item):
+    document = _screen(edit, item["screen"])
+    del document.data["layouts"][_used_layout(edit, document, item["layout"])]
+
+
+@operation
+def move_screen_layout(edit, item):
+    document = _screen(edit, item["screen"])
+    layouts = document.data.get("layouts", [])
+    layouts.insert(item["index"], layouts.pop(_used_layout(edit, document, item["layout"])))
+
+
+# ---- UI 部品
+
+
+def _put(edit, document, parent, index, element):
+    """部品を入れて、その場所を返す。parent が None なら、シーンの直下とする。"""
+    if parent is None:
+        if document.kind == "Component":
+            raise edit.problem("INVALID_VALUE", "再利用する部品の根は 1 つだけです。parent を指定してください。", document)
+        edit.guard(document)
+        path, items = ("elements",), document.data.setdefault("elements", [])
+    else:
+        path, found = edit.find(document, parent)
+        edit.guard(document, path)
+        if found["type"] not in ("Panel", "ScrollArea"):
+            raise edit.problem("INVALID_VALUE", f"{found['type']} は、子を持てません。", document, element=parent)
+        path, items = (*path, "children"), found.setdefault("children", [])
+    _insert(items, index, element)
+    # 同じ内容の部品があっても、入れたものの場所を返す
+    path = (*path, next(number for number, value in enumerate(items) if value is element))
+    edit.check(document, path)
+    return path
+
+
+def _parent(edit, document, path):
+    """場所が示す部品の、親の ID。"""
+    if path[-2] != "children":
+        return None
+    return edit.siblings(document, path[:-1])["id"]
+
+
+@operation
+def add_element(edit, item):
+    document, element = edit.owner(item), copy.deepcopy(item["element"])
+    names, triggers = edit.used_names(document)
+    _put(edit, document, item.get("parent"), item.get("index"), element)
+    for _, found in elements(Document("Component", "", dict(root=element))):
+        for id, used, label in [(found["id"], names, "部品")] + [
+                (start["id"], triggers, "きっかけ") for start in found.get("interactions", ())]:
+            if id.casefold() in used:
+                raise edit.problem("DUPLICATE_ID", f"{label} {id} がすでに存在します。", document, value=id)
+            used.add(id.casefold())
+
+
+@operation
+def set_element(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    edit.guard(document, path)
+    merge(element, _values(edit, item["values"], "children"))
+    edit.check(document, path)
+
+
+@operation
+def duplicate_element(edit, item):
+    document = edit.owner(item)
+    path, source = edit.find(document, item["id"])
+    element = _unlocked(copy.deepcopy(source))
+    edit.new_name(item["to"], [found["id"] for _, found in elements(document)], "部品")
+    edit.rename_inside(element, document, item["to"])
+    if "parent" in item or path == ("root",):
+        _put(edit, document, item.get("parent"), item.get("index"), element)
+    else:
+        _put(edit, document, _parent(edit, document, path), item.get("index", path[-1] + 1), element)
+
+
+@operation
+def rename_element(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    edit.guard(document, path)
+    edit.new_name(item["to"], {found["id"] for _, found in elements(document)} - {item["id"]}, "部品")
+    places = edit.element_places(document, item["id"])
+    element["id"] = item["to"]
+    edit.replace(places, item["id"], item["to"])
+
+
+@operation
+def delete_element(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    if path == ("root",):
+        raise edit.problem("INVALID_VALUE", "再利用する部品の根は、削除できません。", document, element=item["id"])
+    edit.guard(document, path)
+    edit.guard_inside(document, element)
+    gone = {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}
+    for name in sorted(gone):
+        edit.refuse_used([(other, spot) for other, spot in edit.element_places(document, name)
+                          if not (other is document and (spot[:len(path)] == path or spot[0] == "suppressedWarnings"))], f"部品 {name} ")
+    _refuse_overridden(edit, document, {start["id"] for _, found in elements(Document("Component", "", dict(root=element)))
+                                        for start in found.get("interactions", ())})
+    _drop_suppressed(document, gone)
+    edit.siblings(document, path).remove(element)
+
+
+def _drop_suppressed(document, gone):
+    """なくなる部品に付けた、警告の抑制を取り除く。"""
+    if "suppressedWarnings" in document.data:
+        document.data["suppressedWarnings"] = [entry for entry in document.data["suppressedWarnings"] if entry.get("element") not in gone]
+
+
+def _refuse_overridden(edit, document, triggers):
+    """スクリーンが動作を上書きしているきっかけは、取り除けない。"""
+    for other in edit.model.scenes.values():
+        for index, entry in enumerate(other.data.get("layouts", ())):
+            if entry["layout"] == document.id:
+                for name in sorted(triggers & entry.get("overrides", {}).keys()):
+                    edit.refuse_used([(other, ("layouts", index, "overrides", name))], f"きっかけ {name} ")
+
+
+@operation
+def move_element(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    if path == ("root",):
+        raise edit.problem("INVALID_VALUE", "再利用する部品の根は、動かせません。", document, element=item["id"])
+    edit.guard(document, path)
+    target = edit.scene(item["toScene"]) if "toScene" in item else document
+    parent = item.get("parent") if target is not document or "parent" in item else _parent(edit, document, path)
+    if target is document:
+        if parent in {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}:
+            raise edit.problem("INVALID_VALUE", "自分の子孫の中へは、動かせません。", document, element=item["id"])
+        edit.siblings(document, path).remove(element)
+    else:
+        edit.guard_inside(document, element)
+        gone = {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}
+        _drop_suppressed(document, gone)
+        edit.siblings(document, path).remove(element)
+        edit.rename_inside(element, target)
+    _put(edit, target, parent, item.get("index"), element)
+
+
+@operation
+def apply_tween_preset(edit, item):
+    document = edit.owner(item)
+    path, element = edit.find(document, item["id"])
+    edit.guard(document, path)
+    preset = _entry(edit, edit.model.styles.data.get("tweenPresets", {}), item["preset"], "登録した Tween")
+    element["tweens"] = copy.deepcopy(preset["tweens"])
+
+
+# ---- きっかけ
+
+
+def _set_start(edit, document, path, holder, group, value):
+    """同じ ID のきっかけを置き換える。なければ加える。"""
+    items = holder.setdefault(group, [])
+    index = next((number for number, entry in enumerate(items) if entry["id"] == value.get("id")), len(items))
+    items[index:index + 1] = [copy.deepcopy(value)]
+    edit.check(document, path)
+
+
+def _delete_start(edit, document, holder, group, id):
+    items = holder.get(group, [])
+    if all(entry["id"] != id for entry in items):
+        raise edit.problem("UNKNOWN_ID", f"きっかけ {id} は存在しません。", document, value=id)
+    _refuse_overridden(edit, document, {id})
+    holder[group] = [entry for entry in items if entry["id"] != id]
+
+
+@operation
+def set_interaction(edit, item):
+    document = edit.scene(item["scene"])
+    path, element = edit.find(document, item["element"])
+    edit.guard(document, path)
+    _set_start(edit, document, path, element, "interactions", item["interaction"])
+
+
+@operation
+def delete_interaction(edit, item):
+    document = edit.scene(item["scene"])
+    path, element = edit.find(document, item["element"])
+    edit.guard(document, path)
+    _delete_start(edit, document, element, "interactions", item["interaction"])
+
+
+@operation
+def set_trigger(edit, item):
+    document = edit.scene(item["scene"])
+    edit.guard(document)
+    _set_start(edit, document, (), document.data, "triggers", item["trigger"])
+
+
+@operation
+def delete_trigger(edit, item):
+    document = edit.scene(item["scene"])
+    edit.guard(document)
+    _delete_start(edit, document, document.data, "triggers", item["trigger"])
+
+
+# ---- スタイル、登録した Tween、素材
+
+
+@operation
+def set_style(edit, item):
+    _set_entry(edit, edit.model.styles, "styles", "スタイル", item)
+
+
+@operation
+def duplicate_style(edit, item):
+    styles = edit.model.styles.data.get("styles", {})
+    source = _entry(edit, styles, item["id"], "スタイル")
+    styles[edit.new_name(item["to"], styles, "スタイル")] = copy.deepcopy(source)
+
+
+@operation
+def rename_style(edit, item):
+    _rename_entry(edit, edit.model.styles, "styles", "スタイル", item, {"style"})
+
+
+@operation
+def delete_style(edit, item):
+    _delete_entry(edit, edit.model.styles, "styles", "スタイル", item, {"style"})
+
+
+@operation
+def set_tween_preset(edit, item):
+    _set_entry(edit, edit.model.styles, "tweenPresets", "登録した Tween", item)
+
+
+@operation
+def rename_tween_preset(edit, item):
+    _rename_entry(edit, edit.model.styles, "tweenPresets", "登録した Tween", item, {"tween-preset"})
+
+
+@operation
+def delete_tween_preset(edit, item):
+    _delete_entry(edit, edit.model.styles, "tweenPresets", "登録した Tween", item, {"tween-preset"})
+
+
+@operation
+def set_asset(edit, item):
+    old = copy.deepcopy(edit.model.assets.data.get("assets", {}).get(item["id"]))
+    _set_entry(edit, edit.model.assets, "assets", "素材", item)
+    new = edit.model.assets.data["assets"][item["id"]]
+    if old and (old["kind"], old["path"]) != (new["kind"], new["path"]):
+        edit.confirm(f"素材 {item['id']} を差し替えます。", edit.model.assets, path=f"assets.{item['id']}", value=item["id"])
+
+
+@operation
+def rename_asset(edit, item):
+    _rename_entry(edit, edit.model.assets, "assets", "素材", item, {"asset"})
+
+
+@operation
+def delete_asset(edit, item):
+    _delete_entry(edit, edit.model.assets, "assets", "素材", item, {"asset"})
+    edit.confirm(f"素材 {item['id']} を削除します。", edit.model.assets, value=item["id"])
+
+
+# ---- ロックとフロー編集
+
+
+def _lockable(edit, item):
+    document = edit.owner(item)
+    return document, edit.find(document, item["element"])[1] if "element" in item else document.data
+
+
+@operation
+def lock(edit, item):
+    _lockable(edit, item)[1]["locked"] = True
+
+
+@operation
+def unlock(edit, item):
+    document, value = _lockable(edit, item)
+    if value.pop("locked", False):
+        edit.confirm(f"{item.get('element', document.id)} のロックを外します。人間の指示があるときだけ行ってください。", document,
+                     **(dict(element=item["element"]) if "element" in item else {}))
+
+
+@operation
+def set_node_position(edit, item):
+    edit.scene(item["id"])
+    nodes = edit.model.view.data.setdefault("nodes", {})
+    if item["position"] is None:
+        nodes.pop(item["id"], None)
+    else:
+        nodes[item["id"]] = dict(position=item["position"])
+
+
+@operation
+def set_notes(edit, item):
+    edit.model.view.data["notes"] = copy.deepcopy(item["notes"])
+    edit.check(edit.model.view)

@@ -24,19 +24,19 @@ class Reference:
 
 
 def references(model, document):
-    """1 つの文書からの参照を順に返す。指定のない参照は含まない。"""
+    """1 つの文書からの参照を順に返す。指定のない参照は含まない。既定値を省いた内容でもよい。"""
     for path, kind, name in marked(model.schemas[document.kind], document.data, "x-ref"):
         if name is None or (kind == "move" and name in ("Auto", "None")):
             continue
         yield Reference(document, path, "element" if kind == "move" else kind, name)
     # 画像を表す見本の値は、Schema では参照と分からない
     for path, element in elements(document):
-        data = element["data"]
-        if data is not None and data["valueType"] == "Image" and data["sample"] is not None:
+        data = element.get("data")
+        if data and data["valueType"] == "Image" and data.get("sample") is not None:
             yield Reference(document, (*path, "data", "sample"), "asset:Image", data["sample"])
         for spot, name, value in published_values(element):
             component = model.components.get(element.get("component") or element.get("itemComponent"))
-            item = component and component.data["properties"].get(name)
+            item = component and component.data.get("properties", {}).get(name)
             if item and item["valueType"] == "Image" and isinstance(value, str):
                 yield Reference(document, (*path, *spot), "asset:Image", value)
 
@@ -44,11 +44,11 @@ def references(model, document):
 def published_values(element):
     """再利用する部品が公開した項目への値を (場所, 項目の名前, 値) で返す。"""
     if element["type"] == "Component":
-        for name, value in element["overrides"].items():
+        for name, value in element.get("overrides", {}).items():
             yield ("overrides", name), name, value
     elif element["type"] == "ListView":
-        for index, item in enumerate(element["sampleItems"]):
-            for name, value in item["values"].items():
+        for index, item in enumerate(element.get("sampleItems", ())):
+            for name, value in item.get("values", {}).items():
                 yield ("sampleItems", index, "values", name), name, value
 
 

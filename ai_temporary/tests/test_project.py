@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from sample import RECT, build, button, dialog, go
+from sample import RECT, build, button, dialog, go, tree
 from scene_flow_master.cli import execute
 
 TITLE, SHOP = "Scenes/Screens/Title.json", "Scenes/Screens/Shop.json"
@@ -263,7 +263,7 @@ def test_schema_command():
 
 def test_reading_changes_nothing(tmp_path):
     build(tmp_path)
-    before = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+    before = tree(tmp_path)
     for argv in (["info"], ["list"], ["flow"], ["validate"]):
         run(tmp_path, *argv)
-    assert {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()} == before
+    assert tree(tmp_path) == before

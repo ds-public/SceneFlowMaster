@@ -9,6 +9,7 @@ from ..core.ids import check_id
 from ..core.model import SCENE_KINDS, Document, Model
 from ..core.problem import Problem, Problems
 from . import json_io
+from .files import content, digest
 
 SUFFIX = ".sfm.json"
 VARIABLE = "SCENEFLOWMASTER_PROJECT"
@@ -45,12 +46,22 @@ def find_project(explicit=None):
     raise Problem("INVALID_ARGUMENT", "プロジェクトが見つかりません。--project で指定してください。")
 
 
-class Project:
-    """読み込んだ制作データ。形式の誤りがあれば、すべてをまとめて Problems とする。"""
+def revision(files):
+    """照合値。files は、制作ファイルのパスと、内容のハッシュの表。"""
+    return hashlib.sha256("\n".join(sorted(f"{file} {value}" for file, value in files.items())).encode()).hexdigest()
 
-    def __init__(self, root):
+
+class Project:
+    """読み込んだ制作データ。形式の誤りがあれば、すべてをまとめて Problems とする。
+
+    changes は、まだ書き込んでいない変更（パスと内容。削除は None）で、ファイルより優先する。
+    base は、変更前に読み込んだもの。内容が同じ文書は、検査し直さずに使う。
+    """
+
+    def __init__(self, root, changes=None, base=None):
         self.root = Path(root)
-        self.problems, self.unknown, self._digests, self._raw = [], [], [], {}
+        self.changes, self.base = changes or {}, base
+        self.problems, self.unknown, self.files, self._raw, self._documents = [], [], {}, {}, {}
         schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Component", *SHARED.values())}
         self.model = Model(self._read(project_file(root), "SceneFlowProject"), schemas=schemas)
         for name, kind in SHARED.items():
@@ -61,48 +72,65 @@ class Project:
         if self.problems:
             raise Problems(self.problems)
         self._unused_files()
-        self.revision = hashlib.sha256("\n".join(sorted(self._digests)).encode()).hexdigest()
+        self.revision = revision(self.files)
+        self.base = None
+
+    def _bytes(self, file):
+        """変更を反映した内容。なければ None。"""
+        return self.changes[file] if file in self.changes else content(self.root / file)
+
+    def _names(self, folder):
+        """フォルダの直下の (名前, ファイルかどうか) を、名前の順に返す。"""
+        place = self.root / folder
+        found = {path.name: path.is_file() for path in place.iterdir()} if place.is_dir() else {}
+        for file, data in self.changes.items():
+            parent, _, name = file.rpartition("/")
+            if parent == folder:
+                found.pop(name, None)
+                if data is not None:
+                    found[name] = True
+        return sorted(found.items())
 
     def _read(self, file, kind, id=None, missing=None):
         """検査を通った文書。問題があれば記録して None を返す。"""
         try:
-            raw = (self.root / file).read_bytes()
-        except FileNotFoundError:
-            if missing is None:
-                raise
-            data = missing
+            raw = self._bytes(file)
         except OSError as exc:
             self.problems.append(Problem("READ_FAILED", f"{file} を読み込めません。{exc.strerror}", file=file))
             return None
+        if raw is None:
+            data = missing
         else:
-            self._digests.append(f"{file} {hashlib.sha256(raw).hexdigest()}")
+            self.files[file] = digest(raw)
+            if self.base and self.base.files.get(file) == self.files[file]:
+                self._raw[file], self._documents[file] = self.base._raw[file], self.base._documents[file]
+                return self._documents[file]
             place = dict(scene=id) if kind in SCENE_KINDS else {}
             data = json_io.load(raw, kind, self.problems.append, file=file, **place)
             if data is None:
                 return None
         self._raw[file] = json_io.canonical(kind, data)
-        document = Document(kind, file, json_io.filled(kind, data), id)
+        self._documents[file] = document = Document(kind, file, json_io.filled(kind, data), id)
         self.problems += structure.check(document)
         return document
 
     def _folder(self, folder, kind):
         target = self.model.components if kind == "Component" else self.model.scenes
-        place = self.root / folder
-        for path in sorted(place.iterdir()) if place.is_dir() else ():
-            file = f"{folder}/{path.name}"
-            if not path.is_file() or path.suffix != ".json":
-                self.unknown.append(file + "/" * path.is_dir())
+        for name, is_file in self._names(folder):
+            file, stem = f"{folder}/{name}", name.removesuffix(".json")
+            if not is_file or stem == name:
+                self.unknown.append(file + "/" * (not is_file))
                 continue
             try:
-                check_id(path.stem, file=file)
+                check_id(stem, file=file)
             except Problem as exc:
                 self.problems.append(exc)
                 continue
-            if path.stem.casefold() in {name.casefold() for name in target}:
-                self.problems.append(Problem("DUPLICATE_ID", f"シーンの ID {path.stem} が重複しています。", file=file, value=path.stem))
+            if stem.casefold() in {name.casefold() for name in target}:
+                self.problems.append(Problem("DUPLICATE_ID", f"シーンの ID {stem} が重複しています。", file=file, value=stem))
                 continue
-            if document := self._read(file, kind, path.stem):
-                target[path.stem] = document
+            if document := self._read(file, kind, stem):
+                target[stem] = document
 
     def _unused_files(self):
         """読まなかった JSON と、登録していない素材を探す。素材の内容も照合値に含める。"""
@@ -111,15 +139,20 @@ class Project:
         if (scenes := self.root / "Scenes").is_dir():
             self.unknown += [f"Scenes/{path.name}" + "/" * path.is_dir() for path in sorted(scenes.iterdir())
                              if f"Scenes/{path.name}" not in FOLDERS]
-        known = {item[key] for item in self.model.assets.data["assets"].values() for key in ("path", "license") if item.get(key)}
+        known = asset_paths(self.model.assets.data)
         for path in sorted((self.root / "Assets").rglob("*")):
             file = path.relative_to(self.root).as_posix()
-            if path.is_file():
+            if path.is_file() and self.changes.get(file, b"") is not None:
                 if file in known:
-                    self._digests.append(f"{file} {hashlib.sha256(path.read_bytes()).hexdigest()}")
+                    self.files[file] = digest(path.read_bytes())
                 else:
                     self.unknown.append(file)
 
     def saved(self, document):
         """保存する形の内容。既定値と同じ項目を省く。"""
         return self._raw[document.file]
+
+
+def asset_paths(data):
+    """素材の一覧が使うファイル。"""
+    return {item[key] for item in data.get("assets", {}).values() for key in ("path", "license") if item.get(key)}

@@ -79,6 +79,19 @@ def filled(kind, data):
     return forms.filled(schema(kind), data)
 
 
+def check_part(kind, data, path, report, **place):
+    """文書のうち、path の値だけを検査する。path は、ID か番号の組。"""
+    root, value, part = schema(kind), data, schema(kind)
+    for key in path:
+        part = forms.resolve(root, part, value)
+        if isinstance(value, list):
+            part = part["items"]
+        else:
+            part = part.get("properties", {}).get(key) or part["additionalProperties"]
+        value = value[key]
+    return _report(_validator(kind).evolve(schema=part).iter_errors(value), data, tuple(path), report, place)
+
+
 def _explain(error):
     """英語の説明を、利用者向けの日本語に直す。"""
     expected = error.validator_value
@@ -113,9 +126,13 @@ def _explain(error):
 
 def check(kind, data, report, **place):
     """問題を report に渡し、なければ True を返す。"""
-    errors = sorted(_validator(kind).iter_errors(data), key=lambda error: [str(part) for part in error.absolute_path])
+    return _report(_validator(kind).iter_errors(data), data, (), report, place)
+
+
+def _report(errors, data, base, report, place):
+    errors = sorted(errors, key=lambda error: [str(part) for part in error.absolute_path])
     for error in errors:
-        spot = place | forms.located(data, error.absolute_path)
+        spot = place | forms.located(data, (*base, *error.absolute_path))
         code = "INVALID_ID" if error.validator == "pattern" and error.schema.get("x-id") else "INVALID_VALUE"
         simple = not isinstance(error.instance, (dict, list))
         report(Problem(code, _explain(error) + "。", **spot, **(dict(value=error.instance) if simple else {})))
