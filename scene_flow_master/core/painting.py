@@ -9,7 +9,7 @@ import math
 
 from PIL import Image, ImageChops, ImageDraw
 
-from . import layout, text
+from . import layout, showing, text
 from .looks import rgba
 from .stage import BAR
 
@@ -156,6 +156,9 @@ class Painter:
                    if key not in ("id", "memo", "rect", "children", "interactions", "navigation", "tweens", "data", "styleOverrides", "opacity")}
         key = repr((size, node.look, content))
         if key not in self._cache:
+            # 状態が少しずつ変わる間に、画像が増え続けないようにする
+            if len(self._cache) > 4000:
+                self._cache.clear()
             self._cache[key] = self._paint(node.element, node.look, size)
         return self._cache[key]
 
@@ -352,22 +355,51 @@ class Painter:
 
     # ---- 重ねる
 
-    def items(self, stage, matrix=layout.IDENTITY, opacity=1.0):
+    def fill(self, area, color, opacity=1.0):
+        """画面の全体を覆う 1 色。"""
+        key = "fill", area, color
+        if key not in self._cache:
+            self._cache[key] = Image.new("RGBA", area, rgba(color))
+        return self._cache[key], layout.IDENTITY, opacity, (), ()
+
+    def popup(self, node, index, area):
+        """開いたプルダウンの一覧。"""
+        bottom, row, rows = showing.popup_box(node, area)
+        options, top = node.element["options"], showing.first_row(index, rows, len(node.element["options"]))
+        size, high = (round(node.size[0]), round(row * rows)), round(row)
+        if min(*size, high) < 1:
+            return
+        shape = node.look
+        base = self._box(size, (32, 32, 32, 255), CLEAR, 0, 0)
+        base.alpha_composite(self._box(size, rgba(shape["background"]), CLEAR, 0, 0))
+        image = self._asset(shape["image"], size, tint=shape["tint"])
+        if image:
+            base.alpha_composite(image)
+        for line in range(rows):
+            y = round(row * line)
+            if top + line == index:
+                stamp(base, Image.new("RGBA", (size[0], high), faded(rgba(shape["fillColor"]), FAINT)), 0, y)
+            words = self._plain(options[top + line]["text"]), (INSET, 0, size[0] - 2 * INSET, high), 1
+            stamp(base, self._written(Image.new("RGBA", (size[0], high), CLEAR), words, shape).image, 0, y)
+        base.alpha_composite(self._box(size, CLEAR, rgba(shape["textColor"]), 1, 0))
+        yield base, layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, 0.0, float(bottom))), 1.0, (), ()
+
+    def items(self, stage, matrix=layout.IDENTITY, opacity=1.0, colors=()):
         """描く順の (画像, 行列, 不透明度, 切り抜き, 掛ける色)。行列は、画像の左下を原点とする。"""
         for node in stage.nodes:
-            yield from self._items(node, matrix, opacity)
+            yield from self._items(node, matrix, opacity, colors)
 
-    def _items(self, node, matrix, opacity):
+    def _items(self, node, matrix, opacity, colors):
         at = layout.multiply(matrix, node.matrix)
         clips = tuple((layout.multiply(matrix, clip), size) for clip, size in node.clips)
         found = self.picture(node)
         if found:
             low = node.size[1] - found.top - found.image.height
-            yield found.image, layout.multiply(at, (1.0, 0.0, 0.0, 1.0, float(found.left), low)), opacity * node.opacity, clips, node.colors
+            yield found.image, layout.multiply(at, (1.0, 0.0, 0.0, 1.0, float(found.left), low)), opacity * node.opacity, clips, colors + node.colors
         for child in node.children:
-            yield from self._items(child, matrix, opacity)
+            yield from self._items(child, matrix, opacity, colors)
         for image, x, y in self._scroll_bars(node):
-            yield image, layout.multiply(at, (1.0, 0.0, 0.0, 1.0, x, y)), opacity * node.opacity, clips, node.colors
+            yield image, layout.multiply(at, (1.0, 0.0, 0.0, 1.0, x, y)), opacity * node.opacity, clips, colors + node.colors
 
     def _scroll_bars(self, node):
         """内容がはみ出す向きだけに、今の範囲を示す棒を、右と下の端に描く。"""
@@ -385,6 +417,13 @@ class Painter:
                     yield Image.new("RGBA", (length, BAR), color), start, 0.0
                 else:
                     yield Image.new("RGBA", (BAR, length), color), node.size[0] - BAR, size - start - length
+
+    def image(self, area, items):
+        """items を順に重ねた画像。"""
+        canvas = Image.new("RGBA", area, CLEAR)
+        for item in items:
+            self.draw(canvas, item)
+        return canvas
 
     def draw(self, canvas, item):
         """1 枚を、canvas に重ねる。"""

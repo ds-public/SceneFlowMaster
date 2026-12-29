@@ -1,12 +1,13 @@
 """シーンを重ねて、1 枚の画像にする。"""
 
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from ..adapters import images
-from ..core import layout
-from ..core.looks import rgba
+from ..adapters.files import replace
+from ..core import layout, showing, tweening
 from ..core.painting import CLEAR
 from ..core.problem import Problem
 from ..core.stage import Stage
@@ -29,10 +30,25 @@ def area(model, size=None):
     return tuple(size)
 
 
+def save(image, output):
+    """PNG を書く。"""
+    path, buffer = Path(output).resolve(), BytesIO()
+    if path.suffix.lower() != ".png":
+        raise Problem("INVALID_ARGUMENT", "出力には、PNG のファイルを指定してください。", value=str(output))
+    image.save(buffer, "PNG")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        replace(path, buffer.getvalue())
+    except OSError as exc:
+        raise Problem("WRITE_FAILED", f"{path} を書き込めません。{exc.strerror}", value=str(path)) from exc
+    return path
+
+
 class Scenery:
     """重ねて表示するシーン。奥から手前の順に並べる。"""
 
-    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), toasts=(), screen=None):
+    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), toasts=(), screen=None, phase="shown", time=0):
+        self.moment = phase, tweening.milliseconds(time)
         self.model, self.painter = project.model, images.painter(project)
         self.area = area(self.model, size)
         target = self._scene(scene)
@@ -89,27 +105,33 @@ class Scenery:
                 return node
         return None
 
+    def _view(self, document):
+        """1 つのシーンの見せ方。Tween の途中は、描く対象と、同時に登場するレイアウトだけに当てはめる。"""
+        phase, time = self.moment
+        if phase == "shown" or not (document is self.target or self.target.kind == "Screen" and document.kind == "Layout"):
+            return showing.View(self.stage(document))
+        parts = tweening.parts(self.stage(document))
+        pose, whole = tweening.pose(parts, phase, time), tweening.length(parts, phase)
+        for key, values in pose.items():
+            if key is not None:
+                self.live[document.id].setdefault(key, {})["tween"] = values
+        share = min(1.0, time / whole) if whole else 1.0
+        if document.kind != "Dialog":
+            share = 1.0
+        elif phase == "exit":
+            share = 1 - share
+        return showing.View(self.stage(document), pose, share)
+
     def image(self, focus=None, hover=None, guides=False):
         """1 枚に重ねる。focus と hover は、find の結果。"""
-        canvas = Image.new("RGBA", self.area, CLEAR)
-        stages = []
-        for document in self.documents:
-            fill = document.data.get("background" if document.kind == "Screen" else "backdrop")
-            if fill:
-                canvas.alpha_composite(Image.new("RGBA", self.area, rgba(fill)))
-            stages.append(self.stage(document))
-            for item in self.painter.items(stages[-1]):
-                self.painter.draw(canvas, item)
+        views = [self._view(document) for document in self.documents]
         if hover and self.model.project.data["cursor"]["hover"] == "Focus":
             focus, hover = hover, None
-        if focus and (node := self.node(*focus)):
-            for item in self.painter.cursor(node):
-                self.painter.draw(canvas, item)
-        if hover and (node := self.node(*hover)):
-            for item in self.painter.pointer(layout.apply(node.matrix, [value / 2 for value in node.size])):
-                self.painter.draw(canvas, item)
+        node = hover and self.node(*hover)
+        point = node and layout.apply(node.matrix, [value / 2 for value in node.size])
+        canvas = self.painter.image(self.area, showing.items(self.painter, self.area, views, focus and self.node(*focus), point))
         if guides:
-            self._guides(canvas, stages)
+            self._guides(canvas, [view.stage for view in views])
         return canvas
 
     def _guides(self, canvas, stages):

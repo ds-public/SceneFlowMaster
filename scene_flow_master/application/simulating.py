@@ -1,0 +1,172 @@
+"""手順のとおりにプレビューを進める。documents/04-CliSpecification.md 第 3.5 節。"""
+
+from pathlib import Path
+
+from ..adapters import images, json_io
+from ..core import layout
+from ..core.player import Player
+from ..core.problem import Problem, Problems
+from ..core.tweening import milliseconds
+from . import rendering
+
+
+def read(raw):
+    found = []
+    data = json_io.load(raw, "SimulationScript", found.append)
+    if data is None:
+        raise Problems(found)
+    for number, step in enumerate(data["steps"]):
+        wrong = None
+        if step["do"] == "Wait" and ("seconds" in step) == ("until" in step):
+            wrong = "seconds か until の、どちらか 1 つを指定してください。"
+        elif step["do"] in ("Click", "LongPress", "Drag") and ("element" in step) == ("position" in step):
+            wrong = "element か position の、どちらか 1 つを指定してください。"
+        elif step["do"] == "Hover" and "element" in step and "position" in step:
+            wrong = "element と position は、同時に指定できません。"
+        if wrong:
+            found.append(Problem("INVALID_VALUE", wrong, operation=number))
+    if found:
+        raise Problems(found)
+    return data
+
+
+def picture(player, painter):
+    """今の画面の画像。"""
+    return painter.image(player.area, player.items(painter))
+
+
+def run(project, script, output=None):
+    size = rendering.area(project.model, script.get("size"))
+    player = Player(project.model, size, script.get("start"), script.get("screen"))
+    steps, errors = [], []
+    for number, step in enumerate(script["steps"]):
+        sounds, log = len(player.sounds), len(player.log)
+        player.choices = list(step.get("choose", ()))
+        extra = {}
+        try:
+            if player.question:
+                _answer(player)
+            extra = _perform(project, player, step, output) or {}
+            _answer(player)
+        except Problem as problem:
+            errors.append(Problem(problem.code, problem.message, **{**problem.place, "operation": number}))
+        steps.append(dict(step=number, do=step["do"], time=player.now / 1000) | extra | state(player) | dict(
+            sounds=[item | dict(time=item["time"] / 1000) for item in player.sounds[sounds:]],
+            actions=[item | dict(time=item["time"] / 1000) for item in player.log[log:]]))
+        if errors and errors[-1].code != "EXPECTATION_FAILED":
+            break  # 続けても、意味のある結果にならない
+    if errors:
+        raise Problems(errors, dict(steps=steps))
+    return dict(steps=steps)
+
+
+def _answer(player):
+    """行き先を指定していない分岐に達していれば、エラーとする。"""
+    if player.question:
+        names = "、".join(player.question.names)
+        raise Problem("INVALID_VALUE", f"分岐に達しました。choose で、行き先を {names} から指定してください。", path="choose")
+
+
+def state(player):
+    """手順の後の状態。"""
+    focus = player.position
+    return dict(screen=player.screen and player.screen.id, layouts=[shown.id for shown in player.base() if shown is not player.screen],
+                dialogs=[shown.id for shown in player.dialogs], toasts=[shown.id for shown in player.toasts],
+                history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.cursor() is not None,
+                bgm=player.bgm, idle=player.idle, ended=player.ended)
+
+
+def _find(player, name):
+    """表示中のシーンの部品を、手前から探す。シーン/部品 と書けば、シーンを決められる。"""
+    scene, _, rest = name.partition("/")
+    order = (player.base() + player.dialogs)[::-1]
+    for shown, key in [(shown, rest) for shown in order if shown.id == scene and rest] + [(shown, name) for shown in order]:
+        node = player._target(player.stage(shown), key)
+        if node:
+            return shown, node, key
+    raise Problem("UNKNOWN_ID", f"表示中のシーンに、部品 {name} はありません。", path="element", value=name)
+
+
+def _aim(player, step):
+    """(点, 部品に当たるか)。部品は、中央を指す。"""
+    if "position" in step:
+        return tuple(map(float, step["position"])), True
+    name = step["element"] + (f"#{step['item']}" if "item" in step else "")
+    shown, node, key = _find(player, name)
+    point = layout.apply(node.matrix, [size / 2 for size in node.size])
+    if not player.operable:
+        return point, True  # 操作を受け付けないことは、結果で示す
+    found = player._catch(point)
+    return point, bool(found) and found[0] is shown and (found[2] == key or found[2].startswith((f"{key}/", f"{key}#")))
+
+
+def _perform(project, player, step, output):
+    match step["do"]:
+        case "Wait":
+            if "until" in step:
+                player.settle()
+            else:
+                player.advance(milliseconds(step["seconds"]))
+        case "Hover":
+            if "element" not in step and "position" not in step:
+                player.pointer_move(None)
+                return None
+            point, hit = _aim(player, step)
+            player.pointer_move(point)
+            return dict(result="Hidden" if not hit else "Accepted" if player.hover() else "Unused")
+        case "Click" | "LongPress" | "Drag" as kind:
+            point, hit = _aim(player, step)
+            if not hit:
+                return dict(result="Hidden")
+            touch = step.get("touch", False)
+            if not touch:
+                player.pointer_move(point)
+            result = player.pointer_down(point, touch)
+            if result not in ("Accepted", "Missed"):  # 何もないところを押すと、ダイアログの外側を押したことになる
+                player.pressed = None
+                return dict(result=result)
+            if kind == "LongPress":
+                node = _find(player, step["element"])[1] if "element" in step else None
+                player.advance(milliseconds(node.element.get("longPress", 0.5) if node else 0.5))
+            elif kind == "Drag":
+                point = tuple(a + float(b) for a, b in zip(point, step["by"]))
+                player.pointer_move(point)
+            return dict(result=player.pointer_up(point))
+        case "Input":
+            result = player.press(step["input"])
+            if "seconds" in step:
+                player.advance(milliseconds(step["seconds"]))
+            player.release(step["input"])
+            return dict(result=result)
+        case "SetValue":
+            shown, node, key = _find(player, step["element"])
+            return dict(result=player.set_value(shown.id, key, step["value"]))
+        case "RuntimeEvent":
+            return dict(result=player.runtime_event(step["name"]))
+        case "Resize":
+            player.area = rendering.area(project.model, step["size"])
+        case "Capture":
+            if output is None:
+                raise Problem("INVALID_ARGUMENT", "Capture を使うときは、--output-dir を指定してください。")
+            folder = Path(output).resolve()
+            path = (folder / step["file"]).resolve()
+            if not path.is_relative_to(folder):
+                raise Problem("INVALID_VALUE", "file には、出力するフォルダの中を指定してください。", path="file", value=step["file"])
+            return dict(output=str(rendering.save(picture(player, images.painter(project)), path)))
+        case "Expect":
+            _expect(player, step)
+    return None
+
+
+def _expect(player, step):
+    now, wrong = state(player), []
+    for key in ("screen", "layouts", "dialogs", "toasts", "focus", "bgm", "ended"):
+        if key not in step:
+            continue
+        wanted, found = step[key], now[key]
+        same = wanted == found or key == "layouts" and sorted(wanted) == sorted(found) \
+            or key == "focus" and wanted and found and found.partition("/")[2] == wanted
+        if not same:
+            wrong.append(f"{key} は {found} です（期待値は {wanted}）。")
+    if wrong:
+        raise Problem("EXPECTATION_FAILED", "".join(wrong))

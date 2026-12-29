@@ -12,8 +12,13 @@ FONTS = Path(__file__).resolve().parents[2] / "scene_flow_master/fonts"
 RECT = {"sizeDelta": [40, 16]}
 
 
-def button(id, actions, **more):
-    return dict(id=id, type="Button", rect=RECT, interactions=[dict(id=f"{id}_Click", event="Click", actions=actions)], **more)
+def at(x, y):
+    """中央からの位置。"""
+    return dict(RECT, position=[x, y])
+
+
+def button(id, actions, rect=RECT, **more):
+    return dict(id=id, type="Button", rect=rect, interactions=[dict(id=f"{id}_Click", event="Click", actions=actions)], **more)
 
 
 def go(screen, **more):
@@ -54,19 +59,19 @@ FILES = {
     "Scenes/Screens/Shop.json": dict(
         type="Screen", formatVersion=1, layouts=[dict(layout="Footer", initial=True), dict(layout="Goods")],
         elements=[
-            dict(id="Tab", type="TabButton", rect=RECT, group="Tabs", layout="Goods"),
+            dict(id="Tab", type="TabButton", rect=at(-60, 0), group="Tabs", layout="Goods"),
             dict(id="Item", type="Component", component="ShopItem", rect=RECT, overrides={"name": "銅の剣"},
                  interactions=[dict(id="Item_Buy", event="Buy", actions=[dialog("Confirm")])])]),
     "Scenes/Layouts/Footer.json": dict(
-        type="Layout", formatVersion=1, elements=[button("Back", [dict(action="GoBack")])]),
+        type="Layout", formatVersion=1, elements=[button("Back", [dict(action="GoBack")], at(0, -60))]),
     "Scenes/Layouts/Goods.json": dict(
         type="Layout", formatVersion=1, elements=[
-            dict(id="List", type="ListView", itemComponent="ShopItem", rect=RECT, sampleItems=[dict(values={"name": "鋼の剣"})]),
-            button("Close", [dict(action="CloseLayout")])]),
+            dict(id="List", type="ListView", itemComponent="ShopItem", rect=at(0, 60), sampleItems=[dict(values={"name": "鋼の剣"})]),
+            button("Close", [dict(action="CloseLayout")], at(60, 60))]),
     "Scenes/Dialogs/Confirm.json": dict(
         type="Dialog", formatVersion=1, results=[dict(id="Yes"), dict(id="No")], cancelResult="No",
-        elements=[button("Yes", [dict(action="CloseDialog", result="Yes")]),
-                  button("No", [dict(action="CloseDialog", result="No")])]),
+        elements=[button("Yes", [dict(action="CloseDialog", result="Yes")], at(-30, 0)),
+                  button("No", [dict(action="CloseDialog", result="No")], at(30, 0))]),
     "Scenes/Toasts/Saved.json": dict(
         type="Toast", formatVersion=1, rect=RECT, elements=[dict(id="Text", type="Label", rect=RECT)]),
 }

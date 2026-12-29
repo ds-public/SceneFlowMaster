@@ -17,6 +17,17 @@ def look(model, element, states):
     return result
 
 
+def mixed(old, new, share):
+    """old から new へ、share の割合だけ変えた見た目。色、倍率、不透明度を変え、ほかは new を使う。"""
+    result = dict(new)
+    for key in ("background", "tint", "textColor", "fillColor", "borderColor"):
+        pairs = zip(bytes.fromhex(old[key][1:]), bytes.fromhex(new[key][1:]))
+        result[key] = "#" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in pairs)
+    for key in ("scale", "opacity"):
+        result[key] = float(old[key]) + (float(new[key]) - float(old[key])) * share
+    return result
+
+
 def rgba(text):
     """#AARRGGBB を (R, G, B, A) にする。"""
     alpha, *rest = bytes.fromhex(text[1:])

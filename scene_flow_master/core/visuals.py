@@ -1,6 +1,7 @@
 """配置と描画で分かる警告。位置は初期の広さで調べ、画面からのはみ出しだけは、最小の広さで調べる。"""
 
 from . import layout
+from . import focusing
 from .problem import Problem
 from .stage import Stage
 
@@ -25,6 +26,42 @@ def check(model, document, painter):
                     yield problem
         except Problem:
             pass  # フォントが読めないことは、素材の検証で示す
+
+
+def unreachable(model, document, stages):
+    """カーソルで届かない部品。スクリーンは、使うレイアウトとともに調べる。stages は、作った配置を使い回す表。"""
+    def spots(names):
+        for name in names:
+            if name not in stages:
+                stages[name] = Stage(model, model.scenes[name], model.project.data["resolution"]["size"])
+        return focusing.spots([stages[name] for name in names])
+
+    def start(found, name):
+        initial = model.scenes[name].data["focus"]["initial"]
+        return initial and focusing.named(found, name, initial)
+
+    cases = [([document.id], None)]
+    if document.kind == "Screen":
+        uses = [use for use in document.data["layouts"] if use["layout"] in model.scenes and model.scenes[use["layout"]].data.get("focusable")]
+        shown = [use["layout"] for use in uses if use["initial"]]
+        cases = [([document.id, *shown], None)]
+        for use in uses:
+            if not use["initial"]:
+                group = model.scenes[use["layout"]].data["group"]
+                others = [name for name in shown if group is None or model.scenes[name].data["group"] != group]
+                cases.append(([document.id, *others, use["layout"]], use["layout"]))
+    for names, added in cases:
+        found = spots(names)
+        if not found:
+            continue
+        wraps = {name: model.scenes[name].data["focus"]["wrap"] for name in names}
+        seen = focusing.reachable(found, start(found, document.id) or focusing.first(found), wraps)
+        if added and start(found, added) and start(found, added) not in seen:
+            seen |= focusing.reachable(found, start(found, added), wraps)
+        for spot in found:
+            if spot not in seen and added in (None, spot.scene):
+                yield Problem("UNREACHABLE_FOCUS", f"{document.id} の表示中に、カーソルで届きません。", **model.scenes[spot.scene].place,
+                              element=focusing.holder(spot.node).element["id"])
 
 
 def _owner(node):

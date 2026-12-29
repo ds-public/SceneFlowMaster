@@ -103,6 +103,19 @@ def visual(project):
         if key not in project.looked:
             project.looked[key] = list(visuals.check(project.model, document, images.painter(project)))
         found += project.looked[key]
+    # カーソルの移動は、使うレイアウトにも左右される
+    model, stages, seen = project.model, {}, set()
+    for document in model.scenes.values():
+        if document.kind in ("Screen", "Dialog"):
+            used = [model.scenes[use["layout"]].file for use in document.data.get("layouts", ()) if use["layout"] in model.scenes]
+            key = "focus", *(project.files[file] for file in (document.file, *used)), document.id
+            if key not in project.looked:
+                project.looked[key] = list(visuals.unreachable(model, document, stages))
+            for problem in project.looked[key]:
+                place = problem.place["scene"], problem.place["element"]
+                if place not in seen:
+                    seen.add(place)
+                    found.append(problem)
     return found
 
 

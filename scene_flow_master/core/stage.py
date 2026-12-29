@@ -2,6 +2,7 @@
 
 プレビューが変える内容は live で渡す。キーは部品の名前で、値は次の項目を持てる。
 - states: 加える状態。values: 置き換える項目。scroll: 動かした量（右と下が正）
+- was: 変わる前の状態と、変わってからの時間（ミリ秒）。スタイルの stateDuration の間、見た目を混ぜる
 - tween: position、rotation、scale、opacity、color
 部品の名前は、シーンの部品では ID、再利用する部品の中では 親/ID、リストの項目では 親#番号/ID とする。
 """
@@ -10,7 +11,7 @@ import copy
 from dataclasses import dataclass, field
 
 from . import layout
-from .looks import look
+from .looks import look, mixed
 
 SELECTED = dict(TabButton="selected", RadioButton="selected", CheckBox="checked")
 # スクロールバーの太さ
@@ -40,6 +41,8 @@ class Node:
     # 子を置く (行列, 広さ)
     inner: tuple = ()
     colors: tuple = ()
+    # 見た目に使った状態
+    states: frozenset = frozenset()
 
     def walk(self):
         yield self
@@ -116,6 +119,10 @@ class Stage:
         for node in self.nodes:
             yield from node.walk()
 
+    def find(self, key):
+        """名前の部品。表示していなければ None。"""
+        return next((node for node in self.walk() if node.key == key), None)
+
     def _node(self, element, path, parent, prefix, matrix, area, box=None, whole=False, states=frozenset(), direct=True):
         """部品を展開する。表示しなければ None。
 
@@ -124,7 +131,8 @@ class Stage:
         key = prefix + element["id"]
         live = self.live.get(key, {})
         if "values" in live:
-            element = element | live["values"]
+            # プレビューで変えた値は、見本の値より優先する
+            element = element | live["values"] | dict(data=None)
         if not element["visible"] and not self.hidden:
             return None
         element = shown_values(element)
@@ -134,6 +142,10 @@ class Stage:
             states.add("Disabled")
         own = states | {"Selected"} if element.get(SELECTED.get(element["type"])) else states
         shape = look(self.model, element, own)
+        if "was" in live:
+            length = float(self.model.styles.data["styles"].get(element["style"], {}).get("stateDuration", 0)) * 1000
+            if live["was"][1] < length:
+                shape = mixed(look(self.model, element, live["was"][0]), shape, live["was"][1] / length)
         rect = layout.numbers(element["rect"])
         if whole:
             size, origin = area, [p * a for p, a in zip(rect["pivot"], area)]
@@ -153,7 +165,7 @@ class Stage:
         if parent is not None and parent.content is not None:
             clips += ((parent.matrix, parent.size),)
         node = Node(key, element, size, layout.multiply(matrix, layout.local(rect, size, origin)), shape, opacity, enabled, clips,
-                    parent, path, arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
+                    parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
         self._children(node, states, live)
         return node
 

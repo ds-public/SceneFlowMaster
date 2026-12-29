@@ -1,0 +1,1277 @@
+"""プレビューの進行。documents/02-Specification.md 第 3、5、6、7 章。
+
+時間は、ミリ秒の整数で、advance に渡した分だけ進む。実際の時計は使わないため、同じ手順の結果は常に同じになる。
+音は鳴らさず、sounds に記録する。実際の再生は GUI が行う。
+動作の並びは、待つものを yield する生成関数（Process）として実行する。
+"""
+
+from collections import deque
+from dataclasses import dataclass, field
+import heapq
+from itertools import count
+
+from . import focusing, layout, showing, tweening
+from .focusing import DIRECTIONS, OPERABLE
+from .model import elements
+from .problem import Problem
+from .stage import SELECTED, Stage
+from .tweening import milliseconds
+
+INSTANT = {"ShowToast", "PlaySe"}
+POSITIONAL = {*DIRECTIONS, "Submit"}
+REPEAT_FIRST, REPEAT_NEXT = 400, 100
+# 時間が進まないまま、これだけ処理が続いたら、終わらない繰り返しとみなす
+ENDLESS = 10000
+# 押したまま、これより大きく動かすと、ドラッグとみなす
+DRAG = 4
+
+
+class Signal:
+    """1 回だけ起きる出来事。"""
+
+    def __init__(self):
+        self.waiting = []
+
+
+@dataclass
+class Quiet:
+    """人間の操作や、表示時間の終わりを待つこと。待っている間も、進行は落ち着いているとみなす。"""
+
+    wait: object
+
+
+class _End(Exception):
+    """動作の並びを、ここで終える。"""
+
+
+@dataclass(eq=False)
+class Process:
+    steps: object
+    # 操作を止める場所。ダイアログか、スクリーンの None。止めないものは False
+    level: object = False
+    choices: list = field(default_factory=list)
+    quiet: bool = False
+    toast: bool = False
+
+
+@dataclass(eq=False)
+class Shown:
+    """表示中のシーン。"""
+
+    document: object
+    serial: int
+    # Before、Enter、Shown、Exit
+    phase: str = "Before"
+    since: int = 0
+    length: int = 0
+    parts: list = field(default_factory=list)
+    held: dict = field(default_factory=dict)
+    values: dict = field(default_factory=dict)
+    scroll: dict = field(default_factory=dict)
+    shift: tuple = (0.0, 0.0)
+    # ダイアログの中の位置と、閉じたことの合図。レイアウトでは、開く前の位置
+    focus: tuple | None = None
+    closed: Signal | None = None
+    timers: list = field(default_factory=list)
+    alive: bool = True
+    # 部品ごとの (今の状態, 前の状態, 変わった時刻)
+    marks: dict = field(default_factory=dict)
+
+    @property
+    def id(self):
+        return self.document.id
+
+
+@dataclass
+class Question:
+    """人間が選ぶ分岐。"""
+
+    names: list
+    signal: Signal
+
+
+class Player:
+    """manual_calls なら、RuntimeCall の完了を finish_call で知らせる。"""
+
+    def __init__(self, model, area, scene=None, screen=None, manual_calls=False):
+        self.model, self.area, self.manual_calls = model, tuple(area), manual_calls
+        self.project = model.project.data
+        self.now, self.ended, self.changing = 0, False, False
+        self.screen, self.layouts, self.dialogs, self.toasts, self.waiting_toasts = None, [], [], [], []
+        self.history, self.memory, self.focus = [], {}, None
+        self.bgm, self.sounds, self.log = None, [], []
+        self.device, self.mouse, self.pressed, self.held = "Mouse", None, None, None
+        self.editing = self.popup = self.question = None
+        self.calls, self.queue, self.processes = [], [], []
+        self.choices = []
+        self._fade = None
+        self._heap, self._ready, self._serial, self._pumping, self._steps = [], deque(), count(), False, 0
+        self._start(scene, screen)
+
+    # ---- 時間
+
+    def _later(self, delay, call, *args):
+        heapq.heappush(self._heap, (self.now + delay, next(self._serial), call, args))
+
+    def advance(self, amount):
+        """amount ミリ秒だけ進める。"""
+        self._steps = 0
+        target = self.now + amount
+        while self._heap and self._heap[0][0] <= target and not self.ended:
+            time, _, call, args = heapq.heappop(self._heap)
+            if time > self.now:
+                self.now, self._steps = time, 0
+            call(*args)
+            self._pump()
+        self.now = target
+        self._pump()
+
+    @property
+    def idle(self):
+        """動作と Tween がすべて終わったか。人間の操作、トーストの表示時間、タイマーは待たない。"""
+        return self.ended or not self.changing and all(process.quiet for process in self.processes)
+
+    def settle(self, limit=600_000):
+        """落ち着くまで進める。"""
+        end = self.now + limit
+        self._pump()
+        while not self.idle:
+            if not self._heap or self._heap[0][0] > end:
+                raise Problem("INVALID_VALUE", f"{limit // 1000} 秒進めても、動作が終わりません。")
+            self.advance(self._heap[0][0] - self.now)
+
+    def _pump(self):
+        """今の時刻でできることを、すべて行う。"""
+        if self._pumping:
+            return
+        self._pumping = True
+        try:
+            while self._ready or self._drain():
+                if self._ready:
+                    self._steps += 1
+                    if self._steps > ENDLESS:
+                        raise Problem("INVALID_VALUE", "時間が進まないまま、動作が終わらずに繰り返されています。")
+                    call, args = self._ready.popleft()
+                    call(*args)
+            self._run_timers()
+            self._mark()
+        finally:
+            self._pumping = False
+
+    # ---- 並行して進むもの
+
+    def _launch(self, steps, **options):
+        process = Process(steps, **options)
+        self.processes.append(process)
+        self._ready.append((self._step, (process, None)))
+        return process
+
+    def _step(self, process, value):
+        if process not in self.processes:
+            return
+        process.quiet = False
+        try:
+            wait = process.steps.send(value)
+        except (StopIteration, _End):
+            if process in self.processes:
+                self.processes.remove(process)
+            return
+        if process not in self.processes:
+            return
+        if isinstance(wait, Quiet):
+            process.quiet, wait = True, wait.wait
+        if isinstance(wait, Signal):
+            wait.waiting.append(process)
+        elif wait > 0:
+            self._later(wait, self._step, process, None)
+        else:
+            self._ready.append((self._step, (process, None)))
+
+    def _signal(self, signal, value=None):
+        for process in signal.waiting:
+            self._ready.append((self._step, (process, value)))
+        signal.waiting = []
+
+    def _kill(self, keep=lambda process: process.toast):
+        self.processes = [process for process in self.processes if keep(process)]
+        self.question, self.calls = None, []
+
+    # ---- 表示中のシーン
+
+    @property
+    def top(self):
+        """操作を受け付ける場所。最も手前のダイアログか、None（スクリーンとレイアウト）。"""
+        return self.dialogs[-1] if self.dialogs else None
+
+    def base(self):
+        """スクリーンとレイアウト。奥から順に並べる。"""
+        return ([self.screen] if self.screen else []) + sorted(self.layouts, key=lambda shown: shown.document.data["order"])
+
+    def scenes(self):
+        return self.base() + self.dialogs + self.toasts
+
+    def scope(self):
+        """操作を受け付けるシーン。"""
+        return [self.top] if self.top else self.base()
+
+    @property
+    def operable(self):
+        if self.ended or self.changing or any(process.level is self.top for process in self.processes):
+            return False
+        return all(shown.phase == "Shown" for shown in self.scope())
+
+    def _shown(self, id, kind):
+        document = self.model.scenes.get(id)
+        if document is None or document.kind != kind:
+            raise Problem("UNKNOWN_ID", f"{kind} {id} は存在しません。", value=id)
+        return Shown(document, next(self._serial))
+
+    def _live(self, shown, still=False):
+        """プレビューで変えた内容。still なら、Tween と状態を除く。"""
+        live = {}
+        for key, values in shown.values.items():
+            live.setdefault(key, {})["values"] = values
+        for key, offset in shown.scroll.items():
+            live.setdefault(key, {})["scroll"] = offset
+        if still:
+            return live
+        for key, values in self.pose(shown).items():
+            if key is not None:
+                live.setdefault(key, {})["tween"] = values
+        for key, states in self._states(shown).items():
+            live.setdefault(key, {})["states"] = states
+        return live
+
+    def stage(self, shown, still=True):
+        return Stage(self.model, shown.document, self.area, self._live(shown, still))
+
+    def pose(self, shown):
+        match shown.phase:
+            case "Before":
+                return tweening.pose(shown.parts, "enter", 0)
+            case "Enter":
+                return tweening.pose(shown.parts, "enter", self.now - shown.since)
+            case "Exit":
+                return tweening.pose(shown.parts, "exit", self.now - shown.since, shown.held)
+        return {}
+
+    def _enter(self, *scenes):
+        """登場を始め、終わるまでの時間を返す。"""
+        for shown in scenes:
+            shown.phase, shown.since, shown.length = "Enter", self.now, tweening.length(shown.parts, "enter")
+        return max((shown.length for shown in scenes), default=0)
+
+    def _exit(self, *scenes):
+        """今の姿から、退場を始める。"""
+        for shown in scenes:
+            shown.held = self.pose(shown)
+            shown.phase, shown.since, shown.length = "Exit", self.now, tweening.length(shown.parts, "exit")
+        return max((shown.length for shown in scenes), default=0)
+
+    def _arrive(self, *scenes):
+        """登場が終わった。タイマーを始め、Shown を発生させる。"""
+        for shown in scenes:
+            shown.phase = "Shown"
+            for trigger in shown.document.data.get("triggers", ()):
+                if trigger["event"] == "Timer":
+                    shown.timers.append(dict(trigger=trigger, left=milliseconds(trigger["seconds"]), started=None, token=0))
+                elif trigger["event"] == "Shown":
+                    self._happen(shown, trigger)
+
+    def _prepare(self, shown):
+        shown.parts = tweening.parts(self.stage(shown))
+        return shown
+
+    def _start(self, scene, screen):
+        scene = scene or self.project["startScreen"]
+        document = self.model.scenes.get(scene)
+        if document is None:
+            raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
+        if document.kind == "Screen" and screen is not None:
+            raise Problem("INVALID_ARGUMENT", "背後のスクリーンは、スクリーンのほかから始めるときだけ指定できます。")
+        base = scene if document.kind == "Screen" else screen
+
+        def begin():
+            if base:
+                self._switch(base, None, None)
+                if document.kind == "Layout" and scene not in [shown.id for shown in self.layouts]:
+                    self.layouts.append(self._prepare(self._shown(scene, "Layout")))
+            elif document.kind == "Layout":
+                self.layouts.append(self._prepare(self._shown(scene, "Layout")))
+                self._place(None)
+            entering = self.base()
+            yield self._enter(*entering)
+            self.changing = False
+            self._arrive(*entering)
+            if document.kind == "Dialog":
+                yield from self._opened(self._open_dialog(scene))
+            elif document.kind == "Toast":
+                self._toast(scene, {})
+        if base:
+            self._shown(base, "Screen")
+        self.changing = True
+        self._launch(begin())
+        self._pump()
+
+    # ---- スクリーンの切り替え
+
+    def fade(self):
+        """(色, 濃さ)。なければ None。"""
+        if self._fade is None:
+            return None
+        color, since, low, high, length = self._fade
+        share = min(1.0, (self.now - since) / length) if length else 1.0
+        return color, low + (high - low) * share
+
+    def _go(self, screen, layouts=None, focus=None, fade=None):
+        """進行中の動作をすべて終え、スクリーンを切り替える。"""
+        self._kill()
+        self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
+        self._launch(self._change(screen, layouts, focus, self.project["fade"] | (fade or {})))
+        raise _End
+
+    def _change(self, screen, layouts, focus, fade):
+        target = self._shown(screen, "Screen").document
+        names = [item["layout"] for item in target.data["layouts"] if item["initial"]] if layouts is None else layouts
+        leaving = [shown for shown in (self.screen, *self.layouts, *self.dialogs) if shown and not (shown in self.layouts and shown.id in names)]
+        self._remember()
+        out, into = (milliseconds(fade[key]) if fade["enabled"] else 0 for key in ("out", "in"))
+        color = fade["color"]
+        wait = self._exit(*leaving)
+        if fade["overlapTween"]:
+            wait = max(wait, out)
+        else:
+            yield wait
+            wait = out
+        if fade["enabled"]:
+            self._fade = color, self.now, 0.0, 1.0, out
+        yield wait
+        self._switch(screen, names, focus)
+        yield milliseconds(fade["hold"])
+        if fade["enabled"]:
+            self._fade = color, self.now, 1.0, 0.0, into
+        entering = [shown for shown in self.base() if shown.phase == "Before"]
+        if fade["overlapTween"]:
+            yield max(into, self._enter(*entering))
+        else:
+            yield into
+            yield self._enter(*entering)
+        self._fade, self.changing = None, False
+        self._arrive(*entering)
+
+    def _switch(self, screen, names, focus):
+        """表示するシーンを入れ替え、BGM を変え、最初の位置を決める。"""
+        shown = self._shown(screen, "Screen")
+        if names is None:
+            names = [item["layout"] for item in shown.document.data["layouts"] if item["initial"]]
+        kept = {layer.id: layer for layer in self.layouts if layer.id in names}
+        for old in (self.screen, *self.layouts, *self.dialogs):
+            if old and kept.get(old.id) is not old:
+                old.alive = False
+        self.screen, self.dialogs = shown, []
+        self.layouts = [kept.get(name) or self._shown(name, "Layout") for name in names]
+        for scene in self.base():
+            if scene.phase == "Before":
+                self._prepare(scene)
+        self._change_bgm(shown.document.data["bgm"])
+        self._place(focus)
+
+    def _change_bgm(self, bgm):
+        if bgm["mode"] == "Keep":
+            return
+        fade = milliseconds(bgm["fade"])
+        if bgm["mode"] == "Stop":
+            if self.bgm:
+                self.sounds.append(dict(time=self.now, kind="Bgm", asset=None, fade=fade))
+            self.bgm = None
+        elif bgm["asset"] != self.bgm or bgm["restart"]:
+            self.bgm = bgm["asset"]
+            self.sounds.append(dict(time=self.now, kind="Bgm", asset=self.bgm, volume=float(bgm["volume"]), fade=fade))
+
+    def play(self, asset, volume=1):
+        if asset is not None:
+            self.sounds.append(dict(time=self.now, kind="Se", asset=asset, volume=float(volume)))
+
+    # ---- レイアウト、ダイアログ、トースト
+
+    def _open_layout(self, id):
+        if any(shown.id == id for shown in self.layouts):
+            return
+        shown = self._shown(id, "Layout")
+        group = shown.document.data["group"]
+        old = [other for other in self.layouts if group is not None and other.document.data["group"] == group]
+        if old:
+            yield from self._close_layouts(old, False)
+        self._prepare(shown)
+        shown.focus = self.focus
+        self.layouts.append(shown)
+        # 位置は、最初の部品の指定があるか、今の位置がないときだけ移す
+        if shown.document.data["focusable"] and (shown.document.data["focus"]["initial"] or not self._valid(self.focus)):
+            self.focus = self._default(shown) or self.focus
+        yield self._enter(shown)
+        self._arrive(shown)
+
+    def _close_layouts(self, closing, place=True):
+        yield self._exit(*closing)
+        for shown in closing:
+            self._note(shown.id, self.focus)
+            shown.alive = False
+            self.layouts.remove(shown)
+            if self.focus and self.focus[0] == shown.id:
+                self.focus = shown.focus
+        if place and not self._valid(self.focus):
+            self._place(None)
+
+    def _open_dialog(self, id):
+        dialog = self._prepare(self._shown(id, "Dialog"))
+        dialog.closed = Signal()
+        self.dialogs.append(dialog)
+        dialog.focus = self._default(dialog)
+        self.pressed = self.held = None
+        return dialog
+
+    def _opened(self, dialog):
+        yield self._enter(dialog)
+        self._arrive(dialog)
+        return (yield Quiet(dialog.closed))
+
+    def _close_dialogs(self, closing, result=None):
+        """閉じるダイアログの動作を終え、退場の後に、開いた側の続きへ進む。"""
+        def leave():
+            for dialog in closing:
+                self._note(dialog.id, dialog.focus)
+            yield self._exit(*closing)
+            for dialog in closing:
+                dialog.alive = False
+                self.dialogs.remove(dialog)
+            self.changing = False
+            if len(closing) == 1:
+                self._signal(closing[0].closed, result)
+        self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
+        self._launch(leave())
+
+    def _toast(self, id, texts):
+        toast = self._shown(id, "Toast")
+        known = {element["id"]: element for _, element in elements(toast.document)}
+        for name, value in texts.items():
+            if "text" in known.get(name, ()):
+                toast.values[name] = dict(text=known[name]["text"] | dict(value=value))
+        self._prepare(toast)
+        way = self.project["toast"]
+        if way["overlap"] == "Stack":
+            size = self.stage(toast).area
+            x, y = dict(Up=(0, 1), Down=(0, -1), Left=(-1, 0), Right=(1, 0))[way["direction"]]
+            gap = float(way["spacing"])
+            for other in self.toasts:
+                other.shift = other.shift[0] + x * (size[0] + gap), other.shift[1] + y * (size[1] + gap)
+        elif self.toasts:
+            if way["overlap"] == "Queue":
+                self.waiting_toasts.append(toast)
+                return
+            self.waiting_toasts = [toast]
+            current = self.toasts[0]
+            if current.phase != "Exit":
+                self.processes = [process for process in self.processes if not process.toast]
+                self._launch(self._end_toast(current), toast=True)
+            return
+        self._launch(self._show_toast(toast), toast=True)
+
+    def _show_toast(self, toast):
+        self.toasts.append(toast)
+        yield self._enter(toast)
+        toast.phase = "Shown"
+        yield Quiet(milliseconds(toast.document.data["duration"]))
+        yield from self._end_toast(toast)
+
+    def _end_toast(self, toast):
+        yield self._exit(toast)
+        toast.alive = False
+        self.toasts.remove(toast)
+        if self.waiting_toasts:
+            yield from self._show_toast(self.waiting_toasts.pop(0))
+
+    # ---- きっかけと動作
+
+    def _actions(self, shown, item):
+        """スクリーンの側の上書きを当てはめた動作。"""
+        if shown.document.kind == "Layout" and self.screen:
+            for use in self.screen.document.data["layouts"]:
+                if use["layout"] == shown.id and item["id"] in use["overrides"]:
+                    return use["overrides"][item["id"]]
+        return item["actions"]
+
+    def _happen(self, shown, item, before=()):
+        """きっかけが起きた。実行できるようになったときに、順に実行する。"""
+        actions = [*before, *(self._actions(shown, item) if item else ())]
+        if actions:
+            self.queue.append((shown, item and item["id"], actions, self.choices))
+
+    def _drain(self):
+        """待っているきっかけを、1 つ実行する。"""
+        if self.changing or self.ended:
+            return False
+        self.queue = [entry for entry in self.queue if entry[0].alive]
+        for index, (shown, id, actions, choices) in enumerate(self.queue):
+            level = shown if shown.document.kind == "Dialog" else None
+            if level is self.top and self.operable:
+                del self.queue[index]
+                blocking = any(action["action"] not in INSTANT for action in actions)
+                self._launch(self._run(shown, id, actions, choices), level=level if blocking else False, choices=choices)
+                return True
+        return False
+
+    def _run(self, shown, id, actions, choices):
+        """動作を順に実行する。"""
+        for action in actions:
+            name = action["action"]
+            entry = dict(time=self.now, scene=shown.id, trigger=id, action=name)
+            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "toast", "asset", "name") if action.get(key) is not None}
+            self.log.append(entry)
+            match name:
+                case "GoToScreen":
+                    if action["history"] == "Clear":
+                        self.history = []
+                    elif action["history"] == "Push" and self.screen:
+                        self.history.append(dict(screen=self.screen.id, layouts=[layer.id for layer in self.layouts], focus=self.focus))
+                    self._go(action["screen"], fade=action.get("fade"))
+                case "GoBack":
+                    if self.history:
+                        back = self.history.pop()
+                        self._go(back["screen"], back["layouts"], back["focus"], action.get("fade"))
+                case "OpenLayout":
+                    yield from self._open_layout(action["layout"])
+                case "CloseLayout":
+                    wanted = action["layout"] or shown.id
+                    closing = [layer for layer in self.layouts if layer.id == wanted]
+                    if closing:
+                        yield from self._close_layouts(closing)
+                case "OpenDialog":
+                    if not any(dialog.id == action["dialog"] for dialog in self.dialogs):
+                        result = yield from self._opened(self._open_dialog(action["dialog"]))
+                        yield from self._run(shown, id, action["results"].get(result, ()), choices)
+                case "CloseDialog":
+                    self._kill(lambda process: process.level is not shown)
+                    self._close_dialogs([shown], action["result"])
+                    raise _End
+                case "CloseAllDialogs":
+                    if self.dialogs:
+                        self._kill()
+                        self._close_dialogs(list(self.dialogs))
+                    raise _End
+                case "ShowToast":
+                    self._toast(action["toast"], action["text"])
+                case "PlaySe":
+                    self.play(action["asset"], action["volume"])
+                case "Branch":
+                    names = [case["name"] for case in action["cases"]]
+                    if choices:
+                        chosen = choices.pop(0)
+                        if chosen not in names:
+                            raise Problem("INVALID_VALUE", f"分岐に {chosen} はありません。{'、'.join(names)} から選んでください。", scene=shown.id, value=chosen)
+                    else:
+                        self.question = Question(names, Signal())
+                        chosen = yield Quiet(self.question.signal)
+                    entry["name"] = chosen
+                    yield from self._run(shown, id, action["cases"][names.index(chosen)]["actions"], choices)
+                case "RuntimeCall":
+                    if self.manual_calls and action["wait"]:
+                        self.calls.append((action["name"], signal := Signal()))
+                        yield Quiet(signal)
+                case "Quit":
+                    self._kill(lambda process: False)
+                    self.ended, self.queue, self._heap = True, [], []
+                    raise _End
+
+    def answer(self, name):
+        """分岐の行き先を選ぶ。"""
+        question, self.question = self.question, None
+        if question is None or name not in question.names:
+            raise Problem("INVALID_VALUE", f"分岐に {name} はありません。", value=name)
+        self._signal(question.signal, name)
+        self._pump()
+
+    def finish_call(self):
+        """待っている RuntimeCall のうち、最初のものを完了する。"""
+        if self.calls:
+            self._signal(self.calls.pop(0)[1])
+            self._pump()
+
+    def runtime_event(self, name):
+        """通知を、表示中のシーンに、手前から順に知らせる。"""
+        found = False
+        for shown in (self.base() + self.dialogs)[::-1]:
+            for trigger in shown.document.data["triggers"]:
+                if trigger["event"] == "RuntimeEvent" and trigger["name"] == name and shown.phase != "Exit":
+                    self._happen(shown, trigger)
+                    found = True
+        self._pump()
+        return "Accepted" if found else "Unused"
+
+    def _run_timers(self):
+        """手前にダイアログがある間は、タイマーを止める。"""
+        for shown in self.base() + self.dialogs:
+            active = shown.phase == "Shown" and not self.ended and (shown is self.top or not self.dialogs)
+            for timer in shown.timers:
+                if active and timer["started"] is None and timer["left"] is not None:
+                    timer["started"], timer["token"] = self.now, timer["token"] + 1
+                    self._later(timer["left"], self._timer, shown, timer, timer["token"])
+                elif not active and timer["started"] is not None:
+                    timer["left"] -= self.now - timer["started"]
+                    timer["started"], timer["token"] = None, timer["token"] + 1
+
+    def _timer(self, shown, timer, token):
+        if not shown.alive or token != timer["token"]:
+            return
+        self._steps += 1
+        if self._steps > ENDLESS:
+            raise Problem("INVALID_VALUE", "0 秒のタイマーが、終わらずに繰り返されています。", scene=shown.id, value=timer["trigger"]["id"])
+        timer["started"] = None
+        timer["left"] = milliseconds(timer["trigger"]["seconds"]) if timer["trigger"]["repeat"] else None
+        self._happen(shown, timer["trigger"])
+
+    # ---- 位置
+
+    def _spots(self, scenes=None):
+        chosen = self.scope() if scenes is None else scenes
+        return focusing.spots([self.stage(shown) for shown in chosen
+                               if shown.document.kind != "Layout" or shown.document.data["focusable"]])
+
+    @property
+    def position(self):
+        """コンソール操作の位置。(シーン, 部品の名前)。"""
+        return self.top.focus if self.top else self.focus
+
+    @position.setter
+    def position(self, value):
+        if self.top:
+            self.top.focus = value
+        else:
+            self.focus = value
+
+    def _spot(self, found, focus):
+        """位置に当たる部品。リストの項目なら、そのリスト。"""
+        return focus and next((spot for spot in found if spot.scene == focus[0] and spot.key == focus[1].partition("#")[0]), None)
+
+    def _valid(self, focus):
+        return self._spot(self._spots(self.base()), focus) is not None
+
+    def _inside(self, spot):
+        """部品に移ったときの位置。リストでは、前にいた項目か、最初の項目とする。"""
+        if spot is None:
+            return None
+        key = spot.key
+        if spot.node.element["type"] == "ListView":
+            last = self.memory.get((spot.scene, key), f"{key}#0")
+            key = last if any(child.key.startswith(last + "/") for child in spot.node.children) else spot.node.children[0].key.rpartition("/")[0]
+        return spot.scene, key
+
+    def _note(self, scene, focus):
+        if focus:
+            self.memory[scene] = focus
+
+    def _remember(self):
+        if self.screen:
+            self._note(self.screen.id, self.focus)
+        for dialog in self.dialogs:
+            self._note(dialog.id, dialog.focus)
+
+    def _default(self, shown, focus=None):
+        """表示が始まったときの位置。"""
+        scenes = self.base() if shown is self.screen else [shown]
+        found, setting = self._spots(scenes), shown.document.data["focus"]
+        if setting["remember"]:
+            before = focus or self.memory.get(shown.id)
+            if spot := self._spot(found, before):
+                return before if spot.node.element["type"] != "ListView" or self.stage(self._scene(before[0])).find(before[1]) else self._inside(spot)
+        spot = focusing.named(found, shown.id, setting["initial"]) if setting["initial"] else None
+        return self._inside(spot or focusing.first(found))
+
+    def _place(self, focus):
+        base = self.base()
+        self.focus = self._default(self.screen or base[-1], focus) if base else None
+
+    def _scene(self, id):
+        return next(shown for shown in self.scenes()[::-1] if shown.id == id)
+
+    def _set_position(self, focus, sound=True):
+        """位置を移し、移ってきたことを知らせる。"""
+        old = self.position
+        if focus is None or focus == old:
+            return False
+        self.position = focus
+        shown, key = self._scene(focus[0]), focus[1]
+        if "#" in key:
+            self.memory[focus[0], key.partition("#")[0]] = key
+        if sound:
+            self.play(self.project["se"]["focus"])
+        node = self.stage(shown).find(key.partition("#")[0])
+        if old is None or old[0] != focus[0] or old[1].partition("#")[0] != node.key:
+            self._interact(shown, node, "Focused")
+        if "#" in key:
+            self._interact(shown, node, "ItemFocused")
+        return True
+
+    def _reveal(self, focus):
+        """位置が見えるように、スクロールする部品を動かす。"""
+        shown = self._scene(focus[0])
+        depth = 0
+        while True:
+            node = self._target(self.stage(shown), focus[1])
+            parents = []
+            inner = node
+            while inner := inner.parent:
+                if inner.content is not None:
+                    parents.append(inner)
+            if depth >= len(parents):
+                return
+            outer = parents[depth]
+            depth += 1
+            back = layout.inverse(outer.matrix)
+            if back is None:
+                return
+            left, bottom, right, top = layout.bounds(layout.multiply(back, node.matrix), node.size)
+            x = max(0.0, right - outer.size[0]) or min(0.0, left)
+            y = max(0.0, -bottom) or min(0.0, outer.size[1] - top)
+            if abs(x) > 0.001 or abs(y) > 0.001:
+                self._scroll_by(shown, outer, x, y)
+
+    def _scroll_by(self, shown, node, x, y):
+        """内容を、右と下へ進む向きを正として動かす。動いたかを返す。"""
+        element = node.element
+        ways = (element["direction"] == "Horizontal", element["direction"] == "Vertical") if element["type"] == "ListView" \
+            else (element["horizontal"], element["vertical"])
+        new = tuple(min(max(0.0, now + move * way), max(0.0, whole - size))
+                    for now, move, way, whole, size in zip(node.offset, (x, y), ways, node.content, node.size))
+        shown.scroll[node.key] = new
+        return new != node.offset
+
+    @staticmethod
+    def _target(stage, key):
+        """位置が指す部品。リストの項目なら、項目の根。"""
+        for node in stage.walk():
+            if node.key == key or "#" in key and node.key.rpartition("/")[0] == key and node.parent.element["type"] == "ListView":
+                return node
+        return None
+
+    def cursor(self):
+        """コンソール操作用のカーソルを表示する (シーン, 部品の名前)。なければ None。"""
+        if self.ended:
+            return None
+        if self.device == "Console":
+            return self.position
+        if self.device == "Mouse" and self.project["cursor"]["hover"] == "Focus":
+            return self.hover()
+        return None
+
+    # ---- 部品の操作
+
+    def _interaction(self, node, event):
+        """部品の操作に対応する、置いた側のきっかけ。"""
+        outer = focusing.holder(node)
+        if outer is node:
+            names = {event}
+        else:
+            events = self.model.components[outer.element["component"]].data["events"]
+            names = {name for name, item in events.items() if item["element"] == node.element["id"] and item["event"] == event}
+        return next((item for item in outer.element.get("interactions", ()) if item["event"] in names), None)
+
+    def _interact(self, shown, node, event, before=()):
+        self._happen(shown, self._interaction(node, event), before)
+
+    def _reacts(self, shown, node):
+        """操作に反応するか。"""
+        kind = node.element["type"]
+        if not node.enabled or kind not in OPERABLE:
+            return False
+        if kind != "Button":
+            return True
+        return any(item and self._actions(shown, item) for item in (self._interaction(node, "Click"), self._interaction(node, "LongPress")))
+
+    def _decide(self, actions):
+        """決定の音。動作に PlaySe があれば鳴らさない。"""
+        def has(items):
+            return any(item["action"] == "PlaySe" or item["action"] == "Branch" and any(has(case["actions"]) for case in item["cases"]) for item in items)
+        if not has(actions):
+            self.play(self.project["se"]["submit"])
+
+    def _activate(self, shown, node, key):
+        """部品を決定する。"""
+        kind, element = node.element["type"], node.element
+        if kind == "ListView":
+            item = self._target(self.stage(shown), key)
+            if not item or not item.enabled:
+                self.play(self.project["se"]["disabled"])
+                return "Disabled"
+        event = dict(Button="Click", TabButton="Selected", CheckBox="ValueChanged", RadioButton="ValueChanged", ListView="ItemSubmit").get(kind)
+        found = event and self._interaction(node, event)
+        actions = self._actions(shown, found) if found else ()
+        if kind == "Slider" or kind == "Button" and not actions or element.get("selected") is True and kind in ("TabButton", "RadioButton"):
+            return "Accepted"
+        self._decide(actions)
+        if kind == "TextInput":
+            self.editing = shown, node.key
+        elif kind == "DropDown":
+            names = [option["id"] for option in element["options"]]
+            self.popup = [shown, node.key, names.index(element["selected"]) if element["selected"] in names else 0] if names else None
+        elif kind == "TabButton":
+            self._choose(shown, node)
+            before = [dict(action="OpenLayout", layout=element["layout"])] if element["layout"] else []
+            self._interact(shown, node, "Selected", before)
+        elif kind == "CheckBox":
+            self._change_value(shown, node, checked=not element["checked"])
+        elif kind == "RadioButton":
+            self._choose(shown, node)
+            self._interact(shown, node, "ValueChanged")
+        else:
+            self._interact(shown, node, event)
+        return "Accepted"
+
+    def _change_value(self, shown, node, **values):
+        if any(node.element[key] != value for key, value in values.items()):
+            shown.values.setdefault(node.key, {}).update(values)
+            self._interact(shown, node, "ValueChanged")
+
+    def _choose(self, shown, node):
+        """同じグループの中で、1 つだけを選ぶ。"""
+        for other in self.stage(shown).walk():
+            if other.element["type"] == node.element["type"] and other.element["group"] == node.element["group"]:
+                shown.values.setdefault(other.key, {})["selected"] = other.key == node.key
+
+    def _stepped(self, element, value):
+        """範囲の中の、刻みに合う値。"""
+        low, high, step = (float(element[key]) for key in ("min", "max", "step"))
+        value = float(value)
+        if step:
+            value = low + round((value - low) / step) * step
+        return round(min(max(value, low), high), 6)
+
+    def set_value(self, scene, key, value):
+        """スライダーや入力欄などの値を変える。"""
+        self._steps = 0
+        shown = self._scene(scene)
+        node = self.stage(shown).find(key)
+        element, kind = node.element, node.element["type"]
+        wrong = Problem("INVALID_VALUE", f"{key} の値を {value!r} にはできません。", scene=scene, element=node.element["id"], value=value)
+        number = isinstance(value, (int, float)) and not isinstance(value, bool) or type(value).__name__ == "Decimal"
+        if kind == "Slider" and number and element["min"] <= value <= element["max"]:
+            change = dict(value=self._stepped(element, value))
+        elif kind == "TextInput" and isinstance(value, str):
+            try:
+                if value and element["inputType"] in ("Integer", "Number"):
+                    dict(Integer=int, Number=float)[element["inputType"]](value)
+            except ValueError:
+                raise wrong from None
+            if element["maxLength"] and len(value) > element["maxLength"] or "\n" in value and not element["multiline"]:
+                raise wrong
+            change = dict(value=value)
+        elif kind == "CheckBox" and isinstance(value, bool):
+            change = dict(checked=value)
+        elif kind == "DropDown" and value in [option["id"] for option in element["options"]]:
+            change = dict(selected=value)
+        else:
+            raise wrong
+        if not self.operable or shown not in self.scope():
+            return "Blocked"
+        if not node.enabled:
+            return "Disabled"
+        self._change_value(shown, node, **change)
+        if self.popup and self.popup[1] == key:
+            self.popup = None
+        self._pump()
+        return "Accepted"
+
+    # ---- ポインター操作
+
+    def _catch(self, point):
+        """点にある、最も手前の部品。(シーン, 部品, 位置の名前)。土台は、塗ってあれば後ろへの操作を止める。"""
+        for shown in self.scope()[::-1]:
+            for node in list(self.stage(shown).walk())[::-1]:
+                kind = node.element["type"]
+                solid = kind in ("Panel", "ScrollArea") and (node.look["image"] or not node.look["background"].startswith("#00"))
+                if (kind not in OPERABLE and not solid) or focusing.in_list(node) or not self._holds(node, point):
+                    continue
+                key = node.key
+                if kind == "ListView":
+                    item = next((child for child in node.children if self._holds(child, point)), None)
+                    key = item.key.rpartition("/")[0] if item else key
+                return shown, node, key
+        return None
+
+    @staticmethod
+    def _holds(node, point):
+        for matrix, size in (*node.clips, (node.matrix, node.size)):
+            back = layout.inverse(matrix)
+            if back is None:
+                return False
+            x, y = layout.apply(back, point)
+            if not (0 <= x < size[0] and 0 <= y < size[1]):
+                return False
+        return True
+
+    def hover(self):
+        """マウスを重ねている、反応する部品。(シーン, 名前)。"""
+        if self.device != "Mouse" or self.mouse is None or not self.operable:
+            return None
+        found = self._catch(self.mouse)
+        if not found or not self._reacts(*found[:2]) or found[1].element["type"] == "ListView" and "#" not in found[2]:
+            return None
+        if "#" in found[2] and not self._target(self.stage(found[0]), found[2]).enabled:
+            return None
+        return found[0].id, found[2]
+
+    def _follow(self, found):
+        """ポインターで選んだ部品に、コンソール操作の位置を移す。"""
+        shown, node, key = found
+        listed = node.element["type"] == "ListView" and "#" not in key
+        if node.element["type"] in OPERABLE and not listed and self._spot(self._spots(), (shown.id, key)):
+            self._set_position((shown.id, key))
+
+    def pointer_move(self, point):
+        """マウスを動かす。point が None なら、画面の外へ出す。"""
+        self._steps = 0
+        if self.device != "Touch" or not self.pressed:
+            self.mouse = point
+        if self.pressed:
+            self._drag(point)
+        else:
+            self.device = "Mouse"
+            if hover := self.hover():
+                found = self._catch(point)
+                if (found[0].id, found[2]) == hover:
+                    self._follow(found)
+        self._pump()
+
+    def pointer_down(self, point, touch=False):
+        """押す。結果は Accepted、Blocked、Disabled、Missed。"""
+        self._steps = 0
+        self.device, self.mouse = "Touch" if touch else "Mouse", None if touch else point
+        self.pressed = self.held = None
+        if not self.operable:
+            return "Blocked"
+        if self.editing:
+            self.editing = None
+        if self.popup:
+            shown, key, index = self.popup
+            node = self.stage(shown).find(key)
+            self.popup = None
+            bottom, row, rows = showing.popup_box(node, self.area)
+            x, y = layout.apply(layout.inverse(node.matrix), point)
+            if 0 <= x < node.size[0] and bottom <= y < bottom + row * rows:
+                options = node.element["options"]
+                line = showing.first_row(index, rows, len(options)) + rows - 1 - int((y - bottom) // row)
+                self._decide(())
+                self._change_value(shown, node, selected=options[line]["id"])
+            self._pump()
+            return "Accepted"
+        found = self._catch(point)
+        self.pressed = dict(found=found, start=point, last=point, dragged=False, done=False)
+        if found and found[1].element["type"] in OPERABLE:
+            shown, node, key = found
+            if not node.enabled:
+                self.play(self.project["se"]["disabled"])
+                self.pressed["done"] = True
+                return "Disabled"
+            self._follow(found)
+            if node.element["type"] == "Slider":
+                self._slide(shown, node, point)
+            elif node.element["type"] == "Button":
+                self._hold_button(shown, node, self.pressed)
+        self._pump()
+        return "Accepted" if found else "Missed"
+
+    def _hold_button(self, shown, node, mark):
+        """押し続けたときの LongPress。"""
+        item = self._interaction(node, "LongPress")
+        if item and self._actions(shown, item):
+            def fire():
+                if (self.pressed is mark or self.held is mark) and not mark["done"] and not mark.get("dragged") and self.operable:
+                    mark["done"] = True
+                    self._decide(self._actions(shown, item))
+                    self._happen(shown, item)
+            self._later(milliseconds(node.element["longPress"]), fire)
+            return True
+        return False
+
+    def _slide(self, shown, node, point):
+        """溝の中の点に合う値にする。"""
+        element, axis = node.element, 0 if node.element["direction"] == "Horizontal" else 1
+        handle = float(element["handleSize"][axis]) if element["handleSize"] else min(node.size)
+        where = layout.apply(layout.inverse(node.matrix), point)[axis] - handle / 2
+        share = min(1.0, max(0.0, where / max(node.size[axis] - handle, 0.001)))
+        low, high = float(element["min"]), float(element["max"])
+        self._change_value(shown, node, value=self._stepped(element, low + (high - low) * share))
+
+    def _drag(self, point):
+        press = self.pressed
+        if point is None or not self.operable:
+            return
+        if not press["dragged"] and max(abs(a - b) for a, b in zip(point, press["start"])) <= DRAG:
+            return
+        found = press["found"]
+        if found and found[1].element["type"] == "Slider":
+            press["dragged"] = True
+            self._slide(found[0], self.stage(found[0]).find(found[1].key), point)
+        elif found:
+            area = self._scroller(found[0], found[1].key)
+            if area:
+                press["dragged"] = True
+                back = layout.inverse(area.matrix)
+                (a, b), (c, d) = layout.apply(back, press["last"]), layout.apply(back, point)
+                self._scroll_by(found[0], area, a - c, d - b)
+        press["last"] = point
+
+    def _scroller(self, shown, key):
+        """部品自身か親のうち、動かせるもの。"""
+        node = self.stage(shown).find(key)
+        while node and (node.content is None or all(whole <= size for whole, size in zip(node.content, node.size))):
+            node = node.parent
+        return node
+
+    def pointer_up(self, point):
+        """離す。押したときと同じ部品の上なら、決定する。"""
+        self._steps = 0
+        press, self.pressed = self.pressed, None
+        result = "Accepted"
+        if press and not press["dragged"] and not press["done"]:
+            found = self._catch(point) if self.operable else None
+            if not self.operable:
+                result = "Blocked"
+            elif press["found"] is None and found is None:
+                dialog = self.top
+                if dialog and dialog.document.data["closeOnBackdrop"]:
+                    self._cancel(dialog)
+                else:
+                    result = "Missed"
+            elif found and press["found"] and (found[0], found[2]) == (press["found"][0], press["found"][2]) and found[1].element["type"] in OPERABLE:
+                if found[1].element["type"] != "ListView" or "#" in found[2]:
+                    result = self._activate(*found)
+        self._pump()
+        return result
+
+    def wheel(self, point, x, y):
+        """右と下へ進む向きを正として、内容を動かす。"""
+        found = self._catch(point) if self.operable else None
+        area = found and self._scroller(found[0], found[1].key)
+        moved = bool(area) and self._scroll_by(found[0], area, x, y)
+        self._pump()
+        return "Accepted" if moved else "Unused"
+
+    def _cancel(self, dialog):
+        """cancelResult でダイアログを閉じる。"""
+        result = dialog.document.data["cancelResult"]
+        if result is None:
+            return False
+        self.play(self.project["se"]["cancel"])
+        self.queue.append((dialog, None, [dict(action="CloseDialog", result=result)], []))
+        return True
+
+    # ---- コンソール操作
+
+    def press(self, name):
+        """論理的な入力を押す。結果は Accepted、Switched、Blocked、Disabled、Unused。"""
+        self._steps = 0
+        if name not in self.project["inputs"]:
+            raise Problem("UNKNOWN_ID", f"入力 {name} は存在しません。", value=name)
+        if self.editing and name not in ("Submit", "Cancel"):
+            return "Unused"
+        self.pressed = None
+        switched, self.device = self.device != "Console", "Console"
+        if switched and name in POSITIONAL and not self.editing:
+            self._pump()
+            return "Switched"
+        if not self.operable:
+            return "Blocked"
+        self.held = dict(name=name, done=False)
+        result = self._console(name)
+        if name in DIRECTIONS and result == "Accepted":
+            self._later(REPEAT_FIRST, self._repeat, self.held)
+        self._pump()
+        return result
+
+    def _repeat(self, mark):
+        if self.held is mark:
+            if self.operable:
+                self._console(mark["name"])
+            self._later(REPEAT_NEXT, self._repeat, mark)
+
+    def release(self, name):
+        """論理的な入力を離す。"""
+        self._steps = 0
+        mark = self.held
+        if mark and mark["name"] == name:
+            self.held = None
+            if mark.get("button") and not mark["done"] and self.operable:
+                self._activate(*mark["button"])
+        self._pump()
+
+    def _console(self, name):
+        if self.editing:
+            shown, key = self.editing
+            self.editing = None
+            if name == "Submit":
+                self._interact(shown, self.stage(shown).find(key), "Submit")
+            return "Accepted"
+        if self.popup:
+            return self._popup_input(name)
+        if name in DIRECTIONS and self._move(name):
+            return "Accepted"
+        if name == "Submit" and (result := self._submit()):
+            return result
+        if name in ("TabPrevious", "TabNext") and self._next_tab(1 if name == "TabNext" else -1):
+            return "Accepted"
+        for shown in self.scope()[::-1]:
+            for trigger in shown.document.data["triggers"]:
+                if trigger["event"] == "Input" and trigger["input"] == name:
+                    actions = self._actions(shown, trigger)
+                    if name == "Cancel":
+                        self.play(self.project["se"]["cancel"])
+                    self._happen(shown, trigger)
+                    return "Accepted" if actions else "Unused"
+        if name == "Cancel" and self.top and self._cancel(self.top):
+            return "Accepted"
+        return "Unused"
+
+    def _popup_input(self, name):
+        shown, key, index = self.popup
+        node = self.stage(shown).find(key)
+        options = node.element["options"]
+        if name in ("Up", "Down"):
+            new = min(max(0, index + (1 if name == "Down" else -1)), len(options) - 1)
+            if new != index:
+                self.popup[2] = new
+                self.play(self.project["se"]["focus"])
+        elif name == "Submit":
+            self.popup = None
+            self._decide(())
+            self._change_value(shown, node, selected=options[index]["id"])
+        elif name == "Cancel":
+            self.popup = None
+            self.play(self.project["se"]["cancel"])
+        else:
+            return "Unused"
+        return "Accepted"
+
+    def _submit(self):
+        spot = self._spot(self._spots(), self.position)
+        if not spot:
+            return None
+        shown = self._scene(spot.scene)
+        if spot.node.element["type"] == "Button" and self._hold_button(shown, spot.node, self.held):
+            # 長く押すかを確かめるため、離したときに決定する
+            self.held["button"] = shown, spot.node, spot.key
+            return "Accepted"
+        return self._activate(shown, spot.node, self.position[1])
+
+    def _move(self, direction):
+        found = self._spots()
+        spot = self._spot(found, self.position)
+        if spot is None:
+            focus = self._inside(focusing.first(found))
+        else:
+            shown, node = self._scene(spot.scene), spot.node
+            element = node.element
+            if direction in focusing.slides(node):
+                low, high = float(element["min"]), float(element["max"])
+                step = float(element["step"]) or (high - low) / 10
+                sign = 1 if direction in ("Right", "Up") else -1
+                self._change_value(shown, node, value=round(min(max(float(element["value"]) + sign * step, low), high), 6))
+                return True
+            focus = self._item(spot, direction)
+            if focus is None:
+                target = focusing.move(found, spot, direction, shown.document.data["focus"]["wrap"])
+                focus = self._inside(target)
+        if not self._set_position(focus):
+            return False
+        self._reveal(focus)
+        return True
+
+    def _item(self, spot, direction):
+        """リストの中の、次の項目。端に達していれば None。"""
+        element = spot.node.element
+        if element["type"] != "ListView":
+            return None
+        index, total, columns = int(self.position[1].rpartition("#")[2]), len(element["sampleItems"]), element["columns"]
+        # columns は、進む向きと直交する方向に並べる数
+        along = ("Down", "Up") if element["direction"] == "Vertical" else ("Right", "Left")
+        across = ("Right", "Left") if element["direction"] == "Vertical" else ("Down", "Up")
+        if direction in along:
+            new = index + (columns if direction == along[0] else -columns)
+            if new >= total and index // columns < (total - 1) // columns:
+                new = total - 1
+        else:
+            new = index + (1 if direction == across[0] else -1)
+            if new // columns != index // columns:
+                return None
+        return (spot.scene, f"{spot.key}#{new}") if 0 <= new < total else None
+
+    def _next_tab(self, move):
+        """選択中のタブの、前か次へ移る。"""
+        for shown in self.scope()[::-1]:
+            tabs = [node for node in self.stage(shown).walk() if node.element["type"] == "TabButton" and not focusing.in_list(node)]
+            chosen = next((node for node in tabs if node.element["selected"]), None) or (tabs[0] if tabs else None)
+            if chosen:
+                group = [node for node in tabs if node.element["group"] == chosen.element["group"] and (node.enabled or node is chosen)]
+                index = group.index(chosen) + (move if chosen.element["selected"] else 0)
+                if 0 <= index < len(group):
+                    target = group[index]
+                    if self.position and any(self.position == (shown.id, node.key) for node in group):
+                        self._set_position((shown.id, target.key), False)
+                    self._activate(shown, target, target.key)
+                return True
+        return False
+
+    # ---- 見せ方
+
+    def _states(self, shown):
+        """部品に加える状態。リストの項目では、項目の名前をキーとする。"""
+        found = {}
+
+        def add(focus, state):
+            if focus and focus[0] == shown.id:
+                found.setdefault(focus[1], set()).add(state)
+        add(self.cursor(), "Focused")
+        add(self.hover(), "Hover")
+        if self.pressed and self.pressed["found"] and not self.pressed["dragged"] and not self.pressed["done"]:
+            holder, node, key = self.pressed["found"]
+            if self._reacts(holder, node):
+                add((holder.id, key), "Pressed")
+        if self.held and self.held.get("button") and not self.held["done"]:
+            add((self.held["button"][0].id, self.held["button"][2]), "Pressed")
+        return found
+
+    def _mark(self):
+        """状態が変わった部品と時刻を覚える。見た目を少しずつ変えるために使う。"""
+        if not any(style["stateDuration"] for style in self.model.styles.data["styles"].values()):
+            return
+        for shown in self.scenes():
+            for node in self.stage(shown, False).walk():
+                old = shown.marks.get(node.key)
+                if old is None:
+                    shown.marks[node.key] = node.states, node.states, -10**9
+                elif old[0] != node.states:
+                    shown.marks[node.key] = node.states, old[0], self.now
+
+    def views(self):
+        """奥から手前の順の View。"""
+        found = []
+        for shown in self.scenes():
+            live = self._live(shown)
+            for key, (_, before, since) in shown.marks.items():
+                live.setdefault(key, {})["was"] = before, self.now - since
+            share = 1.0
+            if shown.document.kind == "Dialog" and shown.phase != "Shown":
+                passed = min(1.0, (self.now - shown.since) / shown.length) if shown.length else 1.0
+                share = dict(Before=0.0, Enter=passed, Exit=1 - passed)[shown.phase]
+            popup = (self.popup[1], self.popup[2]) if self.popup and self.popup[0] is shown else None
+            found.append(showing.View(Stage(self.model, shown.document, self.area, live), self.pose(shown), share, shown.shift, popup))
+        return found
+
+    def items(self, painter):
+        """今の画面を描く一覧。"""
+        views, cursor = self.views(), self.cursor()
+        node = None
+        if cursor:
+            view = next((view for view in views[::-1] if view.stage.document.id == cursor[0]), None)
+            node = view and self._target(view.stage, cursor[1])
+        point = self.mouse if self.project["cursor"]["hover"] == "Pointer" and self.hover() else None
+        return showing.items(painter, self.area, views, node, point, self.fade())

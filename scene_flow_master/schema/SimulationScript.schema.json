@@ -1,0 +1,528 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster SimulationScript v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "SimulationScript"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"start": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true
+		},
+		"screen": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true
+		},
+		"size": {
+			"type": "array",
+			"items": {
+				"type": "integer",
+				"minimum": 1,
+				"maximum": 8192
+			},
+			"minItems": 2,
+			"maxItems": 2
+		},
+		"steps": {
+			"type": "array",
+			"items": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/Step_Wait"
+					},
+					{
+						"$ref": "#/$defs/Step_Click"
+					},
+					{
+						"$ref": "#/$defs/Step_LongPress"
+					},
+					{
+						"$ref": "#/$defs/Step_Hover"
+					},
+					{
+						"$ref": "#/$defs/Step_Drag"
+					},
+					{
+						"$ref": "#/$defs/Step_Input"
+					},
+					{
+						"$ref": "#/$defs/Step_SetValue"
+					},
+					{
+						"$ref": "#/$defs/Step_RuntimeEvent"
+					},
+					{
+						"$ref": "#/$defs/Step_Resize"
+					},
+					{
+						"$ref": "#/$defs/Step_Capture"
+					},
+					{
+						"$ref": "#/$defs/Step_Expect"
+					}
+				],
+				"x-discriminator": "do",
+				"x-names": [
+					"Wait",
+					"Click",
+					"LongPress",
+					"Hover",
+					"Drag",
+					"Input",
+					"SetValue",
+					"RuntimeEvent",
+					"Resize",
+					"Capture",
+					"Expect"
+				]
+			}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion",
+		"steps"
+	],
+	"additionalProperties": false,
+	"$defs": {
+		"Step_Wait": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Wait"
+				},
+				"seconds": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"until": {
+					"type": "string",
+					"enum": [
+						"Idle"
+					]
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do"
+			],
+			"additionalProperties": false
+		},
+		"Step_Click": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Click"
+				},
+				"element": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"item": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"position": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"touch": {
+					"type": "boolean"
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do"
+			],
+			"additionalProperties": false
+		},
+		"Step_LongPress": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "LongPress"
+				},
+				"element": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"item": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"position": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"touch": {
+					"type": "boolean"
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do"
+			],
+			"additionalProperties": false
+		},
+		"Step_Hover": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Hover"
+				},
+				"element": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"item": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"position": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"touch": {
+					"type": "boolean"
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do"
+			],
+			"additionalProperties": false
+		},
+		"Step_Drag": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Drag"
+				},
+				"element": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"item": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"position": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"touch": {
+					"type": "boolean"
+				},
+				"by": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"by"
+			],
+			"additionalProperties": false
+		},
+		"Step_Input": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Input"
+				},
+				"input": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "input"
+				},
+				"seconds": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"input"
+			],
+			"additionalProperties": false
+		},
+		"Step_SetValue": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "SetValue"
+				},
+				"element": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"value": {
+					"type": [
+						"string",
+						"number",
+						"boolean"
+					]
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"element",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Step_RuntimeEvent": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "RuntimeEvent"
+				},
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"minLength": 1
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"name"
+			],
+			"additionalProperties": false
+		},
+		"Step_Resize": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Resize"
+				},
+				"size": {
+					"type": "array",
+					"items": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 8192
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"size"
+			],
+			"additionalProperties": false
+		},
+		"Step_Capture": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Capture"
+				},
+				"file": {
+					"type": "string",
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"file"
+			],
+			"additionalProperties": false
+		},
+		"Step_Expect": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Expect"
+				},
+				"screen": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"layouts": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					}
+				},
+				"dialogs": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					}
+				},
+				"toasts": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					}
+				},
+				"focus": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 200,
+					"minLength": 1
+				},
+				"bgm": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"ended": {
+					"type": "boolean"
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do"
+			],
+			"additionalProperties": false
+		}
+	}
+}

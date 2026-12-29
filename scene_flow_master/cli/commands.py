@@ -3,15 +3,13 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from io import BytesIO
 import re
 import sys
 
 from .. import VERSION
 from ..adapters import json_io, work
 from ..adapters.project import find_project
-from ..adapters.files import replace
-from ..application import importing, queries, rendering, saving
+from ..application import importing, queries, rendering, saving, simulating
 from ..application.operations import OPERATIONS
 from ..core.looks import STATES
 from ..core.problem import Problem, Problems
@@ -137,8 +135,20 @@ def import_files(args, warnings):
                          args.message, **choices(args))
 
 
+def seconds(text):
+    """秒。小数点以下 3 桁まで。"""
+    if not re.fullmatch(r"\d{1,6}(\.\d{1,3})?", text):
+        raise Problem("INVALID_ARGUMENT", f"秒数は、0.15 のように、小数点以下 3 桁までの数で指定してください。{text}", value=text)
+    return float(text)
+
+
+def simulate(project, args, warnings):
+    return simulating.run(project, simulating.read(read_input(args.input)), args.output_dir)
+
+
 def render(project, args, warnings):
-    scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.toasts, args.screen)
+    scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.toasts, args.screen,
+                                args.phase, args.time)
     focus = scenery.add_state(args.focus, "Focused") if args.focus else None
     hover = scenery.add_state(args.hover, "Hover") if args.hover else None
     if args.press:
@@ -151,15 +161,7 @@ def render(project, args, warnings):
     image = scenery.image(focus, hover, args.guides)
     if args.zoom > 1:
         image = image.resize((image.width * args.zoom, image.height * args.zoom), 0)
-    path, buffer = Path(args.output).resolve(), BytesIO()
-    if path.suffix.lower() != ".png":
-        raise Problem("INVALID_ARGUMENT", "--output には、PNG のファイルを指定してください。", value=args.output)
-    image.save(buffer, "PNG")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        replace(path, buffer.getvalue())
-    except OSError as exc:
-        raise Problem("WRITE_FAILED", f"{path} を書き込めません。{exc.strerror}", value=str(path)) from exc
+    path = rendering.save(image, args.output)
     return dict(output=str(path), size=list(image.size), scenes=[document.id for document in scenery.documents])
 
 
@@ -224,7 +226,12 @@ COMMANDS = {
         argument("--focus", "カーソルを合わせる部品", metavar="部品"), argument("--hover", "マウスを重ねる部品", metavar="部品"),
         argument("--press", "押している部品", metavar="部品"),
         argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
+        argument("--phase", "登場、表示中、退場のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
+        argument("--time", "登場か退場を始めてからの秒数", type=seconds, default=0, metavar="秒"),
         argument("--guides", "部品の枠と ID、グリッドを重ねる", action="store_true"))),
+    "simulate": Command("手順のとおりにプレビューを進める", reads(simulate), "--input FILE [--output-dir DIR]", (
+        PROJECT, argument("--input", "手順の JSON。- は標準入力", required=True, metavar="FILE"),
+        argument("--output-dir", "Capture の PNG を出力するフォルダ", metavar="DIR"))),
     "import": Command("素材を取り込む", import_files, "FILE... --kind 種別", (
         *CHANGE, argument("files", "取り込むファイル", nargs="+", metavar="FILE"),
         argument("--kind", "image、bgm、se、font", required=True, choices=list(importing.KINDS), metavar="種別"),

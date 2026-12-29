@@ -344,6 +344,23 @@ def operations():
     return document("Operations", dict(operations=array(union("op", list(defs)))), defs)
 
 
+STEP = dict(choose=optional(array(KEY)))
+AIM = dict(element=optional(text(200, 1)), item=optional(number(0, kind="integer")), position=optional(vector()), touch=optional(BOOL))
+STEPS = dict(
+    Wait=dict(seconds=optional(SECONDS), until=optional(enum("Idle"))), Click=AIM, LongPress=AIM, Hover=AIM,
+    Drag=AIM | dict(by=vector()), Input=dict(input=target("input"), seconds=optional(SECONDS)),
+    SetValue=dict(element=text(200, 1), value=dict(type=["string", "number", "boolean"])),
+    RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
+    Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), toasts=optional(array(ID)),
+                focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL)))
+
+
+def script():
+    defs = {f"Step_{name}": obj(head(name, "do") | parts | STEP) for name, parts in STEPS.items()}
+    return document("SimulationScript", dict(start=optional(ID), screen=optional(ID), size=optional(vector(number(1, 8192, "integer"))),
+                                             steps=array(union("do", list(defs)))), defs)
+
+
 def build():
     yield operations()
     yield document("SceneFlowProject", dict(
@@ -388,6 +405,7 @@ def build():
     yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
                                     notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), [])))
     blank = nullable(ID)
+    yield script()
     yield document("RuntimeSceneFlow", dict(startScreen=nullable(ID), transitions=array(obj(dict(
         screen=ID, scene=ID, element=blank, trigger=blank, event=KEY,
         conditions=array(obj(dict(kind=enum("Branch", "DialogResult"), name=KEY))),

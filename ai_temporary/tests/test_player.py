@@ -1,0 +1,656 @@
+"""プレビューの進行、Tween、simulate、カーソルで届かない部品の検証。"""
+
+import json
+from pathlib import Path
+import re
+
+from PIL import Image
+import pytest
+
+from sample import RECT, at, build, button, dialog, go
+from scene_flow_master.adapters import images
+from scene_flow_master.application import queries, saving, simulating
+from scene_flow_master.cli import execute
+from scene_flow_master.core import tweening
+from scene_flow_master.core.easing import EASES, ease
+from scene_flow_master.core.player import Player
+from scene_flow_master.core.problem import Problem, Problems
+
+RED, GREEN = "#FFFF0000", "#FF00FF00"
+IDLE = dict(do="Wait", until="Idle")
+
+
+def wait(seconds):
+    return dict(do="Wait", seconds=seconds)
+
+
+def click(element, **more):
+    return dict(do="Click", element=element, **more)
+
+
+def key(name, **more):
+    return dict(do="Input", input=name, **more)
+
+
+def hover(element=None):
+    return dict(do="Hover", **(dict(element=element) if element else {}))
+
+
+def expect(**items):
+    return dict(do="Expect", **items)
+
+
+def screen(*items, **more):
+    return dict(type="Screen", formatVersion=1, elements=list(items)) | more
+
+
+def scene(kind, *items, **more):
+    return dict(type=kind, formatVersion=1, elements=list(items)) | more
+
+
+def close(result=None):
+    return dict(action="CloseDialog", result=result)
+
+
+def fade_in(seconds, **more):
+    return dict(property="opacity", value=0, duration=seconds, **more)
+
+
+NO_FADE = dict(enabled=False)
+
+
+def project(tmp_path, scenes, **settings):
+    """決めたシーンだけのプロジェクト。既定ではフェードを入れない。"""
+    def change(files):
+        for name in [name for name in files if name.startswith("Scenes/")]:
+            del files[name]
+        files["Game.sfm.json"] |= dict(startScreen=next(iter(scenes)), fade=NO_FADE) | settings
+        for id, data in scenes.items():
+            files[f"Scenes/{data['type']}s/{id}.json"] = data
+    return build(tmp_path / "Game", change)
+
+
+def script(*steps, **more):
+    return json.dumps(dict(type="SimulationScript", formatVersion=1, steps=steps, **more), ensure_ascii=False).encode()
+
+
+def play(root, *steps, output=None, **more):
+    """最後の手順の結果。"""
+    return simulating.run(saving.load(root), simulating.read(script(*steps, **more)), output)["steps"][-1]
+
+
+def failing(root, *steps, **more):
+    with pytest.raises(Problems) as caught:
+        play(root, *steps, **more)
+    return [(item.code, item.place.get("operation")) for item in caught.value.items]
+
+
+# ---- イージングと Tween
+
+def table():
+    text = (Path(__file__).resolve().parents[2] / "documents/06-Easing.md").read_text("utf-8").split("## 3.")[1]
+    return {row[0]: list(map(float, row[1:])) for row in re.findall(r"^\| (\w+)" + r" \| (-?[\d.]+)" * 5 + r" \|$", text, re.M) if row[0] != "Ease"}
+
+
+def test_easing_matches_table():
+    wanted = table()
+    assert set(wanted) == set(EASES) and len(EASES) == 32
+    for name, values in wanted.items():
+        assert ease(name, 0) == 0 and ease(name, 1) == 1
+        for progress, value in zip((0.125, 0.25, 0.5, 0.75, 0.875), values):
+            assert abs(ease(name, progress) - value) <= 1e-6, name
+
+
+def test_tween_values():
+    items = [("A", dict(enter=[
+        dict(property="position", offset=[0, -40], delay=0.1, duration=0.2, ease="Linear"), dict(property="scale", value=[0, 2], delay=0, duration=0.1, ease="Linear"),
+        dict(property="color", value="#00FF0000", delay=0, duration=0.1, ease="Linear")], exit=[fade_in(0.2, delay=0, ease="Linear")]))]
+    assert tweening.length(items, "enter") == 300 and tweening.length(items, "exit") == 200
+    assert tweening.pose(items, "enter", 50)["A"] == dict(position=(0, -40), scale=(0.5, 1.5), color="#80FF8080")
+    assert tweening.pose(items, "enter", 200)["A"] == dict(position=(0, -20))
+    assert tweening.pose(items, "enter", 300) == {}
+    # 途中の姿から退場する。退場の指定がない項目は、その姿のままとする
+    assert tweening.pose(items, "exit", 100, {"A": dict(position=(0, -20), opacity=0.8)})["A"] == dict(position=(0, -20), opacity=0.4)
+
+
+def test_step_and_zero_duration():
+    items = [("A", dict(enter=[dict(property="rotation", offset=90, delay=0.1, duration=0, ease="Linear")], exit=[]))]
+    assert tweening.pose(items, "enter", 99) == {"A": dict(rotation=90)} and tweening.pose(items, "enter", 100) == {}
+
+
+# ---- 切り替え
+
+def plate(id, color, tweens=None, **more):
+    return dict(id=id, type="Panel", rect=dict(sizeDelta=[100, 100]), styleOverrides=dict(Normal=dict(background=color)), tweens=tweens or {}, **more)
+
+
+def moving(tmp_path, **fade):
+    """A は退場 0.1 秒、B は登場 0.1 秒。フェードは 0.2、0.05、0.2 秒。"""
+    tweens = lambda phase: {phase: [fade_in(0.1)]}
+    return project(tmp_path, dict(
+        A=screen(plate("P", RED, tweens("exit")), button("Go", [go("B")], at(0, 80)), background="#FF0000FF"),
+        B=screen(plate("P", GREEN, tweens("enter")), background="#FFFFFFFF")),
+        fade=dict(dict(enabled=True, color="#FF000000", out=0.2, hold=0.05), overlapTween=False) | {"in": 0.2} | fade)
+
+
+# 時刻ごとの、中央と左下の色。A は赤と青、B は緑と白
+SWITCH = {
+    "フェードあり": ({}, 0.65, {
+        0: ("A", (255, 0, 0), (0, 0, 255)), 50: ("A", (128, 0, 128), (0, 0, 255)), 100: ("A", (0, 0, 255), (0, 0, 255)),
+        200: ("A", (0, 0, 128), (0, 0, 128)), 299: ("A", (0, 0, 1), (0, 0, 1)), 300: ("B", (0, 0, 0), (0, 0, 0)), 350: ("B", (0, 0, 0), (0, 0, 0)),
+        450: ("B", (128, 128, 128), (128, 128, 128)), 550: ("B", (255, 255, 255), (255, 255, 255)), 600: ("B", (128, 255, 128), (255, 255, 255)),
+        650: ("B", (0, 255, 0), (255, 255, 255))}),
+    "同時": (dict(overlapTween=True), 0.45, {
+        50: ("A", (96, 0, 96), (0, 0, 191)), 100: ("A", (0, 0, 128), (0, 0, 128)), 200: ("B", (0, 0, 0), (0, 0, 0)), 250: ("B", (0, 0, 0), (0, 0, 0)),
+        300: ("B", (32, 64, 32), (64, 64, 64)), 350: ("B", (0, 128, 0), (128, 128, 128)), 450: ("B", (0, 255, 0), (255, 255, 255))}),
+    "フェードなし": (dict(enabled=False), 0.25, {
+        50: ("A", (128, 0, 128), (0, 0, 255)), 100: ("B", (255, 255, 255), (255, 255, 255)), 150: ("B", (255, 255, 255), (255, 255, 255)),
+        200: ("B", (128, 255, 128), (255, 255, 255)), 250: ("B", (0, 255, 0), (255, 255, 255))}),
+}
+
+
+@pytest.mark.parametrize("fade, end, wanted", SWITCH.values(), ids=SWITCH)
+def test_switch_at_each_moment(tmp_path, fade, end, wanted):
+    root = moving(tmp_path, **fade)
+    steps, now = [IDLE, click("Go")], 0
+    for time in wanted:
+        steps += [wait((time - now) / 1000), dict(do="Capture", file=f"{time}.png")]
+        now = time
+    result = simulating.run(saving.load(root), simulating.read(script(*steps)), tmp_path / "Out")["steps"]
+    for time, (name, center, corner) in wanted.items():
+        found = next(step for step in result if step.get("output", "").endswith(f"{time}.png"))
+        assert found["screen"] == name, time
+        with Image.open(found["output"]) as image:
+            for point, color in (((192, 108), center), ((2, 213), corner)):
+                assert all(abs(a - b) <= 2 for a, b in zip(image.getpixel(point), color)), (time, point, image.getpixel(point), color)
+    assert play(root, IDLE, click("Go"), IDLE)["time"] == end
+
+
+def test_action_fade_overrides_project(tmp_path):
+    root = project(tmp_path, dict(A=screen(button("Go", [go("B", fade=dict(enabled=True, hold=1))])), B=screen()), fade=dict(enabled=False, out=0.1) | {"in": 0.2})
+    assert play(root, click("Go"), IDLE)["time"] == 1.3
+
+
+def test_operations_are_refused_while_moving(tmp_path):
+    root = moving(tmp_path)
+    assert play(root, click("Go"), wait(0.05), click("Go"))["result"] == "Blocked"
+    assert play(root, click("Go"), wait(0.05), key("Submit"), key("Submit"))["result"] == "Blocked"
+
+
+def test_kept_layout_stays_and_uses_new_override(tmp_path):
+    footer = scene("Layout", button("Back", [dict(action="GoBack")], at(0, -80), tweens=dict(enter=[fade_in(1)], exit=[fade_in(1)])),
+                   triggers=[dict(id="In", event="Shown", actions=[dict(action="ShowToast", toast="T")])])
+    use = dict(layout="Footer", initial=True)
+    root = project(tmp_path, dict(A=screen(button("Go", [go("B")]), layouts=[use]), B=screen(layouts=[use | dict(overrides={"Back_Click": [go("C")]})]), C=screen(),
+                                  Footer=footer, T=scene("Toast", rect=RECT, duration=0.1)))
+    steps = simulating.run(saving.load(root), simulating.read(script(IDLE, wait(1), click("Go"), IDLE, click("Back"), IDLE)))["steps"]
+    # 残ったレイアウトは動かず、Shown も繰り返さない
+    assert (steps[3]["time"], steps[3]["screen"], steps[3]["layouts"]) == (2, "B", ["Footer"]) and not steps[3]["actions"] + steps[2]["actions"][1:]
+    assert (steps[5]["time"], steps[5]["screen"], steps[5]["layouts"], steps[5]["history"]) == (3, "C", [], ["A", "B"])
+
+
+# ---- ダイアログ
+
+def talking(tmp_path):
+    ask = dict(dialog("D1"), results={"Yes": [dict(action="PlaySe", asset="Decide"), dict(action="OpenLayout", layout="L")]})
+    return project(tmp_path, dict(
+        A=screen(button("Open", [ask, dict(action="ShowToast", toast="T")], at(0, 80)), button("Go", [go("B")], at(80, 80)),
+                 layouts=[dict(layout="L")], triggers=[dict(id="Slow", event="Timer", seconds=5, actions=[go("B")])]),
+        B=screen(button("Back", [dict(action="GoBack")], at(0, 80))), L=scene("Layout"), T=scene("Toast", rect=RECT, duration=1),
+        D1=scene("Dialog", button("Yes", [close("Yes")], at(-60, 0)), button("No", [close()], at(60, 0)), button("More", [dialog("D2")], at(0, 40)),
+                 results=[dict(id="Yes"), dict(id="Never")], cancelResult="Never", tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)])),
+        D2=scene("Dialog", button("Shut", [close()], at(-60, -40)), button("All", [dict(action="CloseAllDialogs")], at(60, -40)),
+                 button("Leave", [go("B")], at(0, -80)))))
+
+
+def test_dialog_stack(tmp_path):
+    root = talking(tmp_path)
+    into = IDLE, click("Open"), IDLE
+    assert play(root, *into)["dialogs"] == ["D1"] and play(root, *into)["time"] == 0.1
+    assert play(root, *into, click("More"), IDLE)["dialogs"] == ["D1", "D2"]
+    # 背後のダイアログは操作できず、閉じると 1 つ手前に戻る
+    assert play(root, *into, click("More"), IDLE, dict(do="Click", position=[252, 108]))["dialogs"] == ["D1", "D2"]
+    assert play(root, *into, click("More"), IDLE, click("Shut"), IDLE)["dialogs"] == ["D1"]
+
+
+def test_result_runs_following_actions(tmp_path):
+    root = talking(tmp_path)
+    found = play(root, IDLE, click("Open"), IDLE, click("Yes"), wait(0.2))
+    assert found["dialogs"] == [] and found["layouts"] == ["L"] and found["toasts"] == ["T"]
+    assert [item["asset"] for item in found["sounds"]] == ["Decide"] and [item["action"] for item in found["actions"]] == ["PlaySe", "OpenLayout", "ShowToast"]
+    # 対応する動作のない結果でも、続きの動作は実行する
+    found = play(root, IDLE, click("Open"), IDLE, click("No"), IDLE)
+    assert found["layouts"] == [] and found["toasts"] == ["T"]
+
+
+def test_close_all_and_leaving_drop_following_actions(tmp_path):
+    root = talking(tmp_path)
+    into = IDLE, click("Open"), IDLE, click("More"), IDLE
+    found = play(root, *into, click("All"), IDLE)
+    assert (found["screen"], found["dialogs"], found["toasts"]) == ("A", [], [])
+    found = play(root, *into, click("Leave"), IDLE)
+    assert (found["screen"], found["dialogs"], found["toasts"], found["history"]) == ("B", [], [], ["A"])
+
+
+def test_cancel_result(tmp_path):
+    root = talking(tmp_path)
+    assert play(root, IDLE, click("Open"), IDLE, key("Cancel"), IDLE)["dialogs"] == []
+    assert play(root, IDLE, click("Open"), IDLE, click("More"), IDLE, key("Cancel"))["result"] == "Unused"
+
+
+def test_timer_stops_behind_dialog(tmp_path):
+    root = talking(tmp_path)
+    assert play(root, wait(4.999))["screen"] == "A" and play(root, wait(5))["screen"] == "B"
+    into = wait(2), click("Open"), wait(10), click("No"), IDLE
+    assert play(root, *into, wait(2.999))["screen"] == "A" and play(root, *into, wait(3))["screen"] == "B"
+
+
+def test_backdrop_click(tmp_path):
+    root = project(tmp_path, dict(A=screen(button("Open", [dialog("D")])), D=scene(
+        "Dialog", plate("Box", RED), button("No", [close()]), results=[dict(id="No")], cancelResult="No", closeOnBackdrop=True)))
+    into = click("Open"), IDLE
+    assert play(root, *into, dict(do="Click", position=[150, 70]), IDLE)["dialogs"] == ["D"]
+    assert play(root, *into, dict(do="Click", position=[5, 5]), IDLE)["dialogs"] == []
+
+
+# ---- 履歴、復元、分岐、通知
+
+def test_go_back_restores_layouts_and_position(tmp_path):
+    root = project(tmp_path, dict(
+        A=screen(button("One", [dict(action="OpenLayout", layout="L")], at(0, 40)), button("Two", [go("B")]), layouts=[dict(layout="L")]),
+        B=screen(button("Back", [dict(action="GoBack")])), L=scene("Layout")))
+    found = play(root, click("One"), IDLE, click("Two"), IDLE, expect(screen="B", layouts=[], focus="Back"), click("Back"), IDLE)
+    assert (found["screen"], found["layouts"], found["focus"], found["history"]) == ("A", ["L"], "A/Two", [])
+    assert play(root, key("Cancel"))["result"] == "Unused"
+
+
+@pytest.mark.parametrize("history, wanted", [("Push", ["A", "B"]), ("Replace", ["A"]), ("Clear", [])])
+def test_history(tmp_path, history, wanted):
+    root = project(tmp_path, dict(A=screen(button("Go", [go("B")])), B=screen(button("Go", [go("C", history=history)])), C=screen()))
+    assert play(root, click("Go"), IDLE, click("Go"), IDLE)["history"] == wanted
+
+
+def branching(tmp_path):
+    cases = [dict(name="あり", actions=[go("B")]), dict(name="なし", actions=[dict(action="RuntimeCall", name="Save"), go("C")])]
+    return project(tmp_path, dict(A=screen(button("Go", [dict(action="Branch", cases=cases)]), triggers=[dict(id="E", event="RuntimeEvent", name="Loaded", actions=[go("C")])]),
+                                  B=screen(), C=screen()))
+
+
+def test_branch(tmp_path):
+    root = branching(tmp_path)
+    assert play(root, click("Go", choose=["あり"]), IDLE)["screen"] == "B" and play(root, click("Go", choose=["なし"]), IDLE)["screen"] == "C"
+    assert failing(root, IDLE, click("Go")) == [("INVALID_VALUE", 1)] == failing(root, IDLE, click("Go", choose=["ない"]))
+
+
+def test_branch_and_call_wait_for_human(tmp_path):
+    player = Player(saving.load(branching(tmp_path)).model, (384, 216), manual_calls=True)
+    player.pointer_down((192, 108))
+    player.pointer_up((192, 108))
+    assert player.question.names == ["あり", "なし"] and player.idle and not player.operable
+    player.answer("なし")
+    assert player.calls[0][0] == "Save" and player.screen.id == "A"
+    player.finish_call()
+    assert player.screen.id == "C"
+
+
+def test_runtime_event(tmp_path):
+    root = branching(tmp_path)
+    assert play(root, dict(do="RuntimeEvent", name="Loaded"), IDLE)["screen"] == "C"
+    assert play(root, dict(do="RuntimeEvent", name="Other"))["result"] == "Unused"
+
+
+def test_events_during_actions_wait(tmp_path):
+    root = project(tmp_path, dict(
+        A=screen(button("Open", [dict(action="OpenLayout", layout="L")]), layouts=[dict(layout="L")], triggers=[
+            dict(id="T", event="Timer", seconds=0.5, actions=[dict(action="OpenLayout", layout="M")])]),
+        L=scene("Layout", tweens=dict(enter=[fade_in(1)])), M=scene("Layout", tweens=dict(enter=[fade_in(1)]))))
+    assert play(root, click("Open"), wait(0.999))["layouts"] == ["L"]
+    assert play(root, click("Open"), IDLE)["time"] == 2
+
+
+def test_endless_loops_are_found(tmp_path):
+    shown = lambda name: [dict(id="S", event="Shown", actions=[go(name)])]
+    with pytest.raises(Problem, match="繰り返されて"):
+        Player(saving.load(project(tmp_path / "1", dict(A=screen(triggers=shown("B")), B=screen(triggers=shown("A"))))).model, (384, 216))
+    timer = [dict(id="T", event="Timer", seconds=0, repeat=True, actions=[dict(action="PlaySe", asset="Decide")])]
+    assert failing(project(tmp_path / "2", dict(A=screen(triggers=timer))), wait(1)) == [("INVALID_VALUE", 0)]
+
+
+def test_quit(tmp_path):
+    root = project(tmp_path, dict(A=screen(button("End", [dict(action="Quit")]))))
+    assert play(root, click("End"), expect(ended=True), click("End"))["result"] == "Blocked"
+
+
+# ---- レイアウトのグループとタブ
+
+def test_tabs_and_layout_group(tmp_path):
+    tabs = [dict(id=f"T{n}", type="TabButton", group="G", layout=f"L{n}", selected=n == 1, rect=at(60 * n, 80)) for n in (1, 2, 3)]
+    layer = lambda: scene("Layout", group="G", tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)]))
+    root = project(tmp_path, dict(A=screen(*tabs, layouts=[dict(layout="L1", initial=True), dict(layout="L2"), dict(layout="L3")]), L1=layer(), L2=layer(), L3=layer()))
+    assert play(root, IDLE, click("T2"), wait(0.199))["layouts"] == ["L1"] and play(root, IDLE, click("T2"), wait(0.2))["layouts"] == ["L2"]
+    assert play(root, IDLE, click("T2"), IDLE)["time"] == 0.4 and play(root, IDLE, click("T1"), IDLE)["time"] == 0.1
+    assert play(root, IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE)["layouts"] == ["L3"]
+    assert play(root, IDLE, key("TabNext"), IDLE, key("TabPrevious"), IDLE)["layouts"] == ["L1"]
+
+
+# ---- トースト
+
+def toasting(tmp_path, overlap):
+    toast = lambda: scene("Toast", dict(id="Text", type="Label", rect=RECT), rect=RECT, duration=1, tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)]))
+    return project(tmp_path, dict(A=screen(button("X", [dict(action="ShowToast", toast="T1", text={"Text": "文"})], at(-60, 0)),
+                                           button("Y", [dict(action="ShowToast", toast="T2")], at(60, 0)), button("Go", [go("B")], at(0, 60))), B=screen(),
+                                  T1=toast(), T2=toast()), toast=dict(overlap=overlap))
+
+
+def test_toast_queue(tmp_path):
+    root = toasting(tmp_path, "Queue")
+    both = click("X"), wait(0.05), click("Y")
+    assert play(root, *both, wait(1.249))["toasts"] == ["T1"] and play(root, *both, wait(1.25))["toasts"] == ["T2"]
+    assert play(root, *both, wait(2.55))["toasts"] == []
+    # スクリーンが切り替わっても残る
+    found = play(root, click("X"), click("Go"), wait(0.5))
+    assert found["screen"] == "B" and found["toasts"] == ["T1"]
+
+
+def test_toast_replace_and_stack(tmp_path):
+    root = toasting(tmp_path / "1", "Replace")
+    both = click("X"), wait(0.05), click("Y")
+    assert play(root, *both, wait(0.199))["toasts"] == ["T1"] and play(root, *both, wait(0.2))["toasts"] == ["T2"]
+    player = Player(saving.load(toasting(tmp_path / "2", "Stack")).model, (384, 216))
+    for x in (132, 252):
+        player.pointer_down((x, 108))
+        player.pointer_up((x, 108))
+    assert [(toast.id, toast.shift) for toast in player.toasts] == [("T1", (0, -20)), ("T2", (0, 0))]
+
+
+def test_toast_leaves_from_its_present_look(tmp_path):
+    player = Player(saving.load(toasting(tmp_path, "Replace")).model, (384, 216))
+    for x, time in ((132, 50), (252, 100)):
+        player.pointer_down((x, 108))
+        player.pointer_up((x, 108))
+        assert player.toasts[0].id == "T1"
+        player.advance(time)
+    assert player.pose(player.toasts[0])[None]["opacity"] == pytest.approx(0.25)
+
+
+# ---- カーソル
+
+def keyed(tmp_path, hover="Pointer", **more):
+    a, b, c = (button(id, [go("B")], at(0, y), **more.pop(id, {})) for id, y in (("Up1", 60), ("Mid", 20), ("Low", -20)))
+    return project(tmp_path, dict(A=screen(a, b, c, **more), B=screen()), cursor=dict(hover=hover), se=dict(focus="Decide"))
+
+
+def test_hover_then_direction_then_move(tmp_path):
+    root = keyed(tmp_path)
+    found = play(root, hover("Mid"))
+    assert (found["focus"], found["cursor"], len(found["sounds"])) == ("A/Mid", False, 1)
+    assert play(root, hover("Mid"), hover())["focus"] == "A/Mid"
+    found = play(root, hover("Mid"), key("Down"))
+    assert (found["result"], found["focus"], found["cursor"]) == ("Switched", "A/Mid", True)
+    assert play(root, hover("Mid"), key("Down"), key("Down"))["focus"] == "A/Low"
+    # 決定の入力も、最初は表示だけ
+    assert play(root, hover("Mid"), key("Submit"), IDLE)["screen"] == "A" and play(root, hover("Mid"), key("Submit"), key("Submit"), IDLE)["screen"] == "B"
+
+
+def test_hover_focus_shows_cursor_only_on_parts(tmp_path):
+    root = keyed(tmp_path, "Focus")
+    assert play(root, hover("Mid"))["cursor"] and not play(root, hover("Mid"), hover())["cursor"]
+    found = play(root, dict(do="Click", element="Mid", touch=True))
+    assert found["focus"] is None or not found["cursor"]
+
+
+def test_holding_direction_repeats(tmp_path):
+    root = keyed(tmp_path)
+    steps = key("Down"), key("Down", seconds=0.399)
+    assert play(root, *steps)["focus"] == "A/Mid"
+    assert play(root, key("Down"), key("Down", seconds=0.4))["focus"] == "A/Low"
+    # 切り替えの入力は、押し続けても動かない
+    assert play(root, key("Down", seconds=2))["focus"] == "A/Up1"
+
+
+def test_wrap_and_explicit_navigation(tmp_path):
+    assert play(keyed(tmp_path / "1"), key("Up"), key("Up"))["result"] == "Unused"
+    assert play(keyed(tmp_path / "2", focus=dict(wrap=True)), key("Up"), key("Up"))["focus"] == "A/Low"
+    root = keyed(tmp_path / "3", Up1=dict(navigation=dict(down="Low", up="None")), focus=dict(wrap=True))
+    assert play(root, key("Up"), key("Down"))["focus"] == "A/Low" and play(root, key("Up"), key("Up"))["result"] == "Unused"
+    # 移動先が無効なら、自動で探す
+    root = keyed(tmp_path / "4", Up1=dict(navigation=dict(down="Low")), Low=dict(enabled=False))
+    assert play(root, key("Up"), key("Down"))["focus"] == "A/Mid"
+
+
+def test_initial_and_remember(tmp_path):
+    assert play(keyed(tmp_path / "1", focus=dict(initial="Low")), IDLE)["focus"] == "A/Low"
+    scenes = lambda remember: dict(A=screen(button("One", [], at(0, 40)), button("Two", [go("B")]), focus=dict(remember=remember)),
+                                   B=screen(button("Back", [dict(action="GoBack")])))
+    back = click("Two"), IDLE, click("Back"), IDLE
+    assert play(project(tmp_path / "2", scenes(True)), *back)["focus"] == "A/Two" and play(project(tmp_path / "3", scenes(False)), *back)["focus"] == "A/One"
+
+
+def test_auto_prefers_straight_line(tmp_path):
+    parts = [button(id, [], at(x, y)) for id, x, y in (("From", 0, 0), ("Near", 50, 30), ("Straight", 90, 0))]
+    root = project(tmp_path, dict(A=screen(*parts, focus=dict(initial="From"))))
+    # Near は隙間 10 + 14×3 = 52、Straight は 50
+    assert play(root, key("Right"), key("Right"))["focus"] == "A/Straight"
+
+
+# ---- 部品
+
+def widget(kind, id="W", y=0, **more):
+    actions = [dict(action="PlaySe", asset="Decide")]
+    return dict(id=id, type=kind, rect=dict(at(0, y), sizeDelta=[100, 20]), interactions=[dict(id=f"{id}_Go", event="ValueChanged", actions=actions)], **more)
+
+
+def values(root, *steps):
+    player = Player((loaded := saving.load(root)).model, (384, 216))
+    log = 0
+    for step in steps:
+        simulating._perform(loaded, player, step, None)
+        log = len(player.log)
+    return {node.key: node.element for node in player.stage(player.screen).walk()}, log
+
+
+def test_slider(tmp_path):
+    root = project(tmp_path, dict(A=screen(widget("Slider", value=0.5), button("Under", [], at(0, -60)))))
+    assert values(root, key("Right"), key("Right"))[0]["W"]["value"] == 0.6
+    found, count = values(root, key("Right"), key("Right", seconds=3))
+    assert found["W"]["value"] == 1 and count == 5
+    assert values(root, dict(do="SetValue", element="W", value=0.3))[0]["W"]["value"] == 0.3
+    # 溝を押し、つまみ（幅 20）の中心を動かす。幅 100 の部品は x 142〜242
+    assert values(root, dict(do="Drag", position=[152, 108], by=[60, 0]))[0]["W"]["value"] == 0.8
+    assert play(root, key("Down"), key("Down"))["focus"] == "A/Under"
+    assert failing(root, dict(do="SetValue", element="W", value=2)) == [("INVALID_VALUE", 0)]
+
+
+def test_check_radio_and_disabled(tmp_path):
+    root = project(tmp_path, dict(A=screen(
+        widget("CheckBox", "C", 60), widget("RadioButton", "R1", 20, group="G", value="1", selected=True), widget("RadioButton", "R2", -20, group="G", value="2"),
+        widget("CheckBox", "Off", -60, enabled=False))), se=dict(disabled="Decide"))
+    found, count = values(root, click("C"), click("R2"), click("R2"))
+    assert found["C"]["checked"] and found["R2"]["selected"] and not found["R1"]["selected"] and count == 2
+    result = play(root, click("Off"))
+    assert result["result"] == "Disabled" and len(result["sounds"]) == 1
+
+
+def test_drop_down(tmp_path):
+    options = [dict(id=id, text=id) for id in "abc"]
+    root = project(tmp_path, dict(A=screen(widget("DropDown", options=options, selected="a"))))
+    open_key = key("Submit"), key("Submit")
+    assert values(root, *open_key, key("Down"), key("Submit"))[0]["W"]["selected"] == "b"
+    assert values(root, *open_key, key("Down"), key("Cancel")) == values(root)
+    # 一覧は部品の下に開く。部品は y 98〜118 で、3 行目は 38〜58
+    assert values(root, click("W"), dict(do="Click", position=[192, 48]))[0]["W"]["selected"] == "c"
+    out = tmp_path / "Out"
+    play(root, click("W"), dict(do="Capture", file="1.png"), output=out)
+    with Image.open(out / "1.png") as image:
+        assert image.getpixel((143, 216 - 48)) != (0, 0, 0, 255) == image.getpixel((143, 216 - 30))
+
+
+def test_text_input(tmp_path):
+    item = widget("TextInput", inputType="Integer", maxLength=3)
+    item["interactions"].append(dict(id="Done", event="Submit", actions=[go("B")]))
+    root = project(tmp_path, dict(A=screen(item), B=screen()))
+    assert play(root, click("W"), key("Down"))["result"] == "Unused"
+    assert play(root, click("W"), key("Submit"), IDLE)["screen"] == "B" and play(root, click("W"), key("Cancel"), IDLE)["screen"] == "A"
+    assert values(root, dict(do="SetValue", element="W", value="12"))[0]["W"]["value"] == "12"
+    assert failing(root, dict(do="SetValue", element="W", value="1234")) == [("INVALID_VALUE", 0)] == failing(root, dict(do="SetValue", element="W", value="a"))
+
+
+def test_long_press(tmp_path):
+    item = button("P", [go("B")], longPress=0.3)
+    item["interactions"].append(dict(id="Long", event="LongPress", actions=[go("C")]))
+    root = project(tmp_path, dict(A=screen(item), B=screen(), C=screen()))
+    assert play(root, click("P"), IDLE)["screen"] == "B" and play(root, dict(do="LongPress", element="P"), IDLE)["screen"] == "C"
+    assert play(root, key("Submit"), key("Submit"), IDLE)["screen"] == "B" and play(root, key("Submit"), key("Submit", seconds=0.3), IDLE)["screen"] == "C"
+
+
+def listing(tmp_path):
+    items = [dict(values={"name": str(n)}, state="Disabled" if n == 1 else "Normal") for n in range(5)]
+    events = [dict(id="Move", event="ItemFocused", actions=[dict(action="PlaySe", asset="Decide")]), dict(id="Use", event="ItemSubmit", actions=[go("B")])]
+    return project(tmp_path, dict(A=screen(
+        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(sizeDelta=[40, 32]), sampleItems=items, interactions=events),
+        button("Under", [], at(0, -60))), B=screen()))
+
+
+def test_list_view(tmp_path):
+    root = listing(tmp_path)
+    downs = [key("Down")] * 4
+    found = play(root, *downs)
+    assert found["focus"] == "A/L#3" and [item["action"] for item in found["actions"]] == ["PlaySe"]
+    assert play(root, *downs, key("Down"), key("Down"))["focus"] == "A/Under"
+    # 見えない項目に移ると、見えるように動く。戻ると、前にいた項目に入る
+    player = Player(saving.load(root).model, (384, 216))
+    for _ in range(6):
+        player.press("Down")
+        player.release("Down")
+    assert player.screen.scroll["L"] == (0, 48) and player.position == ("A", "Under")
+    player.press("Up")
+    assert player.position == ("A", "L#4")
+    assert play(root, click("L", item=0), IDLE)["screen"] == "B" and play(root, click("L", item=1))["result"] == "Disabled"
+    assert play(root, click("L", item=4))["result"] == "Hidden"
+    assert play(root, dict(do="Drag", element="L", item=0, by=[0, 48]), click("L", item=4), IDLE)["screen"] == "B"
+
+
+def test_component_events(tmp_path):
+    item = dict(id="Item", type="Component", component="ShopItem", rect=RECT, interactions=[dict(id="B", event="Buy", actions=[go("B")])])
+    root = project(tmp_path, dict(A=screen(item), B=screen()))
+    assert play(root, IDLE)["focus"] == "A/Item/Buy" and play(root, click("Item"), IDLE)["screen"] == "B"
+
+
+def test_hidden_part_cannot_be_clicked(tmp_path):
+    root = project(tmp_path, dict(A=screen(button("Under", [go("B")]), plate("Cover", RED)), B=screen()))
+    assert play(root, click("Under"))["result"] == "Hidden"
+
+
+def test_input_trigger(tmp_path):
+    triggers = lambda name: [dict(id="Esc", event="Input", input="Cancel", actions=[go(name)])]
+    scenes = dict(A=screen(layouts=[dict(layout="L")], triggers=triggers("B")), B=screen(), C=screen(), L=scene("Layout", triggers=triggers("C")))
+    scenes["A"]["layouts"][0]["initial"] = True
+    assert play(project(tmp_path, scenes), key("Cancel"), IDLE)["screen"] == "C"
+
+
+# ---- 音
+
+def test_bgm(tmp_path):
+    play_song = lambda **more: dict(mode="Play", asset="Song", **more)
+    def change(root):
+        data = json.loads((root / "Assets.json").read_bytes())
+        data["assets"]["Song"] = dict(kind="Bgm", path="Assets/Se/Decide.wav")
+        (root / "Assets.json").write_text(json.dumps(data), "utf-8")
+        return root
+    parts = lambda next: button("Go", [go(next)])
+    root = change(project(tmp_path, dict(A=screen(parts("B"), bgm=play_song()), B=screen(parts("C"), bgm=play_song(fade=0.5)), C=screen(parts("D")),
+                                         D=screen(parts("A"), bgm=dict(mode="Stop", fade=1)))))
+    steps = simulating.run(saving.load(root), simulating.read(script(IDLE, *[click("Go"), IDLE] * 3)))["steps"]
+    assert [step["bgm"] for step in steps[::2]] == ["Song", "Song", "Song", None]
+    assert [sum(item["kind"] == "Bgm" for item in step["sounds"]) for step in steps] == [0, 0, 0, 0, 0, 1, 0]
+
+
+def test_submit_sound_gives_way_to_play_se(tmp_path):
+    se = dict(action="PlaySe", asset="Decide", volume=0.5)
+    root = project(tmp_path, dict(A=screen(button("X", [se], at(0, 40)), button("Y", [dict(action="ShowToast", toast="T")])), T=scene("Toast", rect=RECT)), se=dict(submit="Decide"))
+    assert [item["volume"] for item in play(root, click("X"))["sounds"]] == [0.5] and [item["volume"] for item in play(root, click("Y"))["sounds"]] == [1]
+
+
+# ---- 見た目
+
+def test_state_changes_gradually(tmp_path):
+    root = project(tmp_path, dict(A=screen(button("X", [go("A")], style="Slow"))))
+    data = json.loads((root / "Styles.json").read_bytes())
+    data["styles"]["Slow"] = dict(stateDuration=0.1, states=dict(Normal=dict(background="#FF000000"), Hover=dict(background="#FFFFFFFF")))
+    (root / "Styles.json").write_text(json.dumps(data), "utf-8")
+    loaded = saving.load(root)
+    player, painter = Player(loaded.model, (384, 216)), images.painter(loaded)
+    player.pointer_move((192, 108))
+    found = []
+    for _ in range(3):
+        found.append(simulating.picture(player, painter).getpixel((175, 105))[0])
+        player.advance(50)
+    assert found == [0, 128, 255]
+
+
+def test_render_phase(tmp_path):
+    root = project(tmp_path, dict(A=screen(plate("P", RED, dict(enter=[fade_in(0.2)], exit=[dict(property="position", offset=[100, 0], duration=0.2)])), background="#FF000000")))
+    colors = []
+    for args in (("--phase", "enter", "--time", "0.1"), ("--phase", "enter", "--time", "0.2"), (), ("--phase", "exit", "--time", "0.2")):
+        assert execute(["render", "A", "--output", str(tmp_path / "1.png"), "--project", str(root), *args])["success"]
+        with Image.open(tmp_path / "1.png") as image:
+            colors.append((image.getpixel((192, 108))[0], image.getpixel((330, 108))[0]))
+    assert colors == [(128, 0), (255, 0), (255, 0), (0, 255)]
+    assert execute(["render", "A", "--output", str(tmp_path / "1.png"), "--project", str(root), "--time", "0.0001"])["errors"][0]["code"] == "INVALID_ARGUMENT"
+
+
+# ---- simulate コマンド
+
+def test_same_script_gives_same_result(tmp_path):
+    root = talking(tmp_path)
+    source = tmp_path / "Script.json"
+    source.write_bytes(script(IDLE, click("Open"), wait(0.05), dict(do="Capture", file="1.png"), IDLE, click("Yes"), IDLE, key("Down"), dict(do="Capture", file="2.png"), wait(9)))
+    results = []
+    for name in ("Out1", "Out2"):
+        result = execute(["simulate", "--input", str(source), "--output-dir", str(tmp_path / name), "--project", str(root)])
+        assert result["success"], result
+        text = json.dumps(result["data"], ensure_ascii=False).replace(name, "Out")
+        results.append((text, *((tmp_path / name / file).read_bytes() for file in ("1.png", "2.png"))))
+    assert results[0] == results[1]
+
+
+def test_expect_and_errors(tmp_path):
+    root = talking(tmp_path)
+    assert failing(root, expect(screen="B"), expect(screen="A", focus="Open", dialogs=[]), expect(bgm="X", dialogs=["D1"])) == [("EXPECTATION_FAILED", 0), ("EXPECTATION_FAILED", 2)]
+    assert failing(root, click("Nothing")) == [("UNKNOWN_ID", 0)] and failing(root, key("Nothing")) == [("UNKNOWN_ID", 0)]
+    assert failing(root, dict(do="Capture", file="1.png")) == [("INVALID_ARGUMENT", 0)] == failing(root, dict(do="Resize", size=[640, 360]))
+    assert failing(root, dict(do="Capture", file="../1.png"), output=tmp_path / "Out") == [("INVALID_VALUE", 0)] and not (tmp_path / "1.png").exists()
+    for wrong in (dict(do="Wait"), dict(do="Wait", seconds=1, until="Idle"), dict(do="Click"), dict(do="Drag", element="Open")):
+        with pytest.raises(Problems):
+            simulating.read(script(wrong))
+
+
+def test_start_from_layout_and_dialog(tmp_path):
+    root = talking(tmp_path)
+    found = play(root, IDLE, start="D1", screen="A")
+    assert (found["screen"], found["dialogs"], found["focus"]) == ("A", ["D1"], "D1/More")
+    assert play(root, IDLE, click("Yes"), IDLE, start="D1")["dialogs"] == [] and play(root, IDLE, start="L", screen="A")["layouts"] == ["L"]
+    assert play(root, IDLE, start="T")["toasts"] == ["T"]
+
+
+def test_example_in_document_is_valid():
+    text = (Path(__file__).resolve().parents[2] / "documents/04-CliSpecification.md").read_text("utf-8")
+    assert len(simulating.read(re.search(r"### 3\.5 .*?```json\n(.*?)```", text, re.S)[1].encode())["steps"]) == 7
+
+
+# ---- 届かない部品
+
+def unreachable(root):
+    return [(item.place["scene"], item.place["element"]) for item in queries.validate(saving.load(root))[1] if item.code == "UNREACHABLE_FOCUS"]
+
+
+def test_unreachable_focus(tmp_path):
+    parts = lambda **more: [button("A1", [go("A")], at(0, 40), **more), button("A2", [go("A")])]
+    assert unreachable(project(tmp_path / "1", dict(A=screen(*parts())))) == []
+    root = project(tmp_path / "2", dict(A=screen(*parts(navigation=dict.fromkeys(("up", "down", "left", "right"), "None")))))
+    assert unreachable(root) == [("A", "A2")]
+    root = project(tmp_path / "3", dict(A=screen(*parts(), layouts=[dict(layout="L")]), L=scene("Layout", button("Same", [go("A")]), button("Far", [go("A")], at(0, -40)))))
+    assert unreachable(root) == [("L", "Same")]
+    root = project(tmp_path / "4", dict(A=screen(*parts(), button("Skip", [go("A")], focusable=False), layouts=[dict(layout="L", initial=True)]),
+                                        L=scene("Layout", button("Same", [go("A")]), focusable=False)))
+    assert unreachable(root) == []

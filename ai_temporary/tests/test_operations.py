@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sample import FILES, RECT, build, button, dialog, go, tree
+from sample import FILES, RECT, at, build, button, dialog, go, tree
 from scene_flow_master.adapters import json_io
 from scene_flow_master.application import saving
 from scene_flow_master.application.operations import OPERATIONS
@@ -145,8 +145,8 @@ def test_failure_in_the_middle_changes_nothing(root):
 
 def test_errors_and_new_warnings_are_shown(root):
     warnings = []
-    data = apply(root, dict(op="AddElement", scene="Title", element=button("A", [go("Nowhere")])),
-                 dict(op="AddElement", scene="Title", element=button("B", [])), warnings=warnings)
+    data = apply(root, dict(op="AddElement", scene="Title", element=button("A", [go("Nowhere")], at(0, 40))),
+                 dict(op="AddElement", scene="Title", element=button("B", [], at(0, 80))), warnings=warnings)
     assert data["committed"] and [item["code"] for item in data["errors"]] == ["UNKNOWN_ID"]
     assert [item.code for item in warnings] == ["NO_ACTION"] and data["validation"]["warningCount"] == 2
     # 前からある問題は、繰り返さない

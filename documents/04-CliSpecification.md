@@ -84,7 +84,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--screen ID` | なし | レイアウトなどを描くときに、背後に表示するスクリーン |
 | `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
-| `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿 |
+| `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿。描く対象に当てはめる。スクリーンでは、レイアウトにも当てはめる |
 | `--guides` | なし | 部品の枠と ID、グリッドを重ねる |
 
 部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
@@ -115,16 +115,33 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `do` | 内容 |
 | --- | --- |
 | `Wait` | 秒数か、`until` の `Idle`（動作と Tween がすべて終わるまで）を待つ |
-| `Click`、`LongPress`、`Hover` | マウスで部品を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く |
-| `Input` | 論理的な入力を送る |
+| `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。`Hover` で両方を省くと、マウスを画面の外へ出す |
+| `Drag` | 部品か座標から、`by` の `[X, Y]` だけドラッグする |
+| `Input` | 論理的な入力を送る。`seconds` があれば、その間、押し続ける |
 | `SetValue` | スライダーや入力欄の値を変える |
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `screen`、`layouts`、`dialogs`、`toasts`、`focus`、`bgm` が一致しなければ、エラーとする |
+| `Expect` | `screen`、`layouts`、`dialogs`、`toasts`、`focus`、`bgm`、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。足りなければエラーとする。
 - 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、再生中の BGM、鳴らした SE、実行した動作を示す。音は鳴らさない。
+- `start` を省くと、最初のスクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さとする。
+- 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
+
+| `result` | 内容 |
+| --- | --- |
+| `Accepted` | 受け付けた |
+| `Blocked` | 動作や Tween の途中で、操作を受け付けない |
+| `Disabled` | 無効の部品を押した |
+| `Hidden` | 部品の中央が、ほかの部品に隠れているか、表示の範囲の外にある |
+| `Missed` | 部品のないところを押した |
+| `Switched` | コンソール操作に切り替え、カーソルを表示しただけで、移動も決定もしていない |
+| `Unused` | 対応する動作や移動先がない |
+
+- 始めたときは、マウスが有効である。最初の方向か決定の入力は、`Switched` になる。
+- `Expect` が一致しなくても、残りの手順を続け、一致しなかったものをすべて示す。ほかのエラーでは、そこで止める。
+- 時間が進まない繰り返しと、10 分進めても終わらない `Idle` は、エラーとする。
 - 時間は計算で進めるため、同じ手順からは、常に同じ結果になる。
 
 ### 3.6 指示書の出力
