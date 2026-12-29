@@ -1,0 +1,123 @@
+{
+	"type": "Dialog",
+	"formatVersion": 1,
+	"name": "作業の編集",
+	"memo": "新しく作るときと、選んだ作業を直すときの、両方で使う。新しく作るときは、削除を無効にする",
+	"results": [ { "id": "Save", "name": "保存" }, { "id": "Delete", "name": "削除" }, { "id": "Cancel", "name": "やめる" } ],
+	"cancelResult": "Cancel",
+	"tweens": {
+		"enter": [
+			{ "property": "opacity", "value": 0, "duration": 0.12 },
+			{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
+		],
+		"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+	},
+	"focus": { "initial": "TaskName" },
+	"elements": [
+		{
+			"id": "Window",
+			"type": "Panel",
+			"rect": { "sizeDelta": [560, 360] },
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"children": [
+				{
+					"id": "Heading",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -20], "sizeDelta": [400, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+					"text": { "value": "作業の内容", "size": 24 }
+				},
+				{
+					"id": "NameName",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -80], "sizeDelta": [128, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": { "value": "名前" }
+				},
+				{
+					"id": "TaskName",
+					"type": "TextInput",
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -80],
+						"sizeDelta": [-184, 40]
+					},
+					"style": "Field",
+					"maxLength": 60,
+					"hint": "例: 画面の一覧を作る",
+					"data": { "key": "task.name", "valueType": "Text", "sample": "画面の一覧を作る" }
+				},
+				{
+					"id": "LimitName",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -136], "sizeDelta": [128, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": { "value": "期限" }
+				},
+				{
+					"id": "TaskLimit",
+					"type": "TextInput",
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -136],
+						"sizeDelta": [-184, 40]
+					},
+					"style": "Field",
+					"maxLength": 10,
+					"hint": "例: 1/8",
+					"data": { "key": "task.limit", "valueType": "Text", "sample": "1/8", "memo": "日付でなければ、保存を無効にする" }
+				},
+				{
+					"id": "StateName",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -192], "sizeDelta": [128, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": { "value": "状態" }
+				},
+				{
+					"id": "TaskState",
+					"type": "DropDown",
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -192],
+						"sizeDelta": [-184, 40]
+					},
+					"style": "Field",
+					"options": [ { "id": "Todo", "text": "まだ" }, { "id": "Doing", "text": "作業中" }, { "id": "Done", "text": "終わった" } ],
+					"selected": "Doing",
+					"data": { "key": "task.state", "valueType": "Text", "sample": "Doing" }
+				},
+				{
+					"id": "Delete",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 0], "anchorMax": [0, 0], "pivot": [0, 0], "position": [24, 24], "sizeDelta": [120, 40] },
+					"style": "Plain",
+					"text": { "value": "削除" },
+					"interactions": [ { "id": "Delete_Click", "event": "Click", "actions": [ { "action": "CloseDialog", "result": "Delete" } ] } ]
+				},
+				{
+					"id": "Cancel",
+					"type": "Button",
+					"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-160, 24], "sizeDelta": [120, 40] },
+					"style": "Plain",
+					"text": { "value": "やめる" },
+					"interactions": [ { "id": "Cancel_Click", "event": "Click", "actions": [ { "action": "CloseDialog", "result": "Cancel" } ] } ]
+				},
+				{
+					"id": "Save",
+					"type": "Button",
+					"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-24, 24], "sizeDelta": [120, 40] },
+					"style": "Primary",
+					"text": { "value": "保存" },
+					"interactions": [ { "id": "Save_Click", "event": "Click", "actions": [ { "action": "CloseDialog", "result": "Save" } ] } ]
+				}
+			]
+		}
+	]
+}

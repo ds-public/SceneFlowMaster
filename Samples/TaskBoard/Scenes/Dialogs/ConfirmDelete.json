@@ -1,0 +1,49 @@
+{
+	"type": "Dialog",
+	"formatVersion": 1,
+	"name": "削除の確認",
+	"results": [ { "id": "Delete", "name": "削除する" }, { "id": "Cancel", "name": "やめる" } ],
+	"cancelResult": "Cancel",
+	"closeOnBackdrop": true,
+	"tweens": {
+		"enter": [
+			{ "property": "opacity", "value": 0, "duration": 0.12 },
+			{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
+		],
+		"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+	},
+	"focus": { "initial": "Cancel" },
+	"elements": [
+		{
+			"id": "Window",
+			"type": "Panel",
+			"rect": { "sizeDelta": [440, 200] },
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"children": [
+				{
+					"id": "Question",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -24], "sizeDelta": [392, 80] },
+					"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+					"text": { "value": "この作業を削除しますか？\n削除すると、元に戻せません。", "lineSpacing": 4 }
+				},
+				{
+					"id": "Cancel",
+					"type": "Button",
+					"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-160, 24], "sizeDelta": [120, 40] },
+					"style": "Plain",
+					"text": { "value": "やめる" },
+					"interactions": [ { "id": "Cancel_Click", "event": "Click", "actions": [ { "action": "CloseDialog", "result": "Cancel" } ] } ]
+				},
+				{
+					"id": "Delete",
+					"type": "Button",
+					"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-24, 24], "sizeDelta": [120, 40] },
+					"style": "Danger",
+					"text": { "value": "削除する" },
+					"interactions": [ { "id": "Delete_Click", "event": "Click", "actions": [ { "action": "CloseDialog", "result": "Delete" } ] } ]
+				}
+			]
+		}
+	]
+}

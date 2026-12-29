@@ -1,0 +1,79 @@
+{
+	"type": "StyleList",
+	"formatVersion": 1,
+	"styles": {
+		"Primary": {
+			"name": "主なボタン",
+			"states": {
+				"Normal": { "background": "#FF3D7BF0", "textColor": "#FFFFFFFF", "cornerRadius": 8 },
+				"Focused": { "borderColor": "#FF20242C", "borderWidth": 2 },
+				"Hover": { "background": "#FF5A91F5" },
+				"Pressed": { "background": "#FF2C62CC" },
+				"Disabled": { "opacity": 0.4 }
+			},
+			"stateDuration": 0.08
+		},
+		"Danger": {
+			"name": "取り消せない操作",
+			"states": {
+				"Normal": { "background": "#FFD64545", "textColor": "#FFFFFFFF", "cornerRadius": 8 },
+				"Focused": { "borderColor": "#FF20242C", "borderWidth": 2 },
+				"Hover": { "background": "#FFE46060" },
+				"Pressed": { "background": "#FFB53232" },
+				"Disabled": { "opacity": 0.4 }
+			},
+			"stateDuration": 0.08
+		},
+		"Plain": {
+			"name": "ほかのボタン",
+			"states": {
+				"Normal": { "background": "#FFE8ECF2", "textColor": "#FF20242C", "cornerRadius": 8 },
+				"Focused": { "borderColor": "#FF3D7BF0", "borderWidth": 2 },
+				"Hover": { "background": "#FFDCE3EE" },
+				"Pressed": { "background": "#FFC8D2E2" }
+			},
+			"stateDuration": 0.08
+		},
+		"Nav": {
+			"name": "左の切り替え",
+			"states": {
+				"Normal": { "background": "#00000000", "textColor": "#FFC4CCD8", "cornerRadius": 8 },
+				"Selected": { "background": "#FF3A4456", "textColor": "#FFFFFFFF" },
+				"Focused": { "borderColor": "#FF3D7BF0", "borderWidth": 2 },
+				"Hover": { "background": "#FF323B4B", "textColor": "#FFFFFFFF" }
+			}
+		},
+		"Field": {
+			"name": "入力欄",
+			"states": {
+				"Normal": {
+					"background": "#FFF7F9FC",
+					"textColor": "#FF20242C",
+					"fillColor": "#FF3D7BF0",
+					"borderColor": "#FFCBD3DF",
+					"borderWidth": 1,
+					"cornerRadius": 6
+				},
+				"Focused": { "borderColor": "#FF3D7BF0", "borderWidth": 2 },
+				"Hover": { "borderColor": "#FF8FA3C0" }
+			}
+		},
+		"Choice": {
+			"name": "選ぶ部品",
+			"states": {
+				"Normal": { "textColor": "#FF20242C", "fillColor": "#FF3D7BF0", "cornerRadius": 4 },
+				"Focused": { "textColor": "#FF3D7BF0" }
+			}
+		},
+		"Line": {
+			"name": "一覧の行",
+			"states": {
+				"Normal": { "background": "#FFF7F9FC", "cornerRadius": 8 },
+				"Selected": { "background": "#FFD8E5FD" },
+				"Focused": { "borderColor": "#FF3D7BF0", "borderWidth": 2 },
+				"Hover": { "background": "#FFE6EEFC" },
+				"Disabled": { "opacity": 0.5 }
+			}
+		}
+	}
+}

@@ -1,0 +1,64 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "作業画面",
+	"background": "#FFF2F4F8",
+	"layouts": [ { "layout": "TaskList", "initial": true }, { "layout": "Preference" } ],
+	"focus": { "initial": "NavTasks" },
+	"elements": [
+		{
+			"id": "Side",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [0, 1], "pivot": [0, 0.5], "sizeDelta": [240, 0] },
+			"styleOverrides": { "Normal": { "background": "#FF252C38" } },
+			"children": [
+				{
+					"id": "SideIcon",
+					"type": "Image",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [20, -20], "sizeDelta": [32, 32] },
+					"image": "AppIcon"
+				},
+				{
+					"id": "SideTitle",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [64, -16], "sizeDelta": [160, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FFFFFFFF" } },
+					"text": { "value": "作業ボード" }
+				},
+				{
+					"id": "NavTasks",
+					"type": "TabButton",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [1, 1], "pivot": [0.5, 1], "position": [0, -88], "sizeDelta": [-32, 48] },
+					"style": "Nav",
+					"text": { "value": "作業", "align": "Left", "padding": [16, 0, 0, 0] },
+					"group": "Page",
+					"selected": true,
+					"layout": "TaskList"
+				},
+				{
+					"id": "NavPreference",
+					"type": "TabButton",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [1, 1], "pivot": [0.5, 1], "position": [0, -144], "sizeDelta": [-32, 48] },
+					"style": "Nav",
+					"text": { "value": "設定", "align": "Left", "padding": [16, 0, 0, 0] },
+					"group": "Page",
+					"layout": "Preference"
+				},
+				{
+					"id": "Exit",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 0], "anchorMax": [1, 0], "pivot": [0.5, 0], "position": [0, 16], "sizeDelta": [-32, 40] },
+					"style": "Nav",
+					"text": { "value": "終了" },
+					"interactions": [
+						{
+							"id": "Exit_Click",
+							"event": "Click",
+							"actions": [ { "action": "RuntimeCall", "name": "SaveAll", "memo": "まだ書き込んでいない変更を保存する" }, { "action": "Quit" } ]
+						}
+					]
+				}
+			]
+		}
+	]
+}

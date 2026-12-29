@@ -136,14 +136,20 @@ class Edit:
 
     # ---- 配置
 
-    def stage(self, document):
-        """初期の広さで展開した、今の配置。"""
+    def filled(self, scenes=None):
+        """既定値を補った、今の内容。scenes を指定すると、そのシーンだけを含める。"""
         def filled(item):
             return Document(item.kind, item.file, json_io.filled(item.kind, item.data), item.id)
         model = self.model
-        shown = Model(filled(model.project), {}, {name: filled(item) for name, item in model.components.items()},
-                      filled(model.styles), filled(model.assets), None, model.schemas)
-        return Stage(shown, filled(document), shown.project.data["resolution"]["size"], hidden=True)
+        return Model(filled(model.project), {item.id: filled(item) for item in (model.scenes.values() if scenes is None else scenes)},
+                     {name: filled(item) for name, item in model.components.items()},
+                     filled(model.styles), filled(model.assets), filled(model.view), model.schemas)
+
+    def stage(self, document):
+        """初期の広さで展開した、今の配置。"""
+        shown = self.filled([] if document.kind == "Component" else [document])
+        target = shown.components[document.id] if document.kind == "Component" else shown.scenes[document.id]
+        return Stage(shown, target, shown.project.data["resolution"]["size"], hidden=True)
 
     # ---- 参照
 

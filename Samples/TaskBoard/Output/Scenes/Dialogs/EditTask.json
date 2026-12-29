@@ -1,0 +1,409 @@
+{
+	"type": "RuntimeDialog",
+	"formatVersion": 1,
+	"name": "作業の編集",
+	"memo": "新しく作るときと、選んだ作業を直すときの、両方で使う。新しく作るときは、削除を無効にする",
+	"backdrop": "#80000000",
+	"results": [ { "id": "Save", "name": "保存" }, { "id": "Delete", "name": "削除" }, { "id": "Cancel", "name": "やめる" } ],
+	"cancelResult": "Cancel",
+	"closeOnBackdrop": false,
+	"tweens": {
+		"enter": [
+			{ "property": "opacity", "value": 0, "delay": 0, "duration": 0.12, "ease": "Linear" },
+			{ "property": "scale", "value": [0.9, 0.9], "delay": 0, "duration": 0.15, "ease": "OutCubic" }
+		],
+		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
+	},
+	"focus": { "initial": "TaskName", "wrap": false, "remember": true },
+	"triggers": [],
+	"elements": [
+		{
+			"id": "Window",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0.5, 0.5],
+				"anchorMax": [0.5, 0.5],
+				"pivot": [0.5, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [560, 360],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "Heading",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -20],
+						"sizeDelta": [400, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+					"text": {
+						"value": "作業の内容",
+						"font": null,
+						"size": 24,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "NameName",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -80],
+						"sizeDelta": [128, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": {
+						"value": "名前",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "TaskName",
+					"type": "TextInput",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -80],
+						"sizeDelta": [-184, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Field",
+					"styleOverrides": {},
+					"inputType": "Text",
+					"maxLength": 60,
+					"multiline": false,
+					"hint": "例: 画面の一覧を作る",
+					"value": "",
+					"data": { "key": "task.name", "valueType": "Text", "sample": "画面の一覧を作る", "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "LimitName",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -136],
+						"sizeDelta": [128, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": {
+						"value": "期限",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "TaskLimit",
+					"type": "TextInput",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -136],
+						"sizeDelta": [-184, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Field",
+					"styleOverrides": {},
+					"inputType": "Text",
+					"maxLength": 10,
+					"multiline": false,
+					"hint": "例: 1/8",
+					"value": "",
+					"data": { "key": "task.limit", "valueType": "Text", "sample": "1/8", "format": "{value}", "memo": "日付でなければ、保存を無効にする" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "StateName",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -192],
+						"sizeDelta": [128, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": {
+						"value": "状態",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "TaskState",
+					"type": "DropDown",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -192],
+						"sizeDelta": [-184, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Field",
+					"styleOverrides": {},
+					"options": [ { "id": "Todo", "text": "まだ" }, { "id": "Doing", "text": "作業中" }, { "id": "Done", "text": "終わった" } ],
+					"selected": "Doing",
+					"visibleRows": 5,
+					"data": { "key": "task.state", "valueType": "Text", "sample": "Doing", "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Delete",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 0],
+						"anchorMax": [0, 0],
+						"pivot": [0, 0],
+						"position": [24, 24],
+						"sizeDelta": [120, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Plain",
+					"styleOverrides": {},
+					"text": {
+						"value": "削除",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Delete_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "CloseDialog", "result": "Delete" } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Cancel",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [1, 0],
+						"anchorMax": [1, 0],
+						"pivot": [1, 0],
+						"position": [-160, 24],
+						"sizeDelta": [120, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Plain",
+					"styleOverrides": {},
+					"text": {
+						"value": "やめる",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Cancel_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "CloseDialog", "result": "Cancel" } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Save",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [1, 0],
+						"anchorMax": [1, 0],
+						"pivot": [1, 0],
+						"position": [-24, 24],
+						"sizeDelta": [120, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Primary",
+					"styleOverrides": {},
+					"text": {
+						"value": "保存",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Save_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "CloseDialog", "result": "Save" } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				}
+			]
+		}
+	]
+}

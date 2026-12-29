@@ -1,0 +1,38 @@
+{
+	"type": "Layout",
+	"formatVersion": 1,
+	"name": "音の設定",
+	"group": "Setting",
+	"elements": [
+		{
+			"id": "BgmName",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -72], "sizeDelta": [96, 24] },
+			"text": { "value": "音楽" }
+		},
+		{
+			"id": "BgmVolume",
+			"type": "Slider",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [176, -72], "sizeDelta": [128, 24] },
+			"style": "Input",
+			"value": 0.8,
+			"handleSize": [8, 16],
+			"data": { "key": "setting.bgmVolume", "valueType": "Number", "sample": 0.8, "memo": "0〜1。動かすたびに、音の大きさに反映する" }
+		},
+		{
+			"id": "SeName",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -112], "sizeDelta": [96, 24] },
+			"text": { "value": "効果音" }
+		},
+		{
+			"id": "SeVolume",
+			"type": "Slider",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [176, -112], "sizeDelta": [128, 24] },
+			"style": "Input",
+			"value": 0.8,
+			"handleSize": [8, 16],
+			"data": { "key": "setting.seVolume", "valueType": "Number", "sample": 0.8, "memo": "0〜1。動かすたびに、音の大きさに反映する" }
+		}
+	]
+}

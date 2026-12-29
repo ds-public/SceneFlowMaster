@@ -1,0 +1,109 @@
+{
+	"type": "RuntimeScreen",
+	"formatVersion": 1,
+	"name": "オープニング",
+	"memo": "",
+	"background": "#FF000000",
+	"bgm": { "mode": "Keep", "asset": null, "restart": false, "fade": 0, "volume": 1 },
+	"layouts": [],
+	"tweens": { "enter": [], "exit": [] },
+	"focus": { "initial": null, "wrap": false, "remember": true },
+	"triggers": [
+		{
+			"id": "Opening_End",
+			"event": "RuntimeEvent",
+			"name": "MovieEnded",
+			"memo": "ムービーが最後まで再生された",
+			"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+		},
+		{
+			"id": "Opening_Skip",
+			"event": "Input",
+			"input": "Submit",
+			"memo": "決定の入力でも飛ばせる",
+			"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+		}
+	],
+	"elements": [
+		{
+			"id": "Movie",
+			"type": "Placeholder",
+			"name": "",
+			"memo": "オープニングのムービーを、表示の完了と同時に再生する。終わったら MovieEnded を知らせる",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [0, -80],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": {},
+			"content": "Video",
+			"text": {
+				"value": "オープニングのムービー",
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		},
+		{
+			"id": "Skip",
+			"type": "Button",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [1, 0],
+				"anchorMax": [1, 0],
+				"pivot": [1, 0],
+				"position": [-8, 8],
+				"sizeDelta": [80, 24],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": "Button",
+			"styleOverrides": {},
+			"text": {
+				"value": "とばす",
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"longPress": 0.5,
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"interactions": [
+				{
+					"id": "Skip_Click",
+					"event": "Click",
+					"memo": "",
+					"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+				}
+			],
+			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+			"focusable": true
+		}
+	]
+}

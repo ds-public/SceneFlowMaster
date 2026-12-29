@@ -1,0 +1,35 @@
+{
+	"type": "RuntimeProject",
+	"formatVersion": 1,
+	"name": "森のお店",
+	"memo": "森の中の小さなお店で、旅の道具を買うゲームの見本です。キーボードとゲームパッドで遊ぶ人を主に考えています。",
+	"resolution": { "mode": "Fixed", "size": [384, 216] },
+	"startScreen": "Title",
+	"font": { "asset": "DefaultFont", "size": 12 },
+	"fade": { "enabled": true, "color": "#FF000000", "out": 0.2, "hold": 0.05, "in": 0.2, "overlapTween": false },
+	"se": { "focus": "Cursor", "submit": "Decide", "cancel": "Cancel", "disabled": "Buzzer" },
+	"toast": { "overlap": "Queue", "direction": "Down", "spacing": 4 },
+	"cursor": {
+		"hover": "Focus",
+		"pointer": { "image": null, "hotspot": [0, 1] },
+		"focus": {
+			"image": "Hand",
+			"fit": "Point",
+			"anchor": [0, 0.5],
+			"pivot": [1, 0.5],
+			"offset": [4, 0],
+			"padding": [0, 0, 0, 0]
+		}
+	},
+	"inputs": {
+		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"] },
+		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"] },
+		"Up": { "name": "上", "keys": ["Up", "W"], "buttons": ["DPadUp", "LeftStickUp"] },
+		"Down": { "name": "下", "keys": ["Down", "S"], "buttons": ["DPadDown", "LeftStickDown"] },
+		"Left": { "name": "左", "keys": ["Left", "A"], "buttons": ["DPadLeft", "LeftStickLeft"] },
+		"Right": { "name": "右", "keys": ["Right", "D"], "buttons": ["DPadRight", "LeftStickRight"] },
+		"TabPrevious": { "name": "前のタブ", "keys": ["Q"], "buttons": ["LeftShoulder"] },
+		"TabNext": { "name": "次のタブ", "keys": ["E"], "buttons": ["RightShoulder"] },
+		"Menu": { "name": "メニュー", "keys": ["Tab"], "buttons": ["Start"] }
+	}
+}

@@ -1,0 +1,107 @@
+{
+	"type": "RuntimeScreen",
+	"formatVersion": 1,
+	"name": "起動中",
+	"memo": "",
+	"background": "#FFF2F4F8",
+	"bgm": { "mode": "Keep", "asset": null, "restart": false, "fade": 0, "volume": 1 },
+	"layouts": [],
+	"tweens": { "enter": [], "exit": [] },
+	"focus": { "initial": null, "wrap": false, "remember": true },
+	"triggers": [
+		{
+			"id": "Loading_Done",
+			"event": "RuntimeEvent",
+			"name": "Loaded",
+			"memo": "作業のデータの読み込みが終わった",
+			"actions": [ { "action": "GoToScreen", "screen": "Main", "history": "Clear" } ]
+		}
+	],
+	"elements": [
+		{
+			"id": "Icon",
+			"type": "Image",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0.5, 0.5],
+				"anchorMax": [0.5, 0.5],
+				"pivot": [0.5, 0.5],
+				"position": [0, 48],
+				"sizeDelta": [64, 64],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": {},
+			"image": "AppIcon",
+			"fit": "Stretch",
+			"tint": "#FFFFFFFF",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		},
+		{
+			"id": "Text",
+			"type": "Label",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0.5, 0.5],
+				"anchorMax": [0.5, 0.5],
+				"pivot": [0.5, 0.5],
+				"position": [0, -16],
+				"sizeDelta": [320, 32],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+			"text": {
+				"value": "読み込んでいます",
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		},
+		{
+			"id": "Progress",
+			"type": "ProgressBar",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0.5, 0.5],
+				"anchorMax": [0.5, 0.5],
+				"pivot": [0.5, 0.5],
+				"position": [0, -56],
+				"sizeDelta": [320, 8],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "background": "#FFD6DDE8", "fillColor": "#FF3D7BF0", "cornerRadius": 4 } },
+			"min": 0,
+			"max": 1,
+			"value": 0.4,
+			"direction": "Horizontal",
+			"data": { "key": "loading.progress", "valueType": "Number", "sample": 0.4, "format": "{value}", "memo": "0〜1" },
+			"tweens": { "enter": [], "exit": [] }
+		}
+	]
+}

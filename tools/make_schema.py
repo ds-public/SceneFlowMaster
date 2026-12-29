@@ -336,6 +336,7 @@ OPERATIONS = dict(
     Lock=ELEMENT_FIELD | dict(element=optional(ID)),
     Unlock=ELEMENT_FIELD | dict(element=optional(ID)),
     SetNodePosition=dict(id=ID, position=nullable(vector())),
+    ArrangeNodes={},
     SetNotes=dict(notes=array(ANY)))
 
 
@@ -413,9 +414,51 @@ def build():
         target=blank, overridden=BOOL)))))
 
 
+# --- 指示書 ---
+
+# 指示書の文書と、元になる制作データの文書
+RUNTIME = dict(RuntimeProject="SceneFlowProject", RuntimeScreen="Screen", RuntimeLayout="Layout", RuntimeDialog="Dialog",
+               RuntimeToast="Toast", RuntimeComponent="Component", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
+# 指示書に含めない、制作用の項目
+LEFT_OUT = {"locked", "suppressedWarnings", "snap", "tweenPresets"}
+
+
+def runtime(kind, source):
+    """制作用の項目を除き、既定値のある項目を必須にした定義。"""
+    def changed(part):
+        if isinstance(part, list):
+            return [changed(item) for item in part]
+        if not isinstance(part, dict):
+            return part
+        found = {}
+        for key, item in part.items():
+            if key == "properties":
+                found[key] = {name: changed(inner) for name, inner in item.items() if name not in LEFT_OUT}
+            elif key not in ("default", "required"):
+                found[key] = changed(item) if key in ("items", "additionalProperties", "oneOf") else item
+        if "properties" in part:
+            found["required"] = [name for name, inner in part["properties"].items()
+                                 if name not in LEFT_OUT and (name in part["required"] or "default" in inner)]
+        return found
+    result = changed({key: item for key, item in source.items() if key != "$defs"})
+    result["title"] = f"SceneFlowMaster {kind} v1"
+    result["properties"]["type"] = dict(type="string", const=kind)
+    if "$defs" in source:
+        result["$defs"] = {name: changed(part) for name, part in source["$defs"].items()
+                           if kind != "RuntimeStyleList" or not name.startswith("Tween")}
+    return result
+
+
+def all_schemas():
+    made = {schema["properties"]["type"]["const"]: schema for schema in build()}
+    yield from made.values()
+    for kind, source in RUNTIME.items():
+        yield runtime(kind, made[source])
+
+
 def files():
     """ファイル名と内容の組。"""
-    for schema in build():
+    for schema in all_schemas():
         kind = schema["properties"]["type"]["const"]
         yield f"{kind}.schema.json", (json.dumps(schema, ensure_ascii=False, indent="\t") + "\n").encode()
 

@@ -1,0 +1,39 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "設定",
+	"memo": "タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映して保存する",
+	"background": "#FF1A2C28",
+	"layouts": [
+		{ "layout": "Footer", "initial": true },
+		{ "layout": "SettingSound", "initial": true },
+		{ "layout": "SettingGame" }
+	],
+	"elements": [
+		{
+			"id": "TabSound",
+			"type": "TabButton",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -16], "sizeDelta": [112, 24] },
+			"style": "Tab",
+			"text": { "value": "音" },
+			"group": "Setting",
+			"selected": true,
+			"layout": "SettingSound"
+		},
+		{
+			"id": "TabGame",
+			"type": "TabButton",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [200, -16], "sizeDelta": [112, 24] },
+			"style": "Tab",
+			"text": { "value": "遊び方" },
+			"group": "Setting",
+			"layout": "SettingGame"
+		},
+		{
+			"id": "Body",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [48, -48], "sizeDelta": [288, 128] },
+			"style": "Window"
+		}
+	]
+}

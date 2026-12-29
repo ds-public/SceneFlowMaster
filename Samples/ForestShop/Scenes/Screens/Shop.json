@@ -1,0 +1,149 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "お店",
+	"background": "#FF1A2C28",
+	"bgm": { "mode": "Play", "asset": "ForestTheme", "volume": 0.5 },
+	"layouts": [
+		{
+			"layout": "Footer",
+			"initial": true,
+			"overrides": {
+				"Back_Click": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ],
+				"Footer_Cancel": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ]
+			}
+		}
+	],
+	"focus": { "initial": "Goods" },
+	"elements": [
+		{
+			"id": "Head",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -8], "sizeDelta": [368, 32] },
+			"style": "Window",
+			"children": [
+				{
+					"id": "Title",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [16, 0], "sizeDelta": [160, 32] },
+					"text": { "value": "旅の道具屋" }
+				},
+				{
+					"id": "Money",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [216, 0], "sizeDelta": [136, 32] },
+					"styleOverrides": { "Normal": { "textColor": "#FFFFE060" } },
+					"text": { "value": "0 G", "align": "Right" },
+					"data": {
+						"key": "player.money",
+						"valueType": "Integer",
+						"sample": 1200,
+						"format": "{value} G",
+						"memo": "所持金。買った後、すぐに反映する"
+					}
+				}
+			]
+		},
+		{
+			"id": "GoodsBack",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -48], "sizeDelta": [208, 136] },
+			"style": "Window",
+			"children": [
+				{
+					"id": "Goods",
+					"type": "ListView",
+					"name": "販売品",
+					"memo": "所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -8], "sizeDelta": [192, 120] },
+					"styleOverrides": { "Normal": { "fillColor": "#FF9AD0A8" } },
+					"itemComponent": "ShopItem",
+					"sampleItems": [
+						{ "values": { "icon": "Potion", "name": "傷薬", "price": 50 } },
+						{ "values": { "icon": "Sword", "name": "銅の剣", "price": 300 } },
+						{ "values": { "icon": "Shield", "name": "木の盾", "price": 240 } },
+						{ "values": { "icon": "Sword", "name": "鋼の剣", "price": 9800 }, "state": "Disabled" },
+						{ "values": { "icon": "Potion", "name": "上等な傷薬", "price": 200 } },
+						{ "values": { "icon": "Shield", "name": "銀の盾", "price": 8800 }, "state": "Disabled" }
+					],
+					"data": { "key": "shop.goods", "valueType": "List" },
+					"interactions": [
+						{
+							"id": "Goods_Focus",
+							"event": "ItemFocused",
+							"memo": "説明を、選んでいる品のものに替える",
+							"actions": [ { "action": "RuntimeCall", "name": "ShowGoodsDetail", "memo": "選んでいる品の説明を表示する", "wait": false } ]
+						},
+						{
+							"id": "Goods_Submit",
+							"event": "ItemSubmit",
+							"actions": [
+								{
+									"action": "OpenDialog",
+									"dialog": "ConfirmBuy",
+									"results": {
+										"Yes": [
+											{ "action": "RuntimeCall", "name": "BuyGoods", "memo": "選んだ品を 1 つ買い、所持金を減らして保存する" },
+											{
+												"action": "Branch",
+												"cases": [
+													{
+														"name": "買えた",
+														"actions": [
+															{ "action": "PlaySe", "asset": "Buy" },
+															{ "action": "ShowToast", "toast": "Message", "text": { "Text": "お買い上げ ありがとう！" } }
+														]
+													},
+													{
+														"name": "持ちきれない",
+														"memo": "持ち物の数が上限に達している",
+														"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "これ以上は持てません" } } ]
+													}
+												]
+											}
+										]
+									}
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "Detail",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [224, -48], "sizeDelta": [152, 136] },
+			"style": "Window",
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [40, 0], "duration": 0.2, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "duration": 0.2 }
+				]
+			},
+			"children": [
+				{
+					"id": "DetailIcon",
+					"type": "Image",
+					"memo": "選んでいる品の絵を 3 倍で表示する",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [48, -8], "sizeDelta": [48, 48] },
+					"image": "Potion",
+					"fit": "Contain",
+					"data": { "key": "shop.selected.icon", "valueType": "Image", "sample": "Potion" }
+				},
+				{
+					"id": "DetailText",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [16, -64], "sizeDelta": [120, 64] },
+					"text": { "verticalAlign": "Top", "wrap": true, "lineSpacing": 2 },
+					"data": {
+						"key": "shop.selected.description",
+						"valueType": "Text",
+						"sample": "体力を 30 回復する。旅のおともに。",
+						"memo": "選んでいる品の説明。3 行まで"
+					}
+				}
+			]
+		}
+	]
+}

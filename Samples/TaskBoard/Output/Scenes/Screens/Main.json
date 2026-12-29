@@ -1,0 +1,233 @@
+{
+	"type": "RuntimeScreen",
+	"formatVersion": 1,
+	"name": "作業画面",
+	"memo": "",
+	"background": "#FFF2F4F8",
+	"bgm": { "mode": "Keep", "asset": null, "restart": false, "fade": 0, "volume": 1 },
+	"layouts": [
+		{ "layout": "TaskList", "initial": true, "overrides": {} },
+		{ "layout": "Preference", "initial": false, "overrides": {} }
+	],
+	"tweens": { "enter": [], "exit": [] },
+	"focus": { "initial": "NavTasks", "wrap": false, "remember": true },
+	"triggers": [],
+	"elements": [
+		{
+			"id": "Side",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [0, 1],
+				"pivot": [0, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [240, 0],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "background": "#FF252C38" } },
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "SideIcon",
+					"type": "Image",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [20, -20],
+						"sizeDelta": [32, 32],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": {},
+					"image": "AppIcon",
+					"fit": "Stretch",
+					"tint": "#FFFFFFFF",
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "SideTitle",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [64, -16],
+						"sizeDelta": [160, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FFFFFFFF" } },
+					"text": {
+						"value": "作業ボード",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "NavTasks",
+					"type": "TabButton",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [0, -88],
+						"sizeDelta": [-32, 48],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Nav",
+					"styleOverrides": {},
+					"text": {
+						"value": "作業",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [16, 0, 0, 0]
+					},
+					"group": "Page",
+					"selected": true,
+					"layout": "TaskList",
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "NavPreference",
+					"type": "TabButton",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [0, -144],
+						"sizeDelta": [-32, 48],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Nav",
+					"styleOverrides": {},
+					"text": {
+						"value": "設定",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [16, 0, 0, 0]
+					},
+					"group": "Page",
+					"selected": false,
+					"layout": "Preference",
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Exit",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 0],
+						"anchorMax": [1, 0],
+						"pivot": [0.5, 0],
+						"position": [0, 16],
+						"sizeDelta": [-32, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Nav",
+					"styleOverrides": {},
+					"text": {
+						"value": "終了",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Exit_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [
+								{ "action": "RuntimeCall", "name": "SaveAll", "memo": "まだ書き込んでいない変更を保存する", "wait": true },
+								{ "action": "Quit" }
+							]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				}
+			]
+		}
+	]
+}

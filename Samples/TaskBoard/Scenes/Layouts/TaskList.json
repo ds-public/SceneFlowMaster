@@ -1,0 +1,119 @@
+{
+	"type": "Layout",
+	"formatVersion": 1,
+	"name": "作業の一覧",
+	"group": "Page",
+	"tweens": {
+		"enter": [ { "property": "opacity", "value": 0, "duration": 0.1 } ],
+		"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+	},
+	"elements": [
+		{
+			"id": "Heading",
+			"type": "Label",
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 1],
+				"position": [-68, -24],
+				"sizeDelta": [-664, 48]
+			},
+			"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+			"text": { "value": "作業", "size": 28 }
+		},
+		{
+			"id": "New",
+			"type": "Button",
+			"rect": { "anchorMin": [1, 1], "anchorMax": [1, 1], "pivot": [1, 1], "position": [-24, -24], "sizeDelta": [160, 48] },
+			"style": "Primary",
+			"text": { "value": "＋ 新しい作業" },
+			"interactions": [
+				{
+					"id": "New_Click",
+					"event": "Click",
+					"actions": [
+						{
+							"action": "OpenDialog",
+							"dialog": "EditTask",
+							"results": {
+								"Save": [
+									{ "action": "RuntimeCall", "name": "SaveTask", "memo": "入力した内容で、新しい作業を作る" },
+									{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+								],
+								"Delete": [
+									{
+										"action": "OpenDialog",
+										"dialog": "ConfirmDelete",
+										"results": {
+											"Delete": [
+												{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する" },
+												{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+											]
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "Body",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "position": [120, -32], "sizeDelta": [-288, -112] },
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"children": [
+				{
+					"id": "Tasks",
+					"type": "ListView",
+					"name": "作業の一覧",
+					"memo": "期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。行の幅は、一覧の幅に合わせて伸ばす",
+					"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "sizeDelta": [-32, -32] },
+					"styleOverrides": { "Normal": { "fillColor": "#FF9AA8BC" } },
+					"itemComponent": "TaskItem",
+					"spacing": [0, 8],
+					"sampleItems": [
+						{ "values": { "name": "画面の一覧を作る", "limit": "1/8" } },
+						{ "values": { "name": "ボタンの見た目を決める", "limit": "1/12" }, "state": "Selected" },
+						{ "values": { "name": "効果音を選ぶ", "limit": "1/15" } },
+						{ "values": { "name": "説明書の下書き", "limit": "1/20" } },
+						{ "values": { "name": "要件をまとめる", "limit": "12/20" }, "state": "Disabled" }
+					],
+					"data": { "key": "tasks", "valueType": "List" },
+					"interactions": [
+						{
+							"id": "Tasks_Submit",
+							"event": "ItemSubmit",
+							"memo": "選んだ作業の内容を入れて開く",
+							"actions": [
+								{
+									"action": "OpenDialog",
+									"dialog": "EditTask",
+									"results": {
+										"Save": [
+											{ "action": "RuntimeCall", "name": "SaveTask", "memo": "選んだ作業に、入力した内容を反映する" },
+											{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+										],
+										"Delete": [
+											{
+												"action": "OpenDialog",
+												"dialog": "ConfirmDelete",
+												"results": {
+													"Delete": [
+														{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する" },
+														{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+													]
+												}
+											}
+										]
+									}
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

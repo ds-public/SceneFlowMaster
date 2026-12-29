@@ -1,0 +1,39 @@
+{
+	"type": "Layout",
+	"formatVersion": 1,
+	"name": "下の操作の説明",
+	"memo": "ほとんどの画面で共有する。戻る先は、スクリーンごとに変わる",
+	"order": 10,
+	"tweens": {
+		"enter": [ { "property": "position", "offset": [0, -24], "ease": "OutCubic" } ],
+		"exit": [ { "property": "position", "offset": [0, -24], "ease": "OutCubic" } ]
+	},
+	"triggers": [ { "id": "Footer_Cancel", "event": "Input", "input": "Cancel", "actions": [ { "action": "GoBack" } ] } ],
+	"elements": [
+		{
+			"id": "Bar",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 0], "pivot": [0.5, 0], "sizeDelta": [0, 24] },
+			"styleOverrides": { "Normal": { "background": "#C0101C18" } },
+			"children": [
+				{
+					"id": "Back",
+					"type": "Button",
+					"memo": "キャンセルの入力でも同じ動作をする。カーソルは合わせない",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [80, 24] },
+					"style": "Button",
+					"text": { "value": "もどる" },
+					"interactions": [ { "id": "Back_Click", "event": "Click", "actions": [ { "action": "GoBack" } ] } ],
+					"focusable": false
+				},
+				{
+					"id": "Help",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [88, 0], "sizeDelta": [288, 24] },
+					"styleOverrides": { "Normal": { "textColor": "#FFA8C0B4" } },
+					"text": { "value": "決定：えらぶ　キャンセル：もどる", "align": "Right" }
+				}
+			]
+		}
+	]
+}

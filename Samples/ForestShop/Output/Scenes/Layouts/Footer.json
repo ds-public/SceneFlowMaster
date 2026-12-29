@@ -1,0 +1,126 @@
+{
+	"type": "RuntimeLayout",
+	"formatVersion": 1,
+	"name": "下の操作の説明",
+	"memo": "ほとんどの画面で共有する。戻る先は、スクリーンごとに変わる",
+	"order": 10,
+	"group": null,
+	"focusable": true,
+	"tweens": {
+		"enter": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ],
+		"exit": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]
+	},
+	"focus": { "initial": null, "wrap": false, "remember": true },
+	"triggers": [
+		{
+			"id": "Footer_Cancel",
+			"event": "Input",
+			"input": "Cancel",
+			"memo": "",
+			"actions": [ { "action": "GoBack" } ]
+		}
+	],
+	"elements": [
+		{
+			"id": "Bar",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 0],
+				"pivot": [0.5, 0],
+				"position": [0, 0],
+				"sizeDelta": [0, 24],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "background": "#C0101C18" } },
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "Back",
+					"type": "Button",
+					"name": "",
+					"memo": "キャンセルの入力でも同じ動作をする。カーソルは合わせない",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [0, 0],
+						"sizeDelta": [80, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Button",
+					"styleOverrides": {},
+					"text": {
+						"value": "もどる",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [ { "id": "Back_Click", "event": "Click", "memo": "", "actions": [ { "action": "GoBack" } ] } ],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": false
+				},
+				{
+					"id": "Help",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [88, 0],
+						"sizeDelta": [288, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FFA8C0B4" } },
+					"text": {
+						"value": "決定：えらぶ　キャンセル：もどる",
+						"font": null,
+						"size": null,
+						"align": "Right",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				}
+			]
+		}
+	]
+}

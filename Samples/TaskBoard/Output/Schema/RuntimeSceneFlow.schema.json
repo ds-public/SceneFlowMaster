@@ -1,0 +1,131 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster RuntimeSceneFlow v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "RuntimeSceneFlow"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"startScreen": {
+			"type": [
+				"string",
+				"null"
+			],
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true
+		},
+		"transitions": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"screen": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"scene": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"element": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"trigger": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"event": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					},
+					"conditions": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"kind": {
+									"type": "string",
+									"enum": [
+										"Branch",
+										"DialogResult"
+									]
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								}
+							},
+							"required": [
+								"kind",
+								"name"
+							],
+							"additionalProperties": false
+						}
+					},
+					"action": {
+						"type": "string",
+						"enum": [
+							"GoToScreen",
+							"GoBack",
+							"OpenLayout",
+							"CloseLayout",
+							"OpenDialog",
+							"CloseDialog",
+							"CloseAllDialogs",
+							"ShowToast",
+							"Quit"
+						]
+					},
+					"target": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"overridden": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"screen",
+					"scene",
+					"element",
+					"trigger",
+					"event",
+					"conditions",
+					"action",
+					"target",
+					"overridden"
+				],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion",
+		"startScreen",
+		"transitions"
+	],
+	"additionalProperties": false
+}

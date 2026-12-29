@@ -1,0 +1,313 @@
+{
+	"type": "RuntimeScreen",
+	"formatVersion": 1,
+	"name": "タイトル",
+	"memo": "",
+	"background": "#FF18303C",
+	"bgm": { "mode": "Play", "asset": "ForestTheme", "restart": false, "fade": 0.5, "volume": 0.8 },
+	"layouts": [],
+	"tweens": { "enter": [], "exit": [] },
+	"focus": { "initial": "Start", "wrap": true, "remember": true },
+	"triggers": [],
+	"elements": [
+		{
+			"id": "Back",
+			"type": "Image",
+			"name": "背景",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [0, 0],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": {},
+			"image": "Forest",
+			"fit": "Stretch",
+			"tint": "#FFFFFFFF",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		},
+		{
+			"id": "Logo",
+			"type": "Label",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [0, 1],
+				"pivot": [0, 1],
+				"position": [72, -24],
+				"sizeDelta": [240, 48],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "textColor": "#FFFFF4C8" } },
+			"text": {
+				"value": "森のお店",
+				"font": null,
+				"size": 36,
+				"align": "Center",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"data": null,
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [0, 24], "delay": 0, "duration": 0.4, "ease": "OutBack" },
+					{ "property": "opacity", "value": 0, "delay": 0, "duration": 0.3, "ease": "Linear" }
+				],
+				"exit": []
+			}
+		},
+		{
+			"id": "Menu",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [0, 1],
+				"pivot": [0, 1],
+				"position": [128, -88],
+				"sizeDelta": [128, 112],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": {},
+			"arrange": "Vertical",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 5],
+			"columns": 1,
+			"childAlign": "TopCenter",
+			"data": null,
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [0, -24], "delay": 0.15, "duration": 0.25, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "delay": 0.15, "duration": 0.25, "ease": "Linear" }
+				],
+				"exit": []
+			},
+			"children": [
+				{
+					"id": "Start",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [0, 0],
+						"sizeDelta": [128, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Button",
+					"styleOverrides": {},
+					"text": {
+						"value": "はじめから",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Start_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "GoToScreen", "screen": "Opening", "history": "Push" } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Continue",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [0, 0],
+						"sizeDelta": [128, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Button",
+					"styleOverrides": {},
+					"text": {
+						"value": "つづきから",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Continue_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [
+								{
+									"action": "Branch",
+									"cases": [
+										{
+											"name": "セーブデータあり",
+											"memo": "保存したデータが 1 つ以上ある",
+											"actions": [
+												{ "action": "RuntimeCall", "name": "LoadGame", "memo": "最後に保存したデータを読み込む", "wait": true },
+												{ "action": "GoToScreen", "screen": "Shop", "history": "Clear" }
+											]
+										},
+										{
+											"name": "セーブデータなし",
+											"memo": "",
+											"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "セーブデータがありません" } } ]
+										}
+									]
+								}
+							]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Setting",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [0, 0],
+						"sizeDelta": [128, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Button",
+					"styleOverrides": {},
+					"text": {
+						"value": "せってい",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Setting_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "GoToScreen", "screen": "Setting", "history": "Push" } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Quit",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [0, 0],
+						"sizeDelta": [128, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Button",
+					"styleOverrides": {},
+					"text": {
+						"value": "おわる",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Quit_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [ { "action": "OpenDialog", "dialog": "ConfirmQuit", "results": { "Yes": [ { "action": "Quit" } ] } } ]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				}
+			]
+		}
+	]
+}

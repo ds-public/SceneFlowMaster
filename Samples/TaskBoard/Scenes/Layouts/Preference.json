@@ -1,0 +1,104 @@
+{
+	"type": "Layout",
+	"formatVersion": 1,
+	"name": "設定",
+	"group": "Page",
+	"tweens": {
+		"enter": [ { "property": "opacity", "value": 0, "duration": 0.1 } ],
+		"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+	},
+	"elements": [
+		{
+			"id": "Heading",
+			"type": "Label",
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 1],
+				"position": [-68, -24],
+				"sizeDelta": [-664, 48]
+			},
+			"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+			"text": { "value": "設定", "size": 28 }
+		},
+		{
+			"id": "Body",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "position": [120, -32], "sizeDelta": [-288, -112] },
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"children": [
+				{
+					"id": "SortName",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -24], "sizeDelta": [128, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": { "value": "並べ方" }
+				},
+				{
+					"id": "Sort",
+					"type": "DropDown",
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -24],
+						"sizeDelta": [-184, 40]
+					},
+					"style": "Field",
+					"options": [ { "id": "Limit", "text": "期限の順" }, { "id": "Name", "text": "名前の順" }, { "id": "Made", "text": "作った順" } ],
+					"selected": "Limit",
+					"data": { "key": "setting.sort", "valueType": "Text", "sample": "Limit" }
+				},
+				{
+					"id": "SizeName",
+					"type": "Label",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [24, -80], "sizeDelta": [128, 40] },
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": { "value": "文字の大きさ" }
+				},
+				{
+					"id": "TextSize",
+					"type": "Slider",
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -88],
+						"sizeDelta": [-184, 24]
+					},
+					"style": "Field",
+					"min": 12,
+					"max": 32,
+					"step": 2,
+					"value": 18,
+					"data": { "key": "setting.textSize", "valueType": "Integer", "sample": 18 }
+				},
+				{
+					"id": "Hide",
+					"type": "CheckBox",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [160, -132], "sizeDelta": [360, 32] },
+					"style": "Choice",
+					"text": { "value": "終わった作業を隠す", "align": "Left" },
+					"data": { "key": "setting.hideDone", "valueType": "Boolean", "sample": false }
+				},
+				{
+					"id": "Reset",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [160, -184], "sizeDelta": [200, 40] },
+					"style": "Plain",
+					"text": { "value": "初めの設定に戻す" },
+					"interactions": [
+						{
+							"id": "Reset_Click",
+							"event": "Click",
+							"actions": [
+								{ "action": "RuntimeCall", "name": "ResetSetting", "memo": "設定を既定の値に戻す" },
+								{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "設定を戻しました" } }
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

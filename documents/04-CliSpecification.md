@@ -67,7 +67,7 @@ GUI が開いているときに続けて変更する場合は、作業の全体�
 | `apply --input FILE` | 一括操作を適用する。[第 4 章](#4-一括操作) |
 | `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替え、指定していない項目を保つ。フォントでは、ビットマップ系の基準の大きさを `--base-size N`、ライセンスの文書を `--license FILE` で指定できる |
 | `undo`、`redo` | 保存の履歴を 1 つ戻す、やり直す |
-| `recover --id ID`、`discard-autosave --id ID` | 退避したデータを保存する、捨てる |
+| `recover --id ID`、`discard-autosave --id ID` | 退避したデータを保存する、捨てる。`recover` は、退避をすべて片付ける。保存の履歴に残り、元に戻せる |
 
 ### 3.4 描画
 
@@ -89,7 +89,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
 
-`render-flow --output FILE` は、遷移図の PNG を出力する。
+`render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。長いほうの辺が 8192 を超えるときは、縮小する。
 
 ### 3.5 プレビューの操作
 
@@ -124,7 +124,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
 | `Expect` | `screen`、`layouts`、`dialogs`、`toasts`、`focus`、`bgm`、`ended`（終了したか）が一致しなければ、エラーとする |
 
-- `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。足りなければエラーとする。
+- `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
 - 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、再生中の BGM、鳴らした SE、実行した動作を示す。音は鳴らさない。
 - `start` を省くと、最初のスクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さとする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
@@ -146,7 +146,12 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 ### 3.6 指示書の出力
 
-`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。
+`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。比べるのは、登場 Tween を終えた姿と、登場と退場の途中の姿とする。違いがあれば、`IMAGE_DIFFERENCE` のエラーとし、出力しない。
+
+- 形式の確認は、`--verify` がなくても行う。
+- 結果の `data` には、変更の結果に加え、出力先 `output`、ファイルの数 `fileCount`、使っている仮の素材 `provisionalAssets` を返す。
+- 指示書は、保存の履歴に含めない。
+- 出力したファイルの記録は、Git で管理しない `.SceneFlowMaster/` に置く。別の PC で複製したプロジェクトを変えて出力すると、前の指示書を、管理していないファイルとみなし、`--confirm` を求める。
 
 ## 4. 一括操作
 
@@ -208,6 +213,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
 - `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
+- `ArrangeNodes` は、すべてのノードを、最初のスクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。今の位置は失われる。
 - `index` は 0 から数える。省略すると最後とし、`DuplicateElement` では元の部品の次とする。`MoveElement` では、元の場所から取り除いた後の番号とし、`parent` を省略すると親を変えない。シーンの直下は `null` とする。
 - `RenameScene` などの ID の変更では、参照もすべて直す。大文字と小文字だけを変える場合は、別の ID に変えて保存してから、もう一度変える。
 - 参照されているものの削除は、`--confirm` があっても `REFERENCE_IN_USE` のエラーとする。先に参照を取り除く。同じ操作列で行える。
@@ -224,7 +230,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - シーン、再利用する部品の削除
 - 素材の差し替えと削除
 - 解像度の種類の変更
-- 指示書の出力先にある、管理していないファイルの置き換え
+- 指示書の出力先にある、管理していないファイルと、手で変えたファイルの、置き換えか削除
+- 退避した後に、ほかの保存があったときの `recover`
 
 ロックした対象への変更は、`--confirm` があっても `ELEMENT_LOCKED` のエラーとする。同じ操作列で `Unlock` してから変えることはできる。
 

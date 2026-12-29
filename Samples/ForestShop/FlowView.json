@@ -1,0 +1,16 @@
+{
+	"type": "FlowView",
+	"formatVersion": 1,
+	"nodes": {
+		"Title": { "position": [0, 0] },
+		"Opening": { "position": [340, 0] },
+		"Shop": { "position": [340, -300] },
+		"Message": { "position": [340, -688] },
+		"Setting": { "position": [680, 0] },
+		"ConfirmQuit": { "position": [680, -366] },
+		"ConfirmBuy": { "position": [1020, 0] },
+		"Footer": { "position": [1020, -300] },
+		"SettingSound": { "position": [1020, -578] },
+		"SettingGame": { "position": [1360, 0] }
+	}
+}

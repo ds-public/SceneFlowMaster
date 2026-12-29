@@ -421,5 +421,5 @@ def test_move_keeps_position_by_default(root):
 
 
 def test_all_operations_were_used():
-    source = Path(__file__).read_text("utf-8")
+    source = "".join(path.read_text("utf-8") for path in Path(__file__).parent.glob("test_*.py"))
     assert [name for name in OPERATIONS if f'op="{name}"' not in source] == []

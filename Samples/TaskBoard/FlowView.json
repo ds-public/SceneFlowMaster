@@ -1,0 +1,13 @@
+{
+	"type": "FlowView",
+	"formatVersion": 1,
+	"nodes": {
+		"Loading": { "position": [0, 0] },
+		"Main": { "position": [340, 0] },
+		"TaskList": { "position": [680, 0] },
+		"Preference": { "position": [680, -410] },
+		"EditTask": { "position": [1020, 0] },
+		"Notice": { "position": [1020, -322] },
+		"ConfirmDelete": { "position": [1020, -556] }
+	}
+}

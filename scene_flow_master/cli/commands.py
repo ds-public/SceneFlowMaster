@@ -9,7 +9,7 @@ import sys
 from .. import VERSION
 from ..adapters import json_io, work
 from ..adapters.project import find_project
-from ..application import importing, queries, rendering, saving, simulating
+from ..application import deploying, drawing_flow, importing, queries, recovering, rendering, saving, simulating
 from ..application.operations import OPERATIONS
 from ..core.looks import STATES
 from ..core.problem import Problem, Problems
@@ -165,6 +165,19 @@ def render(project, args, warnings):
     return dict(output=str(path), size=list(image.size), scenes=[document.id for document in scenery.documents])
 
 
+def deploy(args, warnings):
+    return deploying.deploy(located(args), warnings, args.verify, **choices(args))
+
+
+def render_flow(project, args, warnings):
+    image = drawing_flow.draw(project)
+    return dict(output=str(rendering.save(image, args.output)), size=list(image.size))
+
+
+def recover(args, warnings):
+    return recovering.recover(located(args), args.id, warnings, args.message, **choices(args))
+
+
 def argument(name, help, **config):
     return name, dict(help=help, **config)
 
@@ -173,6 +186,7 @@ PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PA
 KIND = argument("kind", "種別", choices=list(queries.KINDS), metavar="種別")
 ID = argument("id", "ID", metavar="ID")
 SIZE = argument("--size", "仮想画面の広さ。解像度可変だけで変えられる", type=size, metavar="WxH")
+TOKEN = argument("--id", "autosaves で示される ID", required=True, metavar="ID")
 DRY_RUN = argument("--dry-run", "検証と結果の計算だけを行い、書き込まない", action="store_true")
 CHANGE = (PROJECT, DRY_RUN, argument("--confirm", "確認が必要な影響を承認する", action="store_true"),
           argument("--expect-revision", "照合値が一致する場合だけ変更する", metavar="HASH"))
@@ -197,7 +211,7 @@ COMMANDS = {
                     (argument("topic", "使い方を調べるコマンド", nargs="?", metavar="コマンド"),)),
     "schema": Command("JSON Schema を示す", lambda args, warnings: queries.schema(args.kind), "種別",
                       (argument("kind", "種別か、JSON の type", metavar="種別"),)),
-    "info": Command("プロジェクトの設定、件数、照合値を示す", reads(lambda project, args, warnings: queries.info(project)), "",
+    "info": Command("プロジェクトの設定、件数、照合値、指示書の新旧を示す", reads(lambda project, args, warnings: queries.info(project)), "",
                     (PROJECT,)),
     "list": Command("シーン、再利用する部品、スタイル、素材などの一覧を示す",
                     reads(lambda project, args, warnings: queries.listing(project, args.kind)), "[--kind 種別]",
@@ -229,6 +243,10 @@ COMMANDS = {
         argument("--phase", "登場、表示中、退場のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
         argument("--time", "登場か退場を始めてからの秒数", type=seconds, default=0, metavar="秒"),
         argument("--guides", "部品の枠と ID、グリッドを重ねる", action="store_true"))),
+    "render-flow": Command("遷移図の PNG を作る", reads(render_flow), "--output FILE", (
+        PROJECT, argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE"))),
+    "deploy": Command("指示書を Output/ に出力する", deploy, "[--verify]", (
+        *CHANGE, argument("--verify", "指示書だけから描いた画像を、制作データから描いた画像と比べる", action="store_true"))),
     "simulate": Command("手順のとおりにプレビューを進める", reads(simulate), "--input FILE [--output-dir DIR]", (
         PROJECT, argument("--input", "手順の JSON。- は標準入力", required=True, metavar="FILE"),
         argument("--output-dir", "Capture の PNG を出力するフォルダ", metavar="DIR"))),
@@ -242,6 +260,11 @@ COMMANDS = {
         argument("--license", "フォントのライセンスの文書", metavar="FILE"),
         argument("--message", "保存の履歴に付ける説明", default="", metavar="TEXT"))),
     "history": Command("保存の履歴を示す", lambda args, warnings: saving.listing(located(args)), "", (PROJECT,)),
+    "autosaves": Command("自動で退避したデータの一覧を示す", lambda args, warnings: recovering.listing(located(args), warnings), "", (PROJECT,)),
+    "recover": Command("自動で退避したデータを保存する", recover, "--id ID",
+                       (*CHANGE, TOKEN, argument("--message", "保存の履歴に付ける説明", default="", metavar="TEXT"))),
+    "discard-autosave": Command("自動で退避したデータを捨てる",
+                                lambda args, warnings: recovering.discard(located(args), args.id, args.dry_run), "--id ID", (PROJECT, TOKEN, DRY_RUN)),
     "create-project": Command("プロジェクトを作る", create_project,
                               "PATH --mode fixed|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]",
                               (argument("path", "空のフォルダか、まだないフォルダ", metavar="PATH"),

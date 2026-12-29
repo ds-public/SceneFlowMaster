@@ -1,0 +1,45 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "オープニング",
+	"triggers": [
+		{
+			"id": "Opening_End",
+			"event": "RuntimeEvent",
+			"name": "MovieEnded",
+			"memo": "ムービーが最後まで再生された",
+			"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+		},
+		{
+			"id": "Opening_Skip",
+			"event": "Input",
+			"input": "Submit",
+			"memo": "決定の入力でも飛ばせる",
+			"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+		}
+	],
+	"elements": [
+		{
+			"id": "Movie",
+			"type": "Placeholder",
+			"memo": "オープニングのムービーを、表示の完了と同時に再生する。終わったら MovieEnded を知らせる",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "sizeDelta": [0, -80] },
+			"content": "Video",
+			"text": { "value": "オープニングのムービー" }
+		},
+		{
+			"id": "Skip",
+			"type": "Button",
+			"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-8, 8], "sizeDelta": [80, 24] },
+			"style": "Button",
+			"text": { "value": "とばす" },
+			"interactions": [
+				{
+					"id": "Skip_Click",
+					"event": "Click",
+					"actions": [ { "action": "GoToScreen", "screen": "Shop", "history": "Clear" } ]
+				}
+			]
+		}
+	]
+}

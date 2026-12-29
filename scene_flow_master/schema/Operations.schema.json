@@ -148,6 +148,9 @@
 						"$ref": "#/$defs/Op_SetNodePosition"
 					},
 					{
+						"$ref": "#/$defs/Op_ArrangeNodes"
+					},
+					{
 						"$ref": "#/$defs/Op_SetNotes"
 					}
 				],
@@ -197,6 +200,7 @@
 					"Lock",
 					"Unlock",
 					"SetNodePosition",
+					"ArrangeNodes",
 					"SetNotes"
 				]
 			}
@@ -1479,6 +1483,19 @@
 				"op",
 				"id",
 				"position"
+			],
+			"additionalProperties": false
+		},
+		"Op_ArrangeNodes": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "ArrangeNodes"
+				}
+			},
+			"required": [
+				"op"
 			],
 			"additionalProperties": false
 		},

@@ -7,7 +7,8 @@ pids=
 for file in ai_temporary/tests/test_*.py; do
 	name=$(basename "$file" .py)
 	case $name in
-		test_operations | test_saving) whole=4 ;;
+		test_operations | test_saving) whole=5 ;;
+		test_deploy) whole=2 ;;
 		*) whole=1 ;;
 	esac
 	part=1

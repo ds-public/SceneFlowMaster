@@ -1,0 +1,335 @@
+{
+	"type": "RuntimeScreen",
+	"formatVersion": 1,
+	"name": "お店",
+	"memo": "",
+	"background": "#FF1A2C28",
+	"bgm": { "mode": "Play", "asset": "ForestTheme", "restart": false, "fade": 0, "volume": 0.5 },
+	"layouts": [
+		{
+			"layout": "Footer",
+			"initial": true,
+			"overrides": {
+				"Back_Click": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ],
+				"Footer_Cancel": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ]
+			}
+		}
+	],
+	"tweens": { "enter": [], "exit": [] },
+	"focus": { "initial": "Goods", "wrap": false, "remember": true },
+	"triggers": [],
+	"elements": [
+		{
+			"id": "Head",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [0, 1],
+				"pivot": [0, 1],
+				"position": [8, -8],
+				"sizeDelta": [368, 32],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": "Window",
+			"styleOverrides": {},
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "Title",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [16, 0],
+						"sizeDelta": [160, 32],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": {},
+					"text": {
+						"value": "旅の道具屋",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "Money",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [216, 0],
+						"sizeDelta": [136, 32],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FFFFE060" } },
+					"text": {
+						"value": "0 G",
+						"font": null,
+						"size": null,
+						"align": "Right",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": {
+						"key": "player.money",
+						"valueType": "Integer",
+						"sample": 1200,
+						"format": "{value} G",
+						"memo": "所持金。買った後、すぐに反映する"
+					},
+					"tweens": { "enter": [], "exit": [] }
+				}
+			]
+		},
+		{
+			"id": "GoodsBack",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [0, 1],
+				"pivot": [0, 1],
+				"position": [8, -48],
+				"sizeDelta": [208, 136],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": "Window",
+			"styleOverrides": {},
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "Goods",
+					"type": "ListView",
+					"name": "販売品",
+					"memo": "所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [8, -8],
+						"sizeDelta": [192, 120],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "fillColor": "#FF9AD0A8" } },
+					"itemComponent": "ShopItem",
+					"direction": "Vertical",
+					"columns": 1,
+					"spacing": [0, 0],
+					"padding": [0, 0, 0, 0],
+					"showScrollBar": true,
+					"sampleItems": [
+						{ "values": { "icon": "Potion", "name": "傷薬", "price": 50 }, "state": "Normal" },
+						{ "values": { "icon": "Sword", "name": "銅の剣", "price": 300 }, "state": "Normal" },
+						{ "values": { "icon": "Shield", "name": "木の盾", "price": 240 }, "state": "Normal" },
+						{ "values": { "icon": "Sword", "name": "鋼の剣", "price": 9800 }, "state": "Disabled" },
+						{ "values": { "icon": "Potion", "name": "上等な傷薬", "price": 200 }, "state": "Normal" },
+						{ "values": { "icon": "Shield", "name": "銀の盾", "price": 8800 }, "state": "Disabled" }
+					],
+					"data": { "key": "shop.goods", "valueType": "List", "sample": null, "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Goods_Focus",
+							"event": "ItemFocused",
+							"memo": "説明を、選んでいる品のものに替える",
+							"actions": [ { "action": "RuntimeCall", "name": "ShowGoodsDetail", "memo": "選んでいる品の説明を表示する", "wait": false } ]
+						},
+						{
+							"id": "Goods_Submit",
+							"event": "ItemSubmit",
+							"memo": "",
+							"actions": [
+								{
+									"action": "OpenDialog",
+									"dialog": "ConfirmBuy",
+									"results": {
+										"Yes": [
+											{ "action": "RuntimeCall", "name": "BuyGoods", "memo": "選んだ品を 1 つ買い、所持金を減らして保存する", "wait": true },
+											{
+												"action": "Branch",
+												"cases": [
+													{
+														"name": "買えた",
+														"memo": "",
+														"actions": [
+															{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
+															{ "action": "ShowToast", "toast": "Message", "text": { "Text": "お買い上げ ありがとう！" } }
+														]
+													},
+													{
+														"name": "持ちきれない",
+														"memo": "持ち物の数が上限に達している",
+														"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "これ以上は持てません" } } ]
+													}
+												]
+											}
+										]
+									}
+								}
+							]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				}
+			]
+		},
+		{
+			"id": "Detail",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [0, 1],
+				"pivot": [0, 1],
+				"position": [224, -48],
+				"sizeDelta": [152, 136],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": "Window",
+			"styleOverrides": {},
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [40, 0], "delay": 0, "duration": 0.2, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "delay": 0, "duration": 0.2, "ease": "Linear" }
+				],
+				"exit": []
+			},
+			"children": [
+				{
+					"id": "DetailIcon",
+					"type": "Image",
+					"name": "",
+					"memo": "選んでいる品の絵を 3 倍で表示する",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [48, -8],
+						"sizeDelta": [48, 48],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": {},
+					"image": "Potion",
+					"fit": "Contain",
+					"tint": "#FFFFFFFF",
+					"data": { "key": "shop.selected.icon", "valueType": "Image", "sample": "Potion", "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "DetailText",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [16, -64],
+						"sizeDelta": [120, 64],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": {},
+					"text": {
+						"value": "",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Top",
+						"wrap": true,
+						"overflow": "Visible",
+						"lineSpacing": 2,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": {
+						"key": "shop.selected.description",
+						"valueType": "Text",
+						"sample": "体力を 30 回復する。旅のおともに。",
+						"format": "{value}",
+						"memo": "選んでいる品の説明。3 行まで"
+					},
+					"tweens": { "enter": [], "exit": [] }
+				}
+			]
+		}
+	]
+}

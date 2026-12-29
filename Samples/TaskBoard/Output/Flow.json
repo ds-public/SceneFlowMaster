@@ -1,0 +1,227 @@
+{
+	"type": "RuntimeSceneFlow",
+	"formatVersion": 1,
+	"startScreen": "Loading",
+	"transitions": [
+		{
+			"screen": "Loading",
+			"scene": "Loading",
+			"element": null,
+			"trigger": "Loading_Done",
+			"event": "RuntimeEvent",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Main",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "ConfirmDelete",
+			"element": "Cancel",
+			"trigger": "Cancel_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "ConfirmDelete",
+			"element": "Delete",
+			"trigger": "Delete_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "ConfirmDelete",
+			"element": null,
+			"trigger": null,
+			"event": "Cancel",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "EditTask",
+			"element": "Delete",
+			"trigger": "Delete_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "EditTask",
+			"element": "Cancel",
+			"trigger": "Cancel_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "EditTask",
+			"element": "Save",
+			"trigger": "Save_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "EditTask",
+			"element": null,
+			"trigger": null,
+			"event": "Cancel",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "Main",
+			"element": "NavTasks",
+			"trigger": null,
+			"event": "Selected",
+			"conditions": [],
+			"action": "OpenLayout",
+			"target": "TaskList",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "Main",
+			"element": "NavPreference",
+			"trigger": null,
+			"event": "Selected",
+			"conditions": [],
+			"action": "OpenLayout",
+			"target": "Preference",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "Main",
+			"element": "Exit",
+			"trigger": "Exit_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "Quit",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "Preference",
+			"element": "Reset",
+			"trigger": "Reset_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ShowToast",
+			"target": "Notice",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "New",
+			"trigger": "New_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "OpenDialog",
+			"target": "EditTask",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "New",
+			"trigger": "New_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "DialogResult", "name": "Save" } ],
+			"action": "ShowToast",
+			"target": "Notice",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "New",
+			"trigger": "New_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "DialogResult", "name": "Delete" } ],
+			"action": "OpenDialog",
+			"target": "ConfirmDelete",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "New",
+			"trigger": "New_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "DialogResult", "name": "Delete" }, { "kind": "DialogResult", "name": "Delete" } ],
+			"action": "ShowToast",
+			"target": "Notice",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "Tasks",
+			"trigger": "Tasks_Submit",
+			"event": "ItemSubmit",
+			"conditions": [],
+			"action": "OpenDialog",
+			"target": "EditTask",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "Tasks",
+			"trigger": "Tasks_Submit",
+			"event": "ItemSubmit",
+			"conditions": [ { "kind": "DialogResult", "name": "Save" } ],
+			"action": "ShowToast",
+			"target": "Notice",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "Tasks",
+			"trigger": "Tasks_Submit",
+			"event": "ItemSubmit",
+			"conditions": [ { "kind": "DialogResult", "name": "Delete" } ],
+			"action": "OpenDialog",
+			"target": "ConfirmDelete",
+			"overridden": false
+		},
+		{
+			"screen": "Main",
+			"scene": "TaskList",
+			"element": "Tasks",
+			"trigger": "Tasks_Submit",
+			"event": "ItemSubmit",
+			"conditions": [ { "kind": "DialogResult", "name": "Delete" }, { "kind": "DialogResult", "name": "Delete" } ],
+			"action": "ShowToast",
+			"target": "Notice",
+			"overridden": false
+		}
+	]
+}

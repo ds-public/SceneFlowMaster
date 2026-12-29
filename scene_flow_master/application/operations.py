@@ -6,6 +6,7 @@
 import copy
 
 from ..adapters import json_io
+from ..core import graph
 from ..core.model import Document, elements
 from ..core.problem import Problem, Problems
 from . import arranging
@@ -649,6 +650,11 @@ def set_node_position(edit, item):
         nodes.pop(item["id"], None)
     else:
         nodes[item["id"]] = dict(position=item["position"])
+
+
+@operation
+def arrange_nodes(edit, item):
+    edit.model.view.data["nodes"] = {id: dict(position=list(place)) for id, place in graph.arranged(edit.filled()).items()}
 
 
 @operation

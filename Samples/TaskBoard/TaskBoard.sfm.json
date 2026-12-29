@@ -1,0 +1,11 @@
+{
+	"type": "SceneFlowProject",
+	"formatVersion": 1,
+	"name": "作業ボード",
+	"memo": "1 人で使う、作業の一覧のツールの見本です。マウスとキーボードで操作し、ウィンドウの広さは自由に変えられます。",
+	"resolution": { "mode": "Variable", "size": [1280, 720], "minSize": [960, 540] },
+	"startScreen": "Loading",
+	"font": { "asset": "DefaultFont", "size": 18 },
+	"fade": { "color": "#FFF2F4F8", "out": 0.1, "in": 0.1 },
+	"toast": { "overlap": "Stack", "direction": "Up", "spacing": 8 }
+}

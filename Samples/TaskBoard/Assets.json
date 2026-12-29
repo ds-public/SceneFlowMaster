@@ -1,0 +1,13 @@
+{
+	"type": "AssetList",
+	"formatVersion": 1,
+	"assets": {
+		"DefaultFont": {
+			"name": "MPLUS1-Regular",
+			"kind": "Font",
+			"path": "Assets/Fonts/MPLUS1-Regular.ttf",
+			"license": "Assets/Fonts/MPLUS1.LICENSE.txt"
+		},
+		"AppIcon": { "kind": "Image", "path": "Assets/Images/AppIcon.png", "provisional": true }
+	}
+}

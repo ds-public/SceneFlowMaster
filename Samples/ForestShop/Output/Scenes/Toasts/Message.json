@@ -1,0 +1,84 @@
+{
+	"type": "RuntimeToast",
+	"formatVersion": 1,
+	"name": "お知らせ",
+	"memo": "",
+	"duration": 1.5,
+	"rect": {
+		"anchorMin": [0.5, 1],
+		"anchorMax": [0.5, 1],
+		"pivot": [0.5, 1],
+		"position": [0, -8],
+		"sizeDelta": [208, 24],
+		"rotation": 0,
+		"scale": [1, 1]
+	},
+	"tweens": {
+		"enter": [ { "property": "position", "offset": [0, 32], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ],
+		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]
+	},
+	"elements": [
+		{
+			"id": "Back",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [0, 0],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": "Window",
+			"styleOverrides": {},
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": []
+		},
+		{
+			"id": "Text",
+			"type": "Label",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 0.5],
+				"position": [0, 0],
+				"sizeDelta": [-16, 0],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": {},
+			"text": {
+				"value": "お知らせ",
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		}
+	]
+}

@@ -1,0 +1,271 @@
+{
+	"type": "RuntimeSceneFlow",
+	"formatVersion": 1,
+	"startScreen": "Title",
+	"transitions": [
+		{
+			"screen": "Opening",
+			"scene": "Opening",
+			"element": "Skip",
+			"trigger": "Skip_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Shop",
+			"overridden": false
+		},
+		{
+			"screen": "Opening",
+			"scene": "Opening",
+			"element": null,
+			"trigger": "Opening_End",
+			"event": "RuntimeEvent",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Shop",
+			"overridden": false
+		},
+		{
+			"screen": "Opening",
+			"scene": "Opening",
+			"element": null,
+			"trigger": "Opening_Skip",
+			"event": "Input",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Shop",
+			"overridden": false
+		},
+		{
+			"screen": "Setting",
+			"scene": "Footer",
+			"element": "Back",
+			"trigger": "Back_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "GoBack",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Setting",
+			"scene": "Footer",
+			"element": null,
+			"trigger": "Footer_Cancel",
+			"event": "Input",
+			"conditions": [],
+			"action": "GoBack",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Setting",
+			"scene": "Setting",
+			"element": "TabSound",
+			"trigger": null,
+			"event": "Selected",
+			"conditions": [],
+			"action": "OpenLayout",
+			"target": "SettingSound",
+			"overridden": false
+		},
+		{
+			"screen": "Setting",
+			"scene": "Setting",
+			"element": "TabGame",
+			"trigger": null,
+			"event": "Selected",
+			"conditions": [],
+			"action": "OpenLayout",
+			"target": "SettingGame",
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "ConfirmBuy",
+			"element": "Yes",
+			"trigger": "Yes_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "ConfirmBuy",
+			"element": "No",
+			"trigger": "No_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "ConfirmBuy",
+			"element": null,
+			"trigger": null,
+			"event": "Cancel",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "Footer",
+			"element": "Back",
+			"trigger": "Back_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Title",
+			"overridden": true
+		},
+		{
+			"screen": "Shop",
+			"scene": "Footer",
+			"element": null,
+			"trigger": "Footer_Cancel",
+			"event": "Input",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Title",
+			"overridden": true
+		},
+		{
+			"screen": "Shop",
+			"scene": "Shop",
+			"element": "Goods",
+			"trigger": "Goods_Submit",
+			"event": "ItemSubmit",
+			"conditions": [],
+			"action": "OpenDialog",
+			"target": "ConfirmBuy",
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "Shop",
+			"element": "Goods",
+			"trigger": "Goods_Submit",
+			"event": "ItemSubmit",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "買えた" } ],
+			"action": "ShowToast",
+			"target": "Message",
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "Shop",
+			"element": "Goods",
+			"trigger": "Goods_Submit",
+			"event": "ItemSubmit",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "持ちきれない" } ],
+			"action": "ShowToast",
+			"target": "Message",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "ConfirmQuit",
+			"element": "Yes",
+			"trigger": "Yes_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "ConfirmQuit",
+			"element": "No",
+			"trigger": "No_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "ConfirmQuit",
+			"element": null,
+			"trigger": null,
+			"event": "Cancel",
+			"conditions": [],
+			"action": "CloseDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Start",
+			"trigger": "Start_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Opening",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Continue",
+			"trigger": "Continue_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "セーブデータあり" } ],
+			"action": "GoToScreen",
+			"target": "Shop",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Continue",
+			"trigger": "Continue_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "セーブデータなし" } ],
+			"action": "ShowToast",
+			"target": "Message",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Setting",
+			"trigger": "Setting_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "GoToScreen",
+			"target": "Setting",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Quit",
+			"trigger": "Quit_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "OpenDialog",
+			"target": "ConfirmQuit",
+			"overridden": false
+		},
+		{
+			"screen": "Title",
+			"scene": "Title",
+			"element": "Quit",
+			"trigger": "Quit_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" } ],
+			"action": "Quit",
+			"target": null,
+			"overridden": false
+		}
+	]
+}

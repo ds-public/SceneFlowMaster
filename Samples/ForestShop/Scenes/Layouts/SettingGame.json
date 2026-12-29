@@ -1,0 +1,57 @@
+{
+	"type": "Layout",
+	"formatVersion": 1,
+	"name": "遊び方の設定",
+	"group": "Setting",
+	"elements": [
+		{
+			"id": "SpeedName",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -72], "sizeDelta": [96, 24] },
+			"text": { "value": "文字の速さ" }
+		},
+		{
+			"id": "Slow",
+			"type": "RadioButton",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [176, -72], "sizeDelta": [40, 24] },
+			"style": "Check",
+			"text": { "value": "遅", "align": "Left" },
+			"group": "Speed",
+			"value": "Slow"
+		},
+		{
+			"id": "Normal",
+			"type": "RadioButton",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [224, -72], "sizeDelta": [40, 24] },
+			"style": "Check",
+			"text": { "value": "中", "align": "Left" },
+			"group": "Speed",
+			"value": "Normal",
+			"selected": true
+		},
+		{
+			"id": "Fast",
+			"type": "RadioButton",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [272, -72], "sizeDelta": [40, 24] },
+			"style": "Check",
+			"text": { "value": "速", "align": "Left" },
+			"group": "Speed",
+			"value": "Fast"
+		},
+		{
+			"id": "VibrationName",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -112], "sizeDelta": [96, 24] },
+			"text": { "value": "振動" }
+		},
+		{
+			"id": "Vibration",
+			"type": "CheckBox",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [176, -112], "sizeDelta": [80, 24] },
+			"style": "Check",
+			"text": { "value": "使う", "align": "Left" },
+			"checked": true,
+			"data": { "key": "setting.vibration", "valueType": "Boolean", "sample": true }
+		}
+	]
+}

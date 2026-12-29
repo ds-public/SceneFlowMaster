@@ -1,0 +1,293 @@
+{
+	"type": "RuntimeLayout",
+	"formatVersion": 1,
+	"name": "設定",
+	"memo": "",
+	"order": 0,
+	"group": "Page",
+	"focusable": true,
+	"tweens": {
+		"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ],
+		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
+	},
+	"focus": { "initial": null, "wrap": false, "remember": true },
+	"triggers": [],
+	"elements": [
+		{
+			"id": "Heading",
+			"type": "Label",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 1],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 1],
+				"position": [-68, -24],
+				"sizeDelta": [-664, 48],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+			"text": {
+				"value": "設定",
+				"font": null,
+				"size": 28,
+				"align": "Left",
+				"verticalAlign": "Middle",
+				"wrap": false,
+				"overflow": "Visible",
+				"lineSpacing": 0,
+				"letterSpacing": 0,
+				"padding": [0, 0, 0, 0]
+			},
+			"data": null,
+			"tweens": { "enter": [], "exit": [] }
+		},
+		{
+			"id": "Body",
+			"type": "Panel",
+			"name": "",
+			"memo": "",
+			"visible": true,
+			"enabled": true,
+			"opacity": 1,
+			"rect": {
+				"anchorMin": [0, 0],
+				"anchorMax": [1, 1],
+				"pivot": [0.5, 0.5],
+				"position": [120, -32],
+				"sizeDelta": [-288, -112],
+				"rotation": 0,
+				"scale": [1, 1]
+			},
+			"style": null,
+			"styleOverrides": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"arrange": "None",
+			"padding": [0, 0, 0, 0],
+			"spacing": [0, 0],
+			"columns": 1,
+			"childAlign": "TopLeft",
+			"data": null,
+			"tweens": { "enter": [], "exit": [] },
+			"children": [
+				{
+					"id": "SortName",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -24],
+						"sizeDelta": [128, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": {
+						"value": "並べ方",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "Sort",
+					"type": "DropDown",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -24],
+						"sizeDelta": [-184, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Field",
+					"styleOverrides": {},
+					"options": [ { "id": "Limit", "text": "期限の順" }, { "id": "Name", "text": "名前の順" }, { "id": "Made", "text": "作った順" } ],
+					"selected": "Limit",
+					"visibleRows": 5,
+					"data": { "key": "setting.sort", "valueType": "Text", "sample": "Limit", "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "SizeName",
+					"type": "Label",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [24, -80],
+						"sizeDelta": [128, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": null,
+					"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+					"text": {
+						"value": "文字の大きさ",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"data": null,
+					"tweens": { "enter": [], "exit": [] }
+				},
+				{
+					"id": "TextSize",
+					"type": "Slider",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [1, 1],
+						"pivot": [0.5, 1],
+						"position": [68, -88],
+						"sizeDelta": [-184, 24],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Field",
+					"styleOverrides": {},
+					"min": 12,
+					"max": 32,
+					"step": 2,
+					"value": 18,
+					"direction": "Horizontal",
+					"handleSize": null,
+					"data": { "key": "setting.textSize", "valueType": "Integer", "sample": 18, "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Hide",
+					"type": "CheckBox",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [160, -132],
+						"sizeDelta": [360, 32],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Choice",
+					"styleOverrides": {},
+					"text": {
+						"value": "終わった作業を隠す",
+						"font": null,
+						"size": null,
+						"align": "Left",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"checked": false,
+					"data": { "key": "setting.hideDone", "valueType": "Boolean", "sample": false, "format": "{value}", "memo": "" },
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				},
+				{
+					"id": "Reset",
+					"type": "Button",
+					"name": "",
+					"memo": "",
+					"visible": true,
+					"enabled": true,
+					"opacity": 1,
+					"rect": {
+						"anchorMin": [0, 1],
+						"anchorMax": [0, 1],
+						"pivot": [0, 1],
+						"position": [160, -184],
+						"sizeDelta": [200, 40],
+						"rotation": 0,
+						"scale": [1, 1]
+					},
+					"style": "Plain",
+					"styleOverrides": {},
+					"text": {
+						"value": "初めの設定に戻す",
+						"font": null,
+						"size": null,
+						"align": "Center",
+						"verticalAlign": "Middle",
+						"wrap": false,
+						"overflow": "Visible",
+						"lineSpacing": 0,
+						"letterSpacing": 0,
+						"padding": [0, 0, 0, 0]
+					},
+					"longPress": 0.5,
+					"data": null,
+					"tweens": { "enter": [], "exit": [] },
+					"interactions": [
+						{
+							"id": "Reset_Click",
+							"event": "Click",
+							"memo": "",
+							"actions": [
+								{ "action": "RuntimeCall", "name": "ResetSetting", "memo": "設定を既定の値に戻す", "wait": true },
+								{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "設定を戻しました" } }
+							]
+						}
+					],
+					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+					"focusable": true
+				}
+			]
+		}
+	]
+}

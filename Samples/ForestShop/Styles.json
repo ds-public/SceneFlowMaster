@@ -1,0 +1,58 @@
+{
+	"type": "StyleList",
+	"formatVersion": 1,
+	"styles": {
+		"Window": { "name": "窓", "states": { "Normal": { "image": "Window" } } },
+		"Button": {
+			"name": "ボタン",
+			"states": {
+				"Normal": { "image": "ButtonFrame", "tint": "#FF4A7A62", "textColor": "#FFFFFFFF" },
+				"Focused": { "tint": "#FFB08838", "textColor": "#FFFFF4C8" },
+				"Hover": { "tint": "#FF62A07E" },
+				"Pressed": { "scale": 0.95 },
+				"Disabled": { "opacity": 0.4 }
+			},
+			"stateDuration": 0.05
+		},
+		"Tab": {
+			"name": "タブ",
+			"states": {
+				"Normal": { "image": "ButtonFrame", "tint": "#FF33504A", "textColor": "#FFA8C0B4" },
+				"Selected": { "tint": "#FF62A07E", "textColor": "#FFFFFFFF" },
+				"Focused": { "tint": "#FFB08838", "textColor": "#FFFFFFFF" },
+				"Hover": { "textColor": "#FFFFFFFF" }
+			}
+		},
+		"Row": {
+			"name": "項目",
+			"states": {
+				"Normal": { "background": "#00000000" },
+				"Focused": { "background": "#80B08838" },
+				"Hover": { "background": "#40FFFFFF" },
+				"Disabled": { "opacity": 0.45 }
+			}
+		},
+		"Input": {
+			"name": "設定の部品",
+			"states": {
+				"Normal": {
+					"background": "#FF122420",
+					"textColor": "#FFFFFFFF",
+					"fillColor": "#FF9AD0A8",
+					"borderColor": "#FF62A07E",
+					"borderWidth": 1
+				},
+				"Focused": { "fillColor": "#FFFFE060", "borderColor": "#FFFFE060" },
+				"Hover": { "borderColor": "#FFFFFFFF" }
+			}
+		},
+		"Check": {
+			"name": "選ぶ部品",
+			"states": {
+				"Normal": { "textColor": "#FFFFFFFF", "fillColor": "#FF9AD0A8" },
+				"Focused": { "textColor": "#FFFFE060", "fillColor": "#FFFFE060" },
+				"Hover": { "textColor": "#FFFFF4C8" }
+			}
+		}
+	}
+}

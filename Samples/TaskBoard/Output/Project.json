@@ -1,0 +1,35 @@
+{
+	"type": "RuntimeProject",
+	"formatVersion": 1,
+	"name": "作業ボード",
+	"memo": "1 人で使う、作業の一覧のツールの見本です。マウスとキーボードで操作し、ウィンドウの広さは自由に変えられます。",
+	"resolution": { "mode": "Variable", "size": [1280, 720], "minSize": [960, 540] },
+	"startScreen": "Loading",
+	"font": { "asset": "DefaultFont", "size": 18 },
+	"fade": { "enabled": true, "color": "#FFF2F4F8", "out": 0.1, "hold": 0, "in": 0.1, "overlapTween": false },
+	"se": { "focus": null, "submit": null, "cancel": null, "disabled": null },
+	"toast": { "overlap": "Stack", "direction": "Up", "spacing": 8 },
+	"cursor": {
+		"hover": "Pointer",
+		"pointer": { "image": null, "hotspot": [0, 1] },
+		"focus": {
+			"image": null,
+			"fit": "Point",
+			"anchor": [0, 0.5],
+			"pivot": [1, 0.5],
+			"offset": [-2, 0],
+			"padding": [0, 0, 0, 0]
+		}
+	},
+	"inputs": {
+		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"] },
+		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"] },
+		"Up": { "name": "上", "keys": ["Up", "W"], "buttons": ["DPadUp", "LeftStickUp"] },
+		"Down": { "name": "下", "keys": ["Down", "S"], "buttons": ["DPadDown", "LeftStickDown"] },
+		"Left": { "name": "左", "keys": ["Left", "A"], "buttons": ["DPadLeft", "LeftStickLeft"] },
+		"Right": { "name": "右", "keys": ["Right", "D"], "buttons": ["DPadRight", "LeftStickRight"] },
+		"TabPrevious": { "name": "前のタブ", "keys": ["Q"], "buttons": ["LeftShoulder"] },
+		"TabNext": { "name": "次のタブ", "keys": ["E"], "buttons": ["RightShoulder"] },
+		"Menu": { "name": "メニュー", "keys": ["Tab"], "buttons": ["Start"] }
+	}
+}

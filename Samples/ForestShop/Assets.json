@@ -1,0 +1,27 @@
+{
+	"type": "AssetList",
+	"formatVersion": 1,
+	"assets": {
+		"DefaultFont": {
+			"name": "PixelMplus12-Regular",
+			"kind": "Font",
+			"path": "Assets/Fonts/PixelMplus12-Regular.ttf",
+			"render": "Bitmap",
+			"baseSize": 12,
+			"license": "Assets/Fonts/PixelMplus.LICENSE.txt"
+		},
+		"Window": { "kind": "Image", "path": "Assets/Images/Window.png", "border": [4, 4, 4, 4] },
+		"ButtonFrame": { "kind": "Image", "path": "Assets/Images/ButtonFrame.png", "border": [4, 4, 4, 4] },
+		"Hand": { "kind": "Image", "path": "Assets/Images/Hand.png" },
+		"Sword": { "kind": "Image", "path": "Assets/Images/Sword.png" },
+		"Potion": { "kind": "Image", "path": "Assets/Images/Potion.png" },
+		"Shield": { "kind": "Image", "path": "Assets/Images/Shield.png" },
+		"Forest": { "kind": "Image", "path": "Assets/Images/Forest.png", "provisional": true },
+		"Cursor": { "kind": "Se", "path": "Assets/Se/Cursor.wav" },
+		"Decide": { "kind": "Se", "path": "Assets/Se/Decide.wav" },
+		"Cancel": { "kind": "Se", "path": "Assets/Se/Cancel.wav" },
+		"Buzzer": { "kind": "Se", "path": "Assets/Se/Buzzer.wav" },
+		"Buy": { "kind": "Se", "path": "Assets/Se/Buy.wav" },
+		"ForestTheme": { "kind": "Bgm", "path": "Assets/Bgm/ForestTheme.wav", "provisional": true }
+	}
+}

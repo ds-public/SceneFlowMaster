@@ -1,0 +1,110 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "タイトル",
+	"background": "#FF18303C",
+	"bgm": { "mode": "Play", "asset": "ForestTheme", "fade": 0.5, "volume": 0.8 },
+	"focus": { "initial": "Start", "wrap": true },
+	"elements": [
+		{
+			"id": "Back",
+			"type": "Image",
+			"name": "背景",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "sizeDelta": [0, 0] },
+			"image": "Forest"
+		},
+		{
+			"id": "Logo",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [72, -24], "sizeDelta": [240, 48] },
+			"styleOverrides": { "Normal": { "textColor": "#FFFFF4C8" } },
+			"text": { "value": "森のお店", "size": 36, "align": "Center" },
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [0, 24], "duration": 0.4, "ease": "OutBack" },
+					{ "property": "opacity", "value": 0, "duration": 0.3 }
+				]
+			}
+		},
+		{
+			"id": "Menu",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [128, -88], "sizeDelta": [128, 112] },
+			"arrange": "Vertical",
+			"spacing": [0, 5],
+			"childAlign": "TopCenter",
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [0, -24], "delay": 0.15, "duration": 0.25, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "delay": 0.15, "duration": 0.25 }
+				]
+			},
+			"children": [
+				{
+					"id": "Start",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [128, 24] },
+					"style": "Button",
+					"text": { "value": "はじめから" },
+					"interactions": [ { "id": "Start_Click", "event": "Click", "actions": [ { "action": "GoToScreen", "screen": "Opening" } ] } ]
+				},
+				{
+					"id": "Continue",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [128, 24] },
+					"style": "Button",
+					"text": { "value": "つづきから" },
+					"interactions": [
+						{
+							"id": "Continue_Click",
+							"event": "Click",
+							"actions": [
+								{
+									"action": "Branch",
+									"cases": [
+										{
+											"name": "セーブデータあり",
+											"memo": "保存したデータが 1 つ以上ある",
+											"actions": [
+												{ "action": "RuntimeCall", "name": "LoadGame", "memo": "最後に保存したデータを読み込む" },
+												{ "action": "GoToScreen", "screen": "Shop", "history": "Clear" }
+											]
+										},
+										{
+											"name": "セーブデータなし",
+											"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "セーブデータがありません" } } ]
+										}
+									]
+								}
+							]
+						}
+					]
+				},
+				{
+					"id": "Setting",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [128, 24] },
+					"style": "Button",
+					"text": { "value": "せってい" },
+					"interactions": [
+						{ "id": "Setting_Click", "event": "Click", "actions": [ { "action": "GoToScreen", "screen": "Setting" } ] }
+					]
+				},
+				{
+					"id": "Quit",
+					"type": "Button",
+					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [128, 24] },
+					"style": "Button",
+					"text": { "value": "おわる" },
+					"interactions": [
+						{
+							"id": "Quit_Click",
+							"event": "Click",
+							"actions": [ { "action": "OpenDialog", "dialog": "ConfirmQuit", "results": { "Yes": [ { "action": "Quit" } ] } } ]
+						}
+					]
+				}
+			]
+		}
+	]
+}

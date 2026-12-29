@@ -1,0 +1,29 @@
+{
+	"type": "Toast",
+	"formatVersion": 1,
+	"name": "お知らせ",
+	"duration": 2.5,
+	"rect": { "anchorMin": [1, 0], "anchorMax": [1, 0], "pivot": [1, 0], "position": [-24, 24], "sizeDelta": [320, 56] },
+	"tweens": {
+		"enter": [
+			{ "property": "position", "offset": [80, 0], "duration": 0.2, "ease": "OutCubic" },
+			{ "property": "opacity", "value": 0, "duration": 0.2 }
+		],
+		"exit": [ { "property": "opacity", "value": 0, "duration": 0.2 } ]
+	},
+	"elements": [
+		{
+			"id": "Back",
+			"type": "Panel",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "sizeDelta": [0, 0] },
+			"styleOverrides": { "Normal": { "background": "#F0252C38", "cornerRadius": 8 } }
+		},
+		{
+			"id": "Text",
+			"type": "Label",
+			"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "sizeDelta": [-32, 0] },
+			"styleOverrides": { "Normal": { "textColor": "#FFFFFFFF" } },
+			"text": { "value": "お知らせ" }
+		}
+	]
+}

@@ -1,0 +1,85 @@
+{
+	"type": "RuntimeAssetList",
+	"formatVersion": 1,
+	"assets": {
+		"ButtonFrame": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/ButtonFrame.png",
+			"provisional": false,
+			"border": [4, 4, 4, 4],
+			"filter": "Nearest"
+		},
+		"Buy": { "name": "", "memo": "", "kind": "Se", "path": "Assets/Se/Buy.wav", "provisional": false },
+		"Buzzer": { "name": "", "memo": "", "kind": "Se", "path": "Assets/Se/Buzzer.wav", "provisional": false },
+		"Cancel": { "name": "", "memo": "", "kind": "Se", "path": "Assets/Se/Cancel.wav", "provisional": false },
+		"Cursor": { "name": "", "memo": "", "kind": "Se", "path": "Assets/Se/Cursor.wav", "provisional": false },
+		"Decide": { "name": "", "memo": "", "kind": "Se", "path": "Assets/Se/Decide.wav", "provisional": false },
+		"DefaultFont": {
+			"name": "PixelMplus12-Regular",
+			"memo": "",
+			"kind": "Font",
+			"path": "Assets/Fonts/PixelMplus12-Regular.ttf",
+			"provisional": false,
+			"render": "Bitmap",
+			"baseSize": 12,
+			"license": "Assets/Fonts/PixelMplus.LICENSE.txt"
+		},
+		"Forest": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Forest.png",
+			"provisional": true,
+			"border": null,
+			"filter": "Nearest"
+		},
+		"ForestTheme": { "name": "", "memo": "", "kind": "Bgm", "path": "Assets/Bgm/ForestTheme.wav", "provisional": true },
+		"Hand": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Hand.png",
+			"provisional": false,
+			"border": null,
+			"filter": "Nearest"
+		},
+		"Potion": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Potion.png",
+			"provisional": false,
+			"border": null,
+			"filter": "Nearest"
+		},
+		"Shield": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Shield.png",
+			"provisional": false,
+			"border": null,
+			"filter": "Nearest"
+		},
+		"Sword": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Sword.png",
+			"provisional": false,
+			"border": null,
+			"filter": "Nearest"
+		},
+		"Window": {
+			"name": "",
+			"memo": "",
+			"kind": "Image",
+			"path": "Assets/Images/Window.png",
+			"provisional": false,
+			"border": [4, 4, 4, 4],
+			"filter": "Nearest"
+		}
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"type": "Component",
+	"formatVersion": 1,
+	"name": "作業の 1 行",
+	"root": {
+		"id": "Root",
+		"type": "Panel",
+		"rect": { "sizeDelta": [640, 56] },
+		"style": "Line",
+		"children": [
+			{
+				"id": "Name",
+				"type": "Label",
+				"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [20, 0], "sizeDelta": [380, 56] },
+				"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+				"text": { "value": "作業", "overflow": "Ellipsis" }
+			},
+			{
+				"id": "Limit",
+				"type": "Label",
+				"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [420, 0], "sizeDelta": [200, 56] },
+				"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+				"text": { "value": "期限", "align": "Right" }
+			}
+		]
+	},
+	"properties": {
+		"name": { "element": "Name", "path": "text.value", "valueType": "Text" },
+		"limit": { "element": "Limit", "path": "text.value", "valueType": "Text", "format": "期限 {value}" }
+	}
+}

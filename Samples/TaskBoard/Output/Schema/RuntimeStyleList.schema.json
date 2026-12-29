@@ -1,0 +1,157 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster RuntimeStyleList v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "RuntimeStyleList"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"styles": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 100
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000
+					},
+					"states": {
+						"type": "object",
+						"properties": {
+							"Normal": {
+								"$ref": "#/$defs/State"
+							},
+							"Selected": {
+								"$ref": "#/$defs/State"
+							},
+							"Focused": {
+								"$ref": "#/$defs/State"
+							},
+							"Hover": {
+								"$ref": "#/$defs/State"
+							},
+							"Pressed": {
+								"$ref": "#/$defs/State"
+							},
+							"Disabled": {
+								"$ref": "#/$defs/State"
+							}
+						},
+						"additionalProperties": false,
+						"required": []
+					},
+					"stateDuration": {
+						"type": "number",
+						"minimum": 0,
+						"x-decimals": 3
+					}
+				},
+				"additionalProperties": false,
+				"required": [
+					"name",
+					"memo",
+					"states",
+					"stateDuration"
+				]
+			}
+		}
+	},
+	"additionalProperties": false,
+	"required": [
+		"type",
+		"formatVersion",
+		"styles"
+	],
+	"$defs": {
+		"State": {
+			"type": "object",
+			"properties": {
+				"background": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"image": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"tint": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"textColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"fillColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"fillImage": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"markImage": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Image"
+				},
+				"borderColor": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"borderWidth": {
+					"type": "number",
+					"minimum": 0
+				},
+				"cornerRadius": {
+					"type": "number",
+					"minimum": 0
+				},
+				"scale": {
+					"type": "number",
+					"minimum": 0
+				},
+				"opacity": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				}
+			},
+			"additionalProperties": false,
+			"required": []
+		}
+	}
+}

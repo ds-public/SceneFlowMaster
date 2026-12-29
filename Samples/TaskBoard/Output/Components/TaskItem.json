@@ -1,0 +1,108 @@
+{
+	"type": "RuntimeComponent",
+	"formatVersion": 1,
+	"name": "作業の 1 行",
+	"memo": "",
+	"root": {
+		"id": "Root",
+		"type": "Panel",
+		"name": "",
+		"memo": "",
+		"visible": true,
+		"enabled": true,
+		"opacity": 1,
+		"rect": {
+			"anchorMin": [0.5, 0.5],
+			"anchorMax": [0.5, 0.5],
+			"pivot": [0.5, 0.5],
+			"position": [0, 0],
+			"sizeDelta": [640, 56],
+			"rotation": 0,
+			"scale": [1, 1]
+		},
+		"style": "Line",
+		"styleOverrides": {},
+		"arrange": "None",
+		"padding": [0, 0, 0, 0],
+		"spacing": [0, 0],
+		"columns": 1,
+		"childAlign": "TopLeft",
+		"data": null,
+		"tweens": { "enter": [], "exit": [] },
+		"children": [
+			{
+				"id": "Name",
+				"type": "Label",
+				"name": "",
+				"memo": "",
+				"visible": true,
+				"enabled": true,
+				"opacity": 1,
+				"rect": {
+					"anchorMin": [0, 1],
+					"anchorMax": [0, 1],
+					"pivot": [0, 1],
+					"position": [20, 0],
+					"sizeDelta": [380, 56],
+					"rotation": 0,
+					"scale": [1, 1]
+				},
+				"style": null,
+				"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
+				"text": {
+					"value": "作業",
+					"font": null,
+					"size": null,
+					"align": "Left",
+					"verticalAlign": "Middle",
+					"wrap": false,
+					"overflow": "Ellipsis",
+					"lineSpacing": 0,
+					"letterSpacing": 0,
+					"padding": [0, 0, 0, 0]
+				},
+				"data": null,
+				"tweens": { "enter": [], "exit": [] }
+			},
+			{
+				"id": "Limit",
+				"type": "Label",
+				"name": "",
+				"memo": "",
+				"visible": true,
+				"enabled": true,
+				"opacity": 1,
+				"rect": {
+					"anchorMin": [0, 1],
+					"anchorMax": [0, 1],
+					"pivot": [0, 1],
+					"position": [420, 0],
+					"sizeDelta": [200, 56],
+					"rotation": 0,
+					"scale": [1, 1]
+				},
+				"style": null,
+				"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+				"text": {
+					"value": "期限",
+					"font": null,
+					"size": null,
+					"align": "Right",
+					"verticalAlign": "Middle",
+					"wrap": false,
+					"overflow": "Visible",
+					"lineSpacing": 0,
+					"letterSpacing": 0,
+					"padding": [0, 0, 0, 0]
+				},
+				"data": null,
+				"tweens": { "enter": [], "exit": [] }
+			}
+		]
+	},
+	"properties": {
+		"name": { "element": "Name", "path": "text.value", "valueType": "Text", "format": "{value}" },
+		"limit": { "element": "Limit", "path": "text.value", "valueType": "Text", "format": "期限 {value}" }
+	},
+	"events": {}
+}

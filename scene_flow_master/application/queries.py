@@ -1,6 +1,6 @@
 """情報の取得。CLI と GUI で共有する。"""
 
-from ..adapters import asset_files, images, json_io
+from ..adapters import asset_files, images, json_io, runtime
 from ..core import layout, visuals
 from ..core.flow import all_transitions
 from ..core.model import SCENE_KINDS, elements
@@ -30,7 +30,7 @@ def info(project):
     data = project.model.project.data
     return dict(name=data["name"], memo=data["memo"], root=str(project.root), resolution=data["resolution"], snap=data["snap"],
                 startScreen=data["startScreen"], counts={kind: len(items(project, kind)) for kind in KINDS if kind != "project"},
-                revision=project.revision)
+                revision=project.revision, output=runtime.status(project))
 
 
 def listing(project, kind=None):

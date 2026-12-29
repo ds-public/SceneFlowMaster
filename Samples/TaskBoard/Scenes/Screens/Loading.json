@@ -1,0 +1,33 @@
+{
+	"type": "Screen",
+	"formatVersion": 1,
+	"name": "起動中",
+	"background": "#FFF2F4F8",
+	"triggers": [
+		{
+			"id": "Loading_Done",
+			"event": "RuntimeEvent",
+			"name": "Loaded",
+			"memo": "作業のデータの読み込みが終わった",
+			"actions": [ { "action": "GoToScreen", "screen": "Main", "history": "Clear" } ]
+		}
+	],
+	"elements": [
+		{ "id": "Icon", "type": "Image", "rect": { "position": [0, 48], "sizeDelta": [64, 64] }, "image": "AppIcon" },
+		{
+			"id": "Text",
+			"type": "Label",
+			"rect": { "position": [0, -16], "sizeDelta": [320, 32] },
+			"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
+			"text": { "value": "読み込んでいます", "align": "Center" }
+		},
+		{
+			"id": "Progress",
+			"type": "ProgressBar",
+			"rect": { "position": [0, -56], "sizeDelta": [320, 8] },
+			"styleOverrides": { "Normal": { "background": "#FFD6DDE8", "fillColor": "#FF3D7BF0", "cornerRadius": 4 } },
+			"value": 0.4,
+			"data": { "key": "loading.progress", "valueType": "Number", "sample": 0.4, "memo": "0〜1" }
+		}
+	]
+}

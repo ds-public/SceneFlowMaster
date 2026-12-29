@@ -1,0 +1,36 @@
+{
+	"type": "Component",
+	"formatVersion": 1,
+	"name": "販売品の項目",
+	"root": {
+		"id": "Root",
+		"type": "Panel",
+		"rect": { "sizeDelta": [192, 24] },
+		"style": "Row",
+		"children": [
+			{
+				"id": "Icon",
+				"type": "Image",
+				"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -4], "sizeDelta": [16, 16] },
+				"image": "Sword"
+			},
+			{
+				"id": "Name",
+				"type": "Label",
+				"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [32, 0], "sizeDelta": [96, 24] },
+				"text": { "value": "品名" }
+			},
+			{
+				"id": "Price",
+				"type": "Label",
+				"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [128, 0], "sizeDelta": [56, 24] },
+				"text": { "value": "0 G", "align": "Right" }
+			}
+		]
+	},
+	"properties": {
+		"icon": { "element": "Icon", "path": "image", "valueType": "Image" },
+		"name": { "element": "Name", "path": "text.value", "valueType": "Text" },
+		"price": { "element": "Price", "path": "text.value", "valueType": "Integer", "format": "{value} G" }
+	}
+}

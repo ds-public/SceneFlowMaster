@@ -1,0 +1,1524 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster RuntimeProject v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "RuntimeProject"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"name": {
+			"type": "string",
+			"maxLength": 100
+		},
+		"memo": {
+			"type": "string",
+			"maxLength": 4000
+		},
+		"resolution": {
+			"type": "object",
+			"properties": {
+				"mode": {
+					"type": "string",
+					"enum": [
+						"Fixed",
+						"Variable"
+					]
+				},
+				"size": {
+					"type": "array",
+					"items": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 8192
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"minSize": {
+					"type": "array",
+					"items": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 8192
+					},
+					"minItems": 2,
+					"maxItems": 2
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"mode",
+				"size"
+			]
+		},
+		"startScreen": {
+			"type": [
+				"string",
+				"null"
+			],
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true,
+			"x-ref": "screen"
+		},
+		"font": {
+			"type": "object",
+			"properties": {
+				"asset": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Font"
+				},
+				"size": {
+					"type": "number",
+					"minimum": 1
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"asset",
+				"size"
+			]
+		},
+		"fade": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean"
+				},
+				"color": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"out": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"hold": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"in": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"overlapTween": {
+					"type": "boolean"
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"enabled",
+				"color",
+				"out",
+				"hold",
+				"in",
+				"overlapTween"
+			]
+		},
+		"se": {
+			"type": "object",
+			"properties": {
+				"focus": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Se"
+				},
+				"submit": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Se"
+				},
+				"cancel": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Se"
+				},
+				"disabled": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Se"
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"focus",
+				"submit",
+				"cancel",
+				"disabled"
+			]
+		},
+		"toast": {
+			"type": "object",
+			"properties": {
+				"overlap": {
+					"type": "string",
+					"enum": [
+						"Queue",
+						"Replace",
+						"Stack"
+					]
+				},
+				"direction": {
+					"type": "string",
+					"enum": [
+						"Up",
+						"Down",
+						"Left",
+						"Right"
+					]
+				},
+				"spacing": {
+					"type": "number"
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"overlap",
+				"direction",
+				"spacing"
+			]
+		},
+		"cursor": {
+			"type": "object",
+			"properties": {
+				"hover": {
+					"type": "string",
+					"enum": [
+						"Pointer",
+						"Focus"
+					]
+				},
+				"pointer": {
+					"type": "object",
+					"properties": {
+						"image": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Image"
+						},
+						"hotspot": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"image",
+						"hotspot"
+					]
+				},
+				"focus": {
+					"type": "object",
+					"properties": {
+						"image": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Image"
+						},
+						"fit": {
+							"type": "string",
+							"enum": [
+								"Point",
+								"Frame"
+							]
+						},
+						"anchor": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"pivot": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"offset": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"padding": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0
+							},
+							"minItems": 4,
+							"maxItems": 4
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"image",
+						"fit",
+						"anchor",
+						"pivot",
+						"offset",
+						"padding"
+					]
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"hover",
+				"pointer",
+				"focus"
+			]
+		},
+		"inputs": {
+			"type": "object",
+			"properties": {
+				"Submit": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Cancel": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Up": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Down": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Left": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Right": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"TabPrevious": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"TabNext": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				},
+				"Menu": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"keys",
+						"buttons"
+					]
+				}
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 100
+					},
+					"keys": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"A",
+								"B",
+								"C",
+								"D",
+								"E",
+								"F",
+								"G",
+								"H",
+								"I",
+								"J",
+								"K",
+								"L",
+								"M",
+								"N",
+								"O",
+								"P",
+								"Q",
+								"R",
+								"S",
+								"T",
+								"U",
+								"V",
+								"W",
+								"X",
+								"Y",
+								"Z",
+								"0",
+								"1",
+								"2",
+								"3",
+								"4",
+								"5",
+								"6",
+								"7",
+								"8",
+								"9",
+								"F1",
+								"F2",
+								"F3",
+								"F4",
+								"F5",
+								"F6",
+								"F7",
+								"F8",
+								"F9",
+								"F10",
+								"F11",
+								"F12",
+								"Up",
+								"Down",
+								"Left",
+								"Right",
+								"Enter",
+								"Space",
+								"Escape",
+								"Tab",
+								"Backspace",
+								"Delete",
+								"Insert",
+								"Home",
+								"End",
+								"PageUp",
+								"PageDown",
+								"Shift",
+								"Control",
+								"Alt"
+							]
+						},
+						"uniqueItems": true
+					},
+					"buttons": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"South",
+								"East",
+								"West",
+								"North",
+								"LeftShoulder",
+								"RightShoulder",
+								"LeftTrigger",
+								"RightTrigger",
+								"Start",
+								"Select",
+								"DPadUp",
+								"DPadDown",
+								"DPadLeft",
+								"DPadRight",
+								"LeftStickUp",
+								"LeftStickDown",
+								"LeftStickLeft",
+								"LeftStickRight"
+							]
+						},
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false,
+				"required": [
+					"name",
+					"keys",
+					"buttons"
+				]
+			},
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"required": [
+				"Submit",
+				"Cancel",
+				"Up",
+				"Down",
+				"Left",
+				"Right",
+				"TabPrevious",
+				"TabNext",
+				"Menu"
+			]
+		}
+	},
+	"additionalProperties": false,
+	"required": [
+		"type",
+		"formatVersion",
+		"name",
+		"memo",
+		"resolution",
+		"startScreen",
+		"font",
+		"fade",
+		"se",
+		"toast",
+		"cursor",
+		"inputs"
+	]
+}

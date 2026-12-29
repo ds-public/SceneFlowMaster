@@ -64,7 +64,7 @@ def _answer(player):
     """行き先を指定していない分岐に達していれば、エラーとする。"""
     if player.question:
         names = "、".join(player.question.names)
-        raise Problem("INVALID_VALUE", f"分岐に達しました。choose で、行き先を {names} から指定してください。", path="choose")
+        raise Problem("INVALID_VALUE", f"分岐に達しました。この動作を始めた手順（ダイアログの続きなら、ダイアログを開いた手順）の choose で、行き先を {names} から指定してください。", path="choose")
 
 
 def state(player):

@@ -49,6 +49,10 @@ def root(tmp_path):
     return build(tmp_path / "Game")
 
 
+# 強制終了の試験を分ける数
+PARTS = 3
+
+
 @pytest.fixture
 def file(tmp_path):
     path = tmp_path / "Operations.json"
@@ -56,8 +60,9 @@ def file(tmp_path):
     return path
 
 
-def test_kill_at_every_file_change(root, file, tmp_path):
-    """ファイルを変える処理 1 回ごとに、その直前で強制終了して復旧を確かめる。"""
+@pytest.mark.parametrize("part", range(PARTS))
+def test_kill_at_every_file_change(root, file, tmp_path, part):
+    """ファイルを変える処理 1 回ごとに、その直前で強制終了して復旧を確かめる。別々のプロセスで実行できるように、回数を分担する。"""
     before = tree(root)
     empty = tmp_path / "Empty.json"
     empty.write_bytes(operations([]))
@@ -81,10 +86,11 @@ def test_kill_at_every_file_change(root, file, tmp_path):
     assert status == 0 and after != before
     count = int(errors.split()[-1])
     assert count > 30
-    with ThreadPoolExecutor(os.cpu_count()) as pool:
-        results = list(pool.map(attempt, range(1, count + 1)))
+    numbers = range(1 + part, count + 1, PARTS)
+    with ThreadPoolExecutor(max(1, os.cpu_count() // PARTS)) as pool:
+        results = list(pool.map(attempt, numbers))
     outcomes = set()
-    for number, (status, _, read, final) in enumerate(results, 1):
+    for number, (status, _, read, final) in zip(numbers, results):
         assert status == 99 and final in (before, after) and read in (0, 5), number
         outcomes.add((read, final == after))
     # 反映前、反映の途中、反映後のすべてを通ったこと
