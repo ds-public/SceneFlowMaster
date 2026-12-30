@@ -12,9 +12,10 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 
 from gui_sample import LEFT, Clock, Pad, Silent
 from sample import build, tree
@@ -22,8 +23,9 @@ from scene_flow_master.adapters import settings, work
 from scene_flow_master.adapters.project import project_file
 from scene_flow_master.application import saving, viewing
 from scene_flow_master.cli import execute
-from scene_flow_master.gui import preview, qt_dialogs, start, theme
+from scene_flow_master.gui import preview, qt_dialogs, start, theme, tips
 from scene_flow_master.gui import window as window_module
+from scene_flow_master.gui.tips import Tips
 from scene_flow_master.gui.window import Window
 from scene_flow_master.system_folder import system_folder
 
@@ -159,6 +161,43 @@ def test_theme(window):
     window.set_theme(theme.DARK)
     assert "#141922" in window.preview.styleSheet()
     window.set_theme(None)
+
+
+def entries(window):
+    menu = next(action.menu() for action in window.menuBar().actions() if action.text() == "表示")
+    return {action.text(): action for action in menu.actions() if action.text()}
+
+
+def test_view_menu_theme(window):
+    found = entries(window)
+    assert list(found) == ["ライトモード", "ダークモード", "TIPS を表示"]
+    # 選ぶまでは Windows に従い、今の配色に印を付ける
+    assert settings.theme() is None and found["ライトモード"].isChecked() == (theme.current == theme.LIGHT)
+    for name, other, wanted in (("ライトモード", "ダークモード", theme.LIGHT), ("ダークモード", "ライトモード", theme.DARK)):
+        found[name].trigger()
+        assert theme.current == settings.theme() == wanted and found[name].isChecked() and not found[other].isChecked()
+        assert window.styleSheet() == window.preview.styleSheet() == theme.style()
+    window.set_theme(None)
+
+
+def test_view_menu_tips(window, qtbot):
+    action, box, button = entries(window)["TIPS を表示"], window.tips_box, window.flow.findChildren(QPushButton)[0]
+
+    def shown():
+        point = QPointF(2, 2)
+        QApplication.sendEvent(button, QEnterEvent(point, point, point))
+        found = Tips.shared().label is not None and Tips.shared().label.isVisible()
+        QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
+        return found
+    window.activateWindow()
+    qtbot.waitUntil(tips.active)
+    assert action.isChecked() and box.isChecked() and shown()
+    try:
+        for switch, wanted in ((action.trigger, False), (box.click, True), (box.click, False), (action.trigger, True)):
+            switch()
+            assert action.isChecked() == box.isChecked() == settings.tips() == shown() == wanted
+    finally:
+        Tips.set_enabled(True)
 
 
 def test_outside_change_reads_only_changed_scenes(window):

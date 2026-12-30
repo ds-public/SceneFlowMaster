@@ -118,7 +118,7 @@ class Window(QMainWindow):
         self.place_label = QLabel()
         self.statusBar().addWidget(self.place_label, 1)
         self.tips_box = QCheckBox("TIPS", checked=Tips.enabled, focusPolicy=Qt.FocusPolicy.NoFocus, toolTip=SWITCH)
-        self.tips_box.toggled.connect(self.set_tips)
+        self.tips_box.clicked.connect(self.set_tips)
         self.statusBar().addPermanentWidget(self.tips_box)
         self.build_menus()
 
@@ -149,13 +149,16 @@ class Window(QMainWindow):
         self.start_action = add(menu, "最初から", self.preview_start, "F5", "最初のスクリーンから再生します")
         self.scene_action = add(menu, "選んだシーンから", self.preview_scene, "Shift+F5", "選んでいるシーンから再生します")
         menu = self.menuBar().addMenu("表示")
-        group = QActionGroup(self)
-        for text, name, tip in (("Windows の設定に合わせる", None, "Windows の設定が変わると、このツールの配色も変わります"),
-                                ("明るい配色", theme.LIGHT, "いつも明るい配色にします"), ("暗い配色", theme.DARK, "いつも暗い配色にします")):
-            entry = add(menu, text, lambda name=name: self.set_theme(name), None, tip)
+        self.themes, group = {}, QActionGroup(self)
+        for text, name, tip in (("ライトモード", theme.LIGHT, "明るい配色にします"), ("ダークモード", theme.DARK, "暗い配色にします")):
+            entry = self.themes[name] = add(menu, text, lambda name=name: self.set_theme(name), None, tip)
             entry.setCheckable(True)
-            entry.setChecked(settings.theme() == name)
             group.addAction(entry)
+        self.themes[theme.current].setChecked(True)
+        menu.addSeparator()
+        self.tips_action = QAction("TIPS を表示", self, checkable=True, checked=Tips.enabled, toolTip=SWITCH)
+        self.tips_action.triggered.connect(self.set_tips)
+        menu.addAction(self.tips_action)
         menu = self.menuBar().addMenu("ヘルプ")
         add(menu, "マニュアル", lambda: open_page(MANUAL), "F1", "使い方の説明を、ブラウザで開きます")
         add(menu, "リリースノート", lambda: open_page(NOTES), None, "更新の履歴を、ブラウザで開きます")
@@ -174,14 +177,18 @@ class Window(QMainWindow):
 
     def show_theme(self, *_):
         theme.restore()
+        self.themes[theme.current].setChecked(True)
         self.setStyleSheet(theme.style())
         self.preview.setStyleSheet(theme.style())
         for page in (self.flow, self.assets, self.styles, self.common, *self.pages()):
             page.recolor()
 
     def set_tips(self, on):
+        """メニューと、右下のチェックボックスのどちらからも切り替える。"""
         settings.save(tips=on)
         Tips.set_enabled(on)
+        self.tips_box.setChecked(on)
+        self.tips_action.setChecked(on)
 
     # ---- 確認と通知
 
