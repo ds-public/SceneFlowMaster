@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 
+from PIL import Image
 import pytest
 
 from scene_flow_master import bootstrap
@@ -68,3 +69,14 @@ def test_missing_package_is_explained(monkeypatch, capsys):
     output = capsys.readouterr()
     assert json.loads(output.out)["errors"][0]["code"] == "MISSING_DEPENDENCY"
     assert "setup.bat" in output.err
+
+
+def test_shortcut_icon_matches():
+    """ショートカット用の .ico は、アプリのアイコンと同じ絵で、大きく表示しても粗くならない寸法を持つ。"""
+    icon = Image.open(bootstrap.ICON.with_suffix(".ico"))
+    assert {(size, size) for size in (16, 24, 32, 48, 64, 96, 128, 256)} == icon.info["sizes"]
+    source = Image.open(bootstrap.ICON).convert("RGBA")
+    for scale in (1, 2, 8):
+        size = (source.width * scale, source.height * scale)
+        shown = icon.ico.getimage(size).convert("RGBA")
+        assert shown.tobytes() == source.resize(size, Image.Resampling.NEAREST).tobytes()

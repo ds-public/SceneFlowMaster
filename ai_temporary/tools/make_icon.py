@@ -1,26 +1,26 @@
-"""アプリのアイコンを描く。形を変えたら実行する。
+"""アプリのアイコンの PNG から、同じ場所にショートカット用の .ico を作る。PNG を変えたら実行する。
 
-使い方: python ai_temporary/tools/make_icon.py
+使い方: .venv\\Scripts\\python.exe ai_temporary/tools/make_icon.py
+コピー元: TileMapMaster ai_temporary/tools/make_icon.py
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
-TARGET = Path(__file__).resolve().parents[2] / "scene_flow_master/gui/scene_flow_master.png"
-MANY = 4
-
-
-def box(draw, x, y, wide, high, fill):
-    draw.rounded_rectangle([value * MANY for value in (x, y, x + wide, y + high)], 5 * MANY, fill="#1E2733", outline=fill, width=4 * MANY)
-    draw.rectangle([value * MANY for value in (x + 4, y + 4, x + wide - 4, y + 11)], fill=fill)
+SOURCE = Path(__file__).resolve().parents[2] / "scene_flow_master/gui/scene_flow_master.png"
+SIZES = (16, 24, 32, 48, 64, 96, 128, 256)
 
 
-image = Image.new("RGBA", (64 * MANY, 64 * MANY))
-draw = ImageDraw.Draw(image)
-box(draw, 3, 5, 36, 28, "#66B8FF")
-box(draw, 25, 31, 36, 28, "#48D9BE")
-# 2 つの画面をつなぐ矢印
-draw.line([value * MANY for value in (12, 35, 12, 47, 19, 47)], fill="#FFCE65", width=4 * MANY, joint="curve")
-draw.polygon([value * MANY for value in (17, 41, 24, 47, 17, 53)], fill="#FFCE65")
-image.resize((64, 64), Image.Resampling.BOX).save(TARGET)
+def scaled(image, size):
+    """整数倍はぼかさずに拡大する。割り切れない寸法は、大きく拡大してから平均して縮める。"""
+    side = image.width
+    if size % side == 0:
+        return image.resize((size, size), Image.Resampling.NEAREST)
+    return image.resize((size * 4, size * 4) if size * 4 % side == 0 else (side * 3, side * 3),
+                        Image.Resampling.NEAREST).resize((size, size), Image.Resampling.BOX)
+
+
+if __name__ == "__main__":
+    images = [scaled(Image.open(SOURCE).convert("RGBA"), size) for size in SIZES]
+    images[-1].save(SOURCE.with_suffix(".ico"), sizes=[item.size for item in images], append_images=images[:-1])

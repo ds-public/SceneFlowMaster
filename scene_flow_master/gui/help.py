@@ -39,7 +39,10 @@ class AboutDialog(Dialog):
         self.setWindowTitle("このソフトウェアについて")
         self.resize(720, 560)
         icon, ratio = QLabel(), self.devicePixelRatioF()
-        picture = QPixmap(str(Path(__file__).with_name("scene_flow_master.png"))).scaledToWidth(round(ICON * ratio), Qt.TransformationMode.SmoothTransformation)
+        picture, width = QPixmap(str(Path(__file__).with_name("scene_flow_master.png"))), round(ICON * ratio)
+        # 整数倍なら、画素の形を保つ
+        way = Qt.TransformationMode.SmoothTransformation if width % picture.width() else Qt.TransformationMode.FastTransformation
+        picture = picture.scaledToWidth(width, way)
         picture.setDevicePixelRatio(ratio)
         icon.setPixmap(picture)
         words = QVBoxLayout(spacing=4)

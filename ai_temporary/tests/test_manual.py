@@ -15,6 +15,8 @@ from scene_flow_master.cli import execute
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = sorted([*(ROOT / "Manual").glob("*.html"), ROOT / "ReleaseNote/index.html"])
 # 画面の部品の名前ではない「」。例、見本の名前、ほかのソフトウェアの表示
+# ショートカットの作り方に出てくる、Windows の画面の言葉
+WINDOWS = {"その他のオプションを確認", "ショートカットの作成", "アイコンの変更", "プロパティ"}
 OTHERS = {"お金が足りる", "足りない", "もどる", "はい", "いいえ", "森のお店", "作業ボード", "（プロジェクトの場所）", "準備が完了しました。", "カーソルがある"}
 VOID = {"meta", "link", "img", "br"}
 
@@ -67,7 +69,7 @@ def test_links_and_images(pages):
 
 def test_words_are_on_the_screen(pages):
     source = "\n".join(path.read_text("utf-8") for path in (ROOT / "scene_flow_master").rglob("*.py")) + (ROOT / "tools/setup_env.py").read_text("utf-8")
-    missing = {(path.stem, word) for path, page in pages.items() if path.parent.name == "Manual" for word in re.findall("「([^「」]+)」", page.text) if word not in OTHERS and word not in source}
+    missing = {(path.stem, word) for path, page in pages.items() if path.parent.name == "Manual" for word in re.findall("「([^「」]+)」", page.text) if word not in OTHERS | WINDOWS and word not in source}
     assert not missing, sorted(missing)
 
 
