@@ -168,6 +168,7 @@
 					"padding": [0, 0, 0, 0],
 					"showScrollBar": true,
 					"sizeMode": "Shrink",
+					"fitItems": true,
 					"edge": "Exit",
 					"sampleItems": [
 						{ "values": { "name": "画面の一覧を作る", "limit": "1/8" }, "state": "Normal" },

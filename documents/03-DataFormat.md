@@ -270,7 +270,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `TextInput` | `inputType`（`Text`）: `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 で制限なし）、`multiline`（`false`）、`hint`、`value` |
 | `DropDown` | `options`（`[ { "id", "text" } ]`）、`selected`（`null`）、`visibleRows`（5） |
 | `ScrollArea` | `horizontal`（`false`）、`vertical`（`true`）、`contentSize`（必須）、`showScrollBar`（`true`） |
-| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
+| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`fitItems`（`false`）: 項目の幅をリストに合わせる。`direction` が `Vertical` のときだけ使う。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
 | `Component` | `component`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
 
 - `childAlign` は、`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`MiddleCenter`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight` とする。

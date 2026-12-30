@@ -374,8 +374,8 @@ def make_tool(place, folder):
             Focused=dict(borderColor=accent, borderWidth=2), Disabled=dict(opacity=0.5)))),
         dict(op="CreateComponent", id="TaskItem", values=dict(name="作業の 1 行", root=dict(
             id="Root", type="Panel", style="Line", rect=dict(sizeDelta=[640, 56]), children=[
-                label("Name", rect(20, 0, 380, 56), "作業", styleOverrides=color(text), overflow="Ellipsis"),
-                label("Limit", rect(420, 0, 200, 56), "期限", align="Right", styleOverrides=color(quiet))]), properties={
+                label("Name", across(0, 56, 20, 240), "作業", styleOverrides=color(text), overflow="Ellipsis"),
+                label("Limit", corner(-20, 0, 200, 56, [1, 1]), "期限", align="Right", styleOverrides=color(quiet))]), properties={
                     "name": dict(element="Name", path="text.value", valueType="Text"),
                     "limit": dict(element="Limit", path="text.value", valueType="Text", format="期限 {value}")})),
         scene("Toast", "Notice", name="お知らせ", duration=2.5, rect=corner(-24, 24, 320, 56, [1, 0]),
@@ -416,7 +416,7 @@ def make_tool(place, folder):
         body | dict(children=[
             dict(id="Tasks", type="ListView", name="作業の一覧", itemComponent="TaskItem", spacing=[0, 8],
                  rect=inside(16, 16, 16, 16) | dict(pivot=[0.5, 1], position=[0, -16]),
-                 memo="期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする", sizeMode="Shrink", data=info("tasks", "List"),
+                 memo="期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする", sizeMode="Shrink", fitItems=True, data=info("tasks", "List"),
                  styleOverrides=dict(Normal=dict(fillColor="#FF9AA8BC")),
                  sampleItems=[dict(values=dict(name=n, limit=d), state=s) for n, d, s in (
                      ("画面の一覧を作る", "1/8", "Normal"), ("ボタンの見た目を決める", "1/12", "Selected"), ("効果音を選ぶ", "1/15", "Normal"),

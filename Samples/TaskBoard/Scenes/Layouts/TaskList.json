@@ -74,6 +74,7 @@
 					"itemComponent": "TaskItem",
 					"spacing": [0, 8],
 					"sizeMode": "Shrink",
+					"fitItems": true,
 					"sampleItems": [
 						{ "values": { "name": "画面の一覧を作る", "limit": "1/8" } },
 						{ "values": { "name": "ボタンの見た目を決める", "limit": "1/12" }, "state": "Selected" },

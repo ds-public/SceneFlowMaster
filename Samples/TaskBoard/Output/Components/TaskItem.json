@@ -40,10 +40,10 @@
 				"opacity": 1,
 				"rect": {
 					"anchorMin": [0, 1],
-					"anchorMax": [0, 1],
-					"pivot": [0, 1],
-					"position": [20, 0],
-					"sizeDelta": [380, 56],
+					"anchorMax": [1, 1],
+					"pivot": [0.5, 1],
+					"position": [-110, 0],
+					"sizeDelta": [-260, 56],
 					"rotation": 0,
 					"scale": [1, 1]
 				},
@@ -73,10 +73,10 @@
 				"enabled": true,
 				"opacity": 1,
 				"rect": {
-					"anchorMin": [0, 1],
-					"anchorMax": [0, 1],
-					"pivot": [0, 1],
-					"position": [420, 0],
+					"anchorMin": [1, 1],
+					"anchorMax": [1, 1],
+					"pivot": [1, 1],
+					"position": [-20, 0],
 					"sizeDelta": [200, 56],
 					"rotation": 0,
 					"scale": [1, 1]

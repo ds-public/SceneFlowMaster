@@ -11,10 +11,11 @@ from sample import RECT, at, build, button, dialog, go
 from scene_flow_master.adapters import images
 from scene_flow_master.application import queries, saving, simulating
 from scene_flow_master.cli import execute
-from scene_flow_master.core import tweening
+from scene_flow_master.core import layout, tweening
 from scene_flow_master.core.easing import EASES, ease
 from scene_flow_master.core.player import Player
 from scene_flow_master.core.problem import Problem, Problems
+from scene_flow_master.core.stage import Stage
 
 RED, GREEN = "#FFFF0000", "#FF00FF00"
 IDLE = dict(do="Wait", until="Idle")
@@ -699,6 +700,30 @@ def test_list_loop_keeps_column(tmp_path):
     root = listed(tmp_path, 5, edge="Loop", columns=3)
     for keys, wanted in (((), 0), (("Down", "Down"), 0), (("Right", "Up"), 4), (("Right", "Right", "Up"), 4), (("Right", "Down", "Down"), 1)):
         assert play(root, key("Down"), *map(key, keys))["focus"] == f"A/L#{wanted}", keys
+
+
+@pytest.mark.parametrize("more, wide, lefts", [
+    (dict(), None, (0,)),
+    (dict(fitItems=True), 120, (0,)),
+    (dict(fitItems=True, padding=[10, 0, 6, 0]), 104, (10,)),
+    (dict(fitItems=True, columns=2, spacing=[8, 0]), 56, (0, 64)),
+    (dict(fitItems=True, padding=[80, 0, 80, 0]), 0, (80,)),
+    (dict(fitItems=True, direction="Horizontal"), None, (0,))])
+def test_list_items_fit_width(tmp_path, more, wide, lefts):
+    model = saving.load(listed(tmp_path, 3, **more)).model
+    document = model.scenes["A"]
+    own = layout.numbers(model.components["ShopItem"].data["root"]["rect"])["sizeDelta"]
+    for extra in (0, 30):
+        # 広さが変わり、リストが伸びても、項目が追う
+        document.data["elements"][0]["rect"]["sizeDelta"][0] = 120 + extra
+        node = Stage(model, document, (384, 216)).find("L")
+        size = own if wide is None else [wide + extra / more.get("columns", 1) if wide else 0, own[1]]
+        assert node.size[0] == 120 + extra
+        for index, left in enumerate(lefts):
+            item = node.children[index]
+            assert list(item.size) == pytest.approx(size)
+            step = extra / 2 if index else 0
+            assert item.matrix[4] - node.matrix[4] == pytest.approx(left + step)
 
 
 @pytest.mark.parametrize("mode, count, scale", [("Fixed", 1, 2), ("Fixed", 5, 2), ("Grow", 1, 1), ("Grow", 5, 5), ("Shrink", 1, 1), ("Shrink", 5, 2), ("Shrink", 0, 0)])

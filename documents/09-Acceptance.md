@@ -39,7 +39,7 @@
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
 | 4.4 | `test_operations.py::test_components`、`test_player.py::test_component_events` | |
-| 4.5 | `test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items` | |
+| 4.5 | `test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
 | 4.6 | `test_golden.py::test_gallery`、`test_drawing.py::test_nine_slice_keeps_corners`、`test_drawing.py::test_wrap_keeps_words_and_brackets` | M4 の開始前に、見本の画像を承認 |
 | 5.1 | `test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |
 | 5.2 | `test_player.py::test_hover_then_direction_then_move`、`test_player.py::test_hover_focus_shows_cursor_only_on_parts` | |
@@ -102,7 +102,7 @@
 
 | 番号 | 内容 | 初版での扱い（案） | 決定 |
 | --- | --- | --- | --- |
-| 12 | リストの項目を、リストの幅に合わせて伸ばせない。解像度可変で広げると、右側が空く | 後の版 | 後の版（2026-12-30） |
+| 12 | リストの項目を、リストの幅に合わせて伸ばせない。解像度可変で広げると、右側が空く | 後の版 | 対応した。`fitItems` で選べる（2026-12-30） |
 | 13 | スタイルの画像を、部品の側だけで「なし」にできない。画像の色を透明にすれば隠せる | このまま | このまま（2026-12-30） |
 | 14 | 自動の移動先が、少し右にある上の部品になることがある。移動先を指定すれば防げる | このまま | このまま（2026-12-30） |
 | 15 | 見本に出てこない機能（`LongPress`、`ScrollArea`、`Grid`、縦の `Slider`、トーストの `Replace` など）は、Unity での実装を確かめていない。プレビューでは試験している | 後で確認 | 後で確認（2026-12-30） |

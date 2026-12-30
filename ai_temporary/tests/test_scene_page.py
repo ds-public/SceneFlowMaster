@@ -313,6 +313,19 @@ def test_numbers_stay_in_range(board):
     assert board.element("TextSize")["min"] == 12 and "最小" in board.window.asked[-1][1] and panel.fields["min"].known == 12
 
 
+def test_list_items_fit_width(board):
+    page = board.open("TaskList")
+    page.canvas.choose(["Tasks"])
+    check = page.element_panel.fields["fitItems"]
+    assert check.text() == "項目の幅をリストに合わせる" and check.isEnabled() and check.isChecked()
+    for wanted in (False, True):
+        check.click()
+        assert board.element("Tasks")["fitItems"] is wanted
+    # 横に動かすリストでは使わない
+    board.fill(page.element_panel, direction="Horizontal")
+    assert not check.isEnabled()
+
+
 def test_wrong_ids_and_samples_are_refused(shop):
     page = shop.open("Shop")
     page.canvas.choose(["Goods"])

@@ -5344,6 +5344,10 @@
 					],
 					"default": "Fixed"
 				},
+				"fitItems": {
+					"type": "boolean",
+					"default": false
+				},
 				"edge": {
 					"type": "string",
 					"enum": [

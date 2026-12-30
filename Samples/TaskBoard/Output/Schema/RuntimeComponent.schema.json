@@ -4678,6 +4678,9 @@
 						"Shrink"
 					]
 				},
+				"fitItems": {
+					"type": "boolean"
+				},
 				"edge": {
 					"type": "string",
 					"enum": [
@@ -4930,6 +4933,7 @@
 				"padding",
 				"showScrollBar",
 				"sizeMode",
+				"fitItems",
 				"edge",
 				"sampleItems",
 				"data",

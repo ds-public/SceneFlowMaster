@@ -400,6 +400,8 @@ class ElementPanel(QWidget):
         if kind == "DropDown":
             self.build_options()
         if kind == "ListView":
+            # 横に動かすリストでは使わない
+            self.loaders.append(lambda element: self.fields["fitItems"].setEnabled(element["direction"] == "Vertical"))
             self.build_samples(element)
         return self.section.form.lines.rowCount() > 0
 

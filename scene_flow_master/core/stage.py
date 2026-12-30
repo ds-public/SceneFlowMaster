@@ -211,14 +211,19 @@ class Stage:
         move = -node.offset[0], node.size[1] - node.content[1] + node.offset[1]
         return layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, *move))
 
-    def _list_content(self, element):
-        """リストの (項目の大きさ, 内容の全体の大きさ)。ひな形がなければ None。"""
+    def _list_content(self, element, width=None):
+        """リストの (項目の大きさ, 内容の全体の大きさ)。ひな形がなければ None。
+
+        width はリストの幅。fitItems なら、列で等分して項目の幅とする。高さには影響しない。
+        """
         component = self.model.components.get(element["itemComponent"])
         if component is None:
             return None
         size = tuple(max(0.0, float(value)) for value in component.data["root"]["rect"]["sizeDelta"])
         left, bottom, right, top = (float(value) for value in element["padding"])
         gap, lines, count = [float(value) for value in element["spacing"]], element["columns"], len(element["sampleItems"])
+        if width is not None and element["fitItems"] and element["direction"] == "Vertical":
+            size = max(0.0, (width - left - right - (lines - 1) * gap[0]) / lines), size[1]
         rows = -(-count // lines)
         across, down = (min(lines, count), rows) if element["direction"] == "Vertical" else (rows, min(lines, count))
         return size, tuple(before + after + number * length + max(0, number - 1) * space for before, after, number, length, space in
@@ -235,7 +240,7 @@ class Stage:
     def _items(self, node, live, states):
         element = node.element
         node.content = node.size
-        found = self._list_content(element)
+        found = self._list_content(element, node.size[0])
         if not found:
             return
         component = self.model.components[element["itemComponent"]]

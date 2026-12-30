@@ -381,7 +381,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `format` | 表示の書式。`{value}` に値を入れる |
 | `memo` | 更新する時期や、条件 |
 
-**リスト**（`ListView`）: `itemComponent` をひな形として、項目の数だけ並べます。`direction` が `Vertical` なら縦に動かし、`columns` 列ごとに折り返します。`Horizontal` なら横に動かし、`columns` 行ごとに折り返します。`spacing` は間、`padding` は内側の余白です。項目の大きさは、ひな形の `root` の `sizeDelta` です。リストの大きさに合わせて伸ばしません。`sampleItems` は見本で、`values` のキーはひな形の `properties` の名前、`state` は `Normal`、`Selected`、`Disabled` です。`Disabled` の項目は、カーソルを合わせられますが、決められません。どの項目を `Disabled` と `Selected` にするかは `memo` に従います。
+**リスト**（`ListView`）: `itemComponent` をひな形として、項目の数だけ並べます。`direction` が `Vertical` なら縦に動かし、`columns` 列ごとに折り返します。`Horizontal` なら横に動かし、`columns` 行ごとに折り返します。`spacing` は間、`padding` は内側の余白です。項目の大きさは、ひな形の `root` の `sizeDelta` です。`fitItems` が `true` で、`direction` が `Vertical` なら、項目の幅だけを `(リストの幅 - padding の左右 - (columns - 1) × spacing の横) ÷ columns`（0 未満なら 0）に替え、中の部品を、その幅を親として配置し直します。リストの幅が変わるたびに計算します。`Horizontal` では `fitItems` を使いません。どちらでも、項目の内容に合わせてリストの幅を変えることはありません。`sampleItems` は見本で、`values` のキーはひな形の `properties` の名前、`state` は `Normal`、`Selected`、`Disabled` です。`Disabled` の項目は、カーソルを合わせられますが、決められません。どの項目を `Disabled` と `Selected` にするかは `memo` に従います。
 
 | `sizeMode` | リストの、動かす向きの大きさ |
 | --- | --- |

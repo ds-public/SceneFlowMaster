@@ -175,6 +175,7 @@
 					"padding": [0, 0, 0, 0],
 					"showScrollBar": true,
 					"sizeMode": "Fixed",
+					"fitItems": false,
 					"edge": "Loop",
 					"sampleItems": [
 						{ "values": { "icon": "Potion", "name": "傷薬", "price": 50 }, "state": "Normal" },
