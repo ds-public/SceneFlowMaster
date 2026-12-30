@@ -562,7 +562,7 @@ def test_bgm(tmp_path):
                                          D=screen(parts("A"), bgm=dict(mode="Stop", fade=1)))))
     steps = simulating.run(saving.load(root), simulating.read(script(IDLE, *[click("Go"), IDLE] * 3)))["steps"]
     assert [step["bgm"] for step in steps[::2]] == ["Song", "Song", "Song", None]
-    assert [sum(item["kind"] == "Bgm" for item in step["sounds"]) for step in steps] == [0, 0, 0, 0, 0, 1, 0]
+    assert [sum(item["kind"] == "Bgm" for item in step["sounds"]) for step in steps] == [1, 0, 0, 0, 0, 1, 0]
 
 
 def test_submit_sound_gives_way_to_play_se(tmp_path):

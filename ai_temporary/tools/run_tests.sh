@@ -9,6 +9,8 @@ for file in ai_temporary/tests/test_*.py; do
 	case $name in
 		test_operations | test_saving) whole=5 ;;
 		test_deploy) whole=2 ;;
+		test_preview) whole=3 ;;
+		test_window) whole=2 ;;
 		*) whole=1 ;;
 	esac
 	part=1

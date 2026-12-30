@@ -39,8 +39,9 @@ def run(project, script, output=None):
     size = rendering.area(project.model, script.get("size"))
     player = Player(project.model, size, script.get("start"), script.get("screen"))
     steps, errors = [], []
+    # 始めたときに鳴った BGM は、最初の手順に含める
+    sounds = log = 0
     for number, step in enumerate(script["steps"]):
-        sounds, log = len(player.sounds), len(player.log)
         player.choices = list(step.get("choose", ()))
         extra = {}
         try:
@@ -53,6 +54,7 @@ def run(project, script, output=None):
         steps.append(dict(step=number, do=step["do"], time=player.now / 1000) | extra | state(player) | dict(
             sounds=[item | dict(time=item["time"] / 1000) for item in player.sounds[sounds:]],
             actions=[item | dict(time=item["time"] / 1000) for item in player.log[log:]]))
+        sounds, log = len(player.sounds), len(player.log)
         if errors and errors[-1].code != "EXPECTATION_FAILED":
             break  # 続けても、意味のある結果にならない
     if errors:

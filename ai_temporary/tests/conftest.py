@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pytest
 
+# 画面を出さずに試験する。その場合の Qt は、文字の形を自分では見つけられない
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts"))
 # 別プロセスの `-m scene_flow_master` が、どの作業フォルダからでもこのツールを見つけられるようにする
 os.environ["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
 

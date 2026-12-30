@@ -147,6 +147,19 @@ class Painter:
             return None
         return tinted(fitted(self.open_image(name), size, fit, item["border"], RESIZE[item["filter"]]), rgba(tint))
 
+    def _once(self, key, make):
+        """作った画像を使い続ける。GUI は、同じ画像なら描き直さずに済む。"""
+        if key not in self._cache:
+            # 状態が少しずつ変わる間に、画像が増え続けないようにする
+            if len(self._cache) > 4000:
+                self._cache.clear()
+            self._cache[key] = make()
+        return self._cache[key]
+
+    def _sheet(self, size, color):
+        """1 色の画像。"""
+        return self._once(("sheet", size, color), lambda: Image.new("RGBA", size, color))
+
     # ---- 部品
 
     def picture(self, node):
@@ -154,13 +167,7 @@ class Painter:
         size = tuple(max(0, round(value)) for value in node.size)
         content = {key: value for key, value in node.element.items()
                    if key not in ("id", "memo", "rect", "children", "interactions", "navigation", "tweens", "data", "styleOverrides", "opacity")}
-        key = repr((size, node.look, content))
-        if key not in self._cache:
-            # 状態が少しずつ変わる間に、画像が増え続けないようにする
-            if len(self._cache) > 4000:
-                self._cache.clear()
-            self._cache[key] = self._paint(node.element, node.look, size)
-        return self._cache[key]
+        return self._once(repr((size, node.look, content)), lambda: self._paint(node.element, node.look, size))
 
     def _paint(self, element, shape, size):
         base = Image.new("RGBA", size, CLEAR)
@@ -335,7 +342,7 @@ class Painter:
         if shape["fit"] == "Frame":
             left, bottom, right, top = (float(value) for value in shape["padding"])
             size = round(node.size[0] + left + right), round(node.size[1] + bottom + top)
-            image = self._asset(shape["image"], size)
+            image = self._once(("cursor", shape["image"], size), lambda: self._asset(shape["image"], size))
             if image:
                 yield image, layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, -left, -bottom)), 1.0, (), ()
             return
@@ -357,10 +364,7 @@ class Painter:
 
     def fill(self, area, color, opacity=1.0):
         """画面の全体を覆う 1 色。"""
-        key = "fill", area, color
-        if key not in self._cache:
-            self._cache[key] = Image.new("RGBA", area, rgba(color))
-        return self._cache[key], layout.IDENTITY, opacity, (), ()
+        return self._sheet(tuple(area), rgba(color)), layout.IDENTITY, opacity, (), ()
 
     def popup(self, node, index, area):
         """開いたプルダウンの一覧。"""
@@ -369,7 +373,12 @@ class Painter:
         size, high = (round(node.size[0]), round(row * rows)), round(row)
         if min(*size, high) < 1:
             return
-        shape = node.look
+        key = "popup", size, repr((node.look, options)), index
+        base = self._once(key, lambda: self._list(node.look, options, index, top, rows, size, row))
+        yield base, layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, 0.0, float(bottom))), 1.0, (), ()
+
+    def _list(self, shape, options, index, top, rows, size, row):
+        high = round(row)
         base = self._box(size, (32, 32, 32, 255), CLEAR, 0, 0)
         base.alpha_composite(self._box(size, rgba(shape["background"]), CLEAR, 0, 0))
         image = self._asset(shape["image"], size, tint=shape["tint"])
@@ -382,7 +391,7 @@ class Painter:
             words = self._plain(options[top + line]["text"]), (INSET, 0, size[0] - 2 * INSET, high), 1
             stamp(base, self._written(Image.new("RGBA", (size[0], high), CLEAR), words, shape).image, 0, y)
         base.alpha_composite(self._box(size, CLEAR, rgba(shape["textColor"]), 1, 0))
-        yield base, layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, 0.0, float(bottom))), 1.0, (), ()
+        return base
 
     def items(self, stage, matrix=layout.IDENTITY, opacity=1.0, colors=()):
         """描く順の (画像, 行列, 不透明度, 切り抜き, 掛ける色)。行列は、画像の左下を原点とする。"""
@@ -414,9 +423,9 @@ class Painter:
             if used and whole > size + 0.01 and size >= 1 and node.size[1 - axis] >= BAR:
                 length, start = max(BAR, round(size * size / whole)), node.offset[axis] / whole * size
                 if axis == 0:
-                    yield Image.new("RGBA", (length, BAR), color), start, 0.0
+                    yield self._sheet((length, BAR), color), start, 0.0
                 else:
-                    yield Image.new("RGBA", (BAR, length), color), node.size[0] - BAR, size - start - length
+                    yield self._sheet((BAR, length), color), node.size[0] - BAR, size - start - length
 
     def image(self, area, items):
         """items を順に重ねた画像。"""

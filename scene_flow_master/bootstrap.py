@@ -6,9 +6,11 @@
 import json
 import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 MINIMUM = (3, 15)
 SHARED = ("numpy", "PIL", "jsonschema")
+ICON = Path(__file__).with_name("gui") / "scene_flow_master.png"
 
 
 def obstacle(modules):
@@ -37,8 +39,31 @@ def main():
     return run(sys.argv[1:])
 
 
+def taskbar():
+    """タスクバーで Python と別のアプリとして扱わせ、窓のアイコンを表示させる。窓を作る前に行わないと効かない。"""
+    if sys.platform == "win32":
+        import ctypes
+        # 失敗しても Python のアイコンになるだけなので、結果は確かめない
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p("SceneFlowMaster.Gui"))
+
+
 def gui_main():
     reason = obstacle(SHARED + ("PySide6",))
-    # 画面は実装計画の M6 から作る。それまでは、起動しない理由を示す
-    sys.stderr.write((reason or "画面はまだ実装されていません。sfm.bat を使ってください。") + "\n")
-    return 1
+    if reason:
+        sys.stderr.write(reason + "\n")
+        return 1
+    if "--check" in sys.argv:
+        # コンソールのない pythonw で起動する前に、起動できるかどうかだけを確かめる
+        return 0
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication
+    from .gui import start
+    from .gui.window import Window
+    taskbar()
+    app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(ICON)))
+    window = Window()
+    sys.excepthook = window.unexpected
+    if not start.begin(window, *sys.argv[1:2]):
+        return 0
+    return app.exec()

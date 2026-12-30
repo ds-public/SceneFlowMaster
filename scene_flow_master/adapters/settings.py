@@ -1,0 +1,96 @@
+"""個人設定。制作データや描画の結果に影響するものは含めない。
+
+コピー元: TileMapMaster tile_map_master/adapters/settings.py
+コミット: 9c6f68b
+変更点: 項目を、このツールで使うものにした。以前の保存先はないため、移す処理を除いた。
+"""
+
+import json
+
+from ..system_folder import system_folder
+from .files import replace
+
+RECENT = 10
+ZOOMS = (0, 1, 2, 3, 4)
+SPEEDS = (0.1, 0.25, 0.5, 1, 2, 4)
+
+
+def path():
+    return system_folder() / "Settings.json"
+
+
+def load():
+    """読めない、または壊れている場合は、既定の設定として扱う。"""
+    try:
+        data = json.loads(path().read_bytes())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(**items):
+    """保存できなくても編集は続けられるので、失敗は無視する。"""
+    try:
+        path().parent.mkdir(parents=True, exist_ok=True)
+        data = dict(type="Settings", formatVersion=1) | load() | items
+        replace(path(), json.dumps(data, ensure_ascii=False, indent="\t").encode() + b"\n")
+    except OSError:
+        pass
+
+
+def theme():
+    """選んである配色の名前。選んでいなければ None。"""
+    name = load().get("theme")
+    return name if name in ("light", "dark") else None
+
+
+def tips():
+    """部品の説明を表示するか。"""
+    return load().get("tips") is not False
+
+
+def zoom():
+    """プレビューの表示の大きさ。0 は「全体」。"""
+    found = load().get("previewZoom")
+    return found if type(found) is int and found in ZOOMS else 0
+
+
+def speed():
+    """プレビューの速さ。"""
+    found = load().get("previewSpeed")
+    return found if type(found) in (int, float) and found in SPEEDS else 1
+
+
+def sound():
+    """プレビューで音を鳴らすか。"""
+    return load().get("previewSound") is not False
+
+
+def same_branch():
+    """同じ分岐で、前と同じ行き先を自動で選ぶか。"""
+    return load().get("previewSameBranch") is True
+
+
+def manual_calls():
+    """RuntimeCall を、手動で完了させるか。"""
+    return load().get("previewManualCalls") is True
+
+
+def recent():
+    found = load().get("recentProjects", [])
+    return [item for item in found if isinstance(item, str)] if isinstance(found, list) else []
+
+
+def forget(root):
+    """最近開いたプロジェクトの一覧から除く。"""
+    save(recentProjects=[item for item in recent() if item.casefold() != str(root).casefold()])
+
+
+def remember(root):
+    root = str(root)
+    save(recentProjects=[root, *(item for item in recent() if item.casefold() != root.casefold())][:RECENT])
+
+
+def auto_open():
+    """最後に開いたプロジェクトを、起動したときに自動で開くか。"""
+    return load().get("autoOpen") is True
