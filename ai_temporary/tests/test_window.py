@@ -138,7 +138,12 @@ def test_begin_shows_reason_and_opens_file(window, tmp_path, monkeypatch):
 def test_scene_list_and_preview(window):
     texts = [window.scenes.item(i).text() for i in range(window.scenes.count())]
     assert texts[0].startswith("スクリーン: Title　タイトル") and "最初" in texts[0] and len(texts) == 6
-    assert window.picture.picture.width() == 384 and "試験" in window.windowTitle()
+    assert "試験" in window.windowTitle()
+    window.open_scene("Title")
+    page = window.tabs.currentWidget()
+    assert page.picture.picture.width() == 384 and window.selected() == "Title"
+    window.close_tab(1)
+    assert window.tabs.count() == 1
     window.select("Confirm")
     window.preview_scene()
     assert window.preview.isVisible() and window.preview.starts.currentData() == "Confirm" and window.preview.behind.isVisible()
@@ -211,7 +216,7 @@ def test_work_stops_and_resumes(window, qtbot):
     assert curtain.text.text() == "配置を直しています" and "経過" in curtain.detail.text() and curtain.size() == window.size()
     before = window.selected()
     QTest.keyClick(window.scenes, Qt.Key.Key_Down)
-    QTest.mouseClick(window.start_button, LEFT)
+    QTest.mouseClick(window.flow.play_button, LEFT)
     assert window.selected() == before and not window.preview.isVisible()
     assert edit(root, dict(op="SetScene", id="Shop", values=dict(name="AI の店")))["success"]
     window.check_outside()

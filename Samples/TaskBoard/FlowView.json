@@ -5,7 +5,7 @@
 		"Loading": { "position": [0, 0] },
 		"Main": { "position": [340, 0] },
 		"TaskList": { "position": [680, 0] },
-		"Preference": { "position": [680, -410] },
+		"Preference": { "position": [680, -498] },
 		"EditTask": { "position": [1020, 0] },
 		"Notice": { "position": [1020, -322] },
 		"ConfirmDelete": { "position": [1020, -556] }

@@ -243,7 +243,8 @@ def test_guide_lists_what_the_program_does(root):
 def test_ports_follow_the_order_of_elements(root):
     model = saving.load(root).model
     found = [(port.text, port.depth, [target for _, target in port.links], port.marks) for port in graph.ports(model, model.scenes["Title"])]
-    assert found == [("Start：押す", 0, [], []), ("データあり", 1, ["Confirm"], []), ("Yes", 2, ["Saved", "Shop"], []), ("データなし", 1, ["Shop"], []),
+    assert found == [("Start：押す", 0, [], []), ("データあり", 1, ["Confirm"], []), ("Yes", 2, ["Saved", "Shop"], []), ("No", 2, [], ["閉じるだけ"]),
+                     ("データなし", 1, ["Shop"], []),
                      ("（時間 30 秒）", 0, ["Shop"], [])]
     assert graph.overrides(model) == [] and [port.marks for port in graph.ports(model, model.scenes["Confirm"])] == [["閉じる"], ["閉じる"], ["閉じる No"]]
 

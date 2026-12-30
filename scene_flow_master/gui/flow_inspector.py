@@ -1,0 +1,451 @@
+"""フロー編集の右側。選んだシーンか、きっかけの内容を編集する。"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QHBoxLayout, QHeaderView, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ..application import flowing
+from ..core import graph
+from ..core.model import elements
+from .action_editor import ActionEditor
+from .fields import Check, Choice, Form, Line, Memo, Real, head
+from .scene_dialogs import id_problem
+from .tips import attach
+from .widgets import LABELS, plain, scene_label
+
+ROLE = Qt.ItemDataRole.UserRole
+EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行します", Timer="登場が終わってから、指定した時間が過ぎたときに実行します",
+                  Input="部品が使わなかった入力があったときに実行します", RuntimeEvent="読み込みの完了などを、ランタイムが知らせたときに実行します")
+HINT = ("ノードか端子を選ぶと、ここで内容を編集できます。\n\n"
+        "・端子の右端の丸から、ノードへドラッグ: 遷移を加える\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
+        "・線を選んで Delete: 遷移を消す\n・レイアウトを、スクリーンに重ねて放す: 使うレイアウトに加える\n"
+        "・ノードをダブルクリック: シーンを開く\n・ホイール: 拡大と縮小　・中ボタンのドラッグ: 移動\n・何もない所を右クリック: シーンや注釈を加える")
+
+
+def button(text, tip, action):
+    found = QPushButton(text, toolTip=tip)
+    found.clicked.connect(lambda: action())
+    return found
+
+
+def line(*widgets):
+    box = QWidget(objectName="group")
+    layout = QHBoxLayout(box)
+    layout.setContentsMargins(0, 0, 0, 0)
+    for widget in widgets:
+        layout.addWidget(widget)
+    return box
+
+
+class ScenePanel(QWidget):
+    """1 つのシーンの設定。desk は、編集の操作を受け付けるフロー編集の画面。"""
+
+    def __init__(self, desk):
+        super().__init__(objectName="group")
+        self.desk, self.scene, self.kind = desk, None, None
+        self.layout_box = QVBoxLayout(self)
+        self.layout_box.setContentsMargins(0, 0, 0, 0)
+        self.body = QWidget(objectName="group")
+        self.layout_box.addWidget(self.body)
+
+    @property
+    def document(self):
+        return self.desk.project.model.scenes[self.scene]
+
+    def show_scene(self, scene):
+        document = self.desk.project.model.scenes[scene]
+        if (scene, document.kind) != (self.scene, self.kind):
+            self.scene, self.kind = scene, document.kind
+            self.rebuild()
+        self.load()
+
+    def rebuild(self):
+        old, self.body = self.body, QWidget(objectName="group")
+        column = QVBoxLayout(self.body)
+        column.setContentsMargins(0, 0, 0, 0)
+        self.form = Form()
+        self.title = head("")
+        column.addWidget(self.title)
+        column.addWidget(self.form)
+        self.form.add("name", "表示名", Line("", lambda value: self.set("name", value, "表示名を変える"), "一覧とノードに示す名前です。日本語を使えます"))
+        self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "説明を変える"), "画面の目的や、条件による違いを、AI に伝えます"))
+        self.form.add("locked", "", Check("ロックする", False, self.lock, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
+        self.first_button = button("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))
+        column.addWidget(self.first_button)
+        column.addWidget(line(button("開く", "シーンの内容を、タブで開きます", lambda: self.desk.opened.emit(self.scene)),
+                              button("ID を変える", "ID を変え、参照している箇所もすべて直します", lambda: self.desk.rename_scene(self.scene)),
+                              button("複製", "同じ内容の、新しいシーンを作ります", lambda: self.desk.duplicate_scene(self.scene)),
+                              button("消す", "このシーンを消します。ほかから参照されていると、消せません", lambda: self.desk.delete_scene(self.scene))))
+        if self.kind == "Screen":
+            self._build_layouts(column)
+        if self.kind == "Dialog":
+            self._build_results(column)
+        if self.kind != "Toast":
+            self._build_starts(column)
+        column.addStretch(1)
+        self.layout_box.replaceWidget(old, self.body)
+        self.body.show()
+        old.hide()
+        old.deleteLater()
+        attach(self.body)
+
+    def load(self):
+        data = self.document.data
+        self.title.setText(f"{LABELS[self.kind]}　{self.scene}")
+        self.form.load(dict(name=data["name"], memo=data["memo"], locked=data["locked"]))
+        first = self.desk.project.model.project.data["startScreen"] == self.scene
+        self.first_button.setVisible(self.kind == "Screen")
+        self.first_button.setEnabled(not first)
+        self.first_button.setText("最初のスクリーンです" if first else "最初のスクリーンにする")
+        if self.kind == "Screen":
+            self._load_layouts(data)
+        if self.kind == "Dialog":
+            self._load_results(data)
+        if self.kind != "Toast":
+            self._load_starts()
+
+    def set(self, name, value, label):
+        return self.desk.apply([dict(op="SetScene", id=self.scene, values={name: value})], label)
+
+    def lock(self, on):
+        # 画面からは、確認せずにロックを外せる
+        return self.desk.apply([dict(op="Lock" if on else "Unlock", scene=self.scene)], "ロック" if on else "ロックの解除", confirm=True)
+
+    # ---- 使うレイアウト
+
+    def _build_layouts(self, column):
+        column.addWidget(head("使うレイアウト"))
+        self.layouts = QListWidget(toolTip="印を付けたものは、スクリーンと同時に表示します。付けていないものは、動作で開くまで表示しません")
+        self.layouts.setFixedHeight(96)
+        self.layouts.itemChanged.connect(self.initial_changed)
+        column.addWidget(self.layouts)
+        self.add_layout_button = QPushButton("加える", toolTip="このスクリーンで使うレイアウトを加えます")
+        self.layout_menu = QMenu(self)
+        self.layout_menu.aboutToShow.connect(self.fill_layouts)
+        self.add_layout_button.setMenu(self.layout_menu)
+        column.addWidget(line(self.add_layout_button, button("上へ", "一覧の中の順を、1 つ前にします", lambda: self.move_layout(-1)),
+                              button("下へ", "一覧の中の順を、1 つ後にします", lambda: self.move_layout(1)),
+                              button("外す", "選んだレイアウトを、このスクリーンで使わないようにします。上書きした動作も消えます", self.remove_layout)))
+
+    def _load_layouts(self, data):
+        row = self.layouts.currentRow()
+        self.layouts.blockSignals(True)
+        self.layouts.clear()
+        for use in data["layouts"]:
+            found = self.desk.project.model.scenes.get(use["layout"])
+            item = QListWidgetItem(scene_label(found) if found is not None else f"{use['layout']}（ありません）")
+            item.setData(ROLE, use["layout"])
+            item.setCheckState(Qt.CheckState.Checked if use["initial"] else Qt.CheckState.Unchecked)
+            self.layouts.addItem(item)
+        self.layouts.setCurrentRow(min(row, self.layouts.count() - 1))
+        self.layouts.blockSignals(False)
+
+    def fill_layouts(self):
+        self.layout_menu.clear()
+        used = {item["layout"] for item in self.document.data["layouts"]}
+        for id, item in sorted(self.desk.project.model.scenes.items()):
+            if item.kind == "Layout" and id not in used:
+                self.layout_menu.addAction(scene_label(item)).triggered.connect(lambda _, id=id: self.desk.add_layout(self.scene, id))
+        if self.layout_menu.isEmpty():
+            self.layout_menu.addAction("加えられるレイアウトがありません").setEnabled(False)
+
+    def initial_changed(self, item):
+        on = item.checkState() == Qt.CheckState.Checked
+        if not self.desk.apply([dict(op="SetScreenLayout", screen=self.scene, layout=item.data(ROLE), initial=on)], "レイアウトの初めの表示を変える"):
+            self.load()
+
+    def move_layout(self, step):
+        row = self.layouts.currentRow()
+        if row >= 0 and 0 <= row + step < self.layouts.count():
+            if self.desk.apply([dict(op="MoveScreenLayout", screen=self.scene, layout=self.layouts.item(row).data(ROLE), index=row + step)], "レイアウトの順を変える"):
+                self.layouts.setCurrentRow(row + step)
+
+    def remove_layout(self):
+        if item := self.layouts.currentItem():
+            self.desk.apply([dict(op="RemoveScreenLayout", screen=self.scene, layout=item.data(ROLE))], "使うレイアウトから外す")
+
+    # ---- ダイアログの結果
+
+    def _build_results(self, column):
+        column.addWidget(head("結果"))
+        self.results = QTableWidget(0, 2, toolTip="閉じるときに、開いた側へ伝える結果です。ID を変えると、使っている動作もすべて直します")
+        self.results.setHorizontalHeaderLabels(["ID", "表示名"])
+        self.results.verticalHeader().hide()
+        self.results.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.results.setFixedHeight(110)
+        self.results.cellChanged.connect(self.result_changed)
+        column.addWidget(self.results)
+        column.addWidget(line(button("加える", "結果を加えます", self.add_result), button("消す", "選んだ結果を消します。使っている動作があると、消せません", self.remove_result)))
+        self.cancel = Choice([], None, self.set_cancel, "キャンセルの入力で閉じるときの結果です")
+        form = Form()
+        form.add("cancel", "キャンセル", self.cancel)
+        column.addWidget(form)
+
+    def _load_results(self, data):
+        self.results.blockSignals(True)
+        self.results.setRowCount(len(data["results"]))
+        for row, item in enumerate(data["results"]):
+            for column, text in enumerate((item["id"], item["name"])):
+                self.results.setItem(row, column, QTableWidgetItem(text))
+        self.results.blockSignals(False)
+        self.cancel.clear()
+        for value, label in [(None, "閉じない"), *((item["id"], item["name"] or item["id"]) for item in data["results"])]:
+            self.cancel.addItem(label, value)
+        self.cancel.count_known = self.cancel.count()
+        self.cancel.load(data["cancelResult"])
+
+    def saved_results(self):
+        return [{key: value for key, value in item.items() if key == "id" or value} for item in self.document.data["results"]]
+
+    def result_changed(self, row, column):
+        items, text = self.saved_results(), self.results.item(row, column).text()
+        before = items[row]["id"]
+        if column == 1:
+            items[row] = dict(id=before) | (dict(name=text[:100]) if text else {})
+            done = self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果の表示名を変える")
+        elif reason := id_problem(text, [item["id"] for index, item in enumerate(items) if index != row], "結果"):
+            done = False
+            self.desk.tell(reason)
+        elif text == before:
+            done = True
+        else:
+            items[row]["id"] = text
+            done = self.desk.apply(flowing.set_results(self.desk.project, self.scene, items, (before, text)), "結果の ID を変える")
+        if not done:
+            self.load()
+
+    def add_result(self, id=None, name=""):
+        items = [*self.saved_results(), dict(id=id or flowing.counted("Result", [item["id"] for item in self.document.data["results"]])) | (dict(name=name) if name else {})]
+        return self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を加える")
+
+    def remove_result(self):
+        row = self.results.currentRow()
+        if row < 0:
+            return
+        items = self.saved_results()
+        used = flowing.result_used(self.desk.project, self.scene, items[row]["id"])
+        if used:
+            self.desk.tell(f"結果 {items[row]['id']} は、{used} か所の動作で使われているため、消せません。")
+            return
+        del items[row]
+        self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を消す")
+
+    def set_cancel(self, value):
+        return self.desk.apply(flowing.set_results(self.desk.project, self.scene, self.saved_results(), cancel=value), "キャンセルの結果を変える")
+
+    # ---- きっかけ
+
+    def _build_starts(self, column):
+        column.addWidget(head("きっかけ"))
+        self.starts = QListWidget(toolTip="押すと、動作の並びを編集できます")
+        self.starts.setMinimumHeight(110)
+        self.starts.itemClicked.connect(self.pick_start)
+        self.starts.itemActivated.connect(self.pick_start)
+        column.addWidget(self.starts, 1)
+        self.start_button = QPushButton("きっかけを加える", toolTip="部品の操作か、シーンの出来事に、動作の並びを加えます")
+        self.start_menu = QMenu(self)
+        self.start_menu.aboutToShow.connect(self.fill_starts)
+        self.start_button.setMenu(self.start_menu)
+        column.addWidget(line(self.start_button, button("部品を加える", "ボタンなど、動作の起点になる部品を、仮の位置に加えます", lambda: self.desk.add_part(self.scene))))
+
+    def _load_starts(self):
+        from .flow_view import port_key
+        self.starts.clear()
+        for port in graph.ports(self.desk.project.model, self.document):
+            if port.depth == 0:
+                item = QListWidgetItem(port.text + ("　（動作なし）" if port.empty else ""))
+                item.setData(ROLE, (port_key(port),))
+                self.starts.addItem(item)
+
+    def pick_start(self, item):
+        self.desk.pick_port(self.scene, item.data(ROLE)[0])
+
+    def fill_starts(self):
+        self.start_menu.clear()
+        project = self.desk.project
+        for event in flowing.events(project, self.scene, None):
+            entry = self.start_menu.addAction(graph.EVENTS[event] + ("（シーン）"))
+            entry.setToolTip(EVENT_TIPS[event])
+            entry.triggered.connect(lambda _, event=event: self.desk.add_start(self.scene, None, event))
+        self.start_menu.addSeparator()
+        for _, element in elements(self.document):
+            names = flowing.events(project, self.scene, element["id"])
+            if names:
+                menu = self.start_menu.addMenu(element["id"] + (f"　{element['name']}" if element["name"] else ""))
+                for event in names:
+                    menu.addAction(graph.EVENTS.get(event, event)).triggered.connect(
+                        lambda _, id=element["id"], event=event: self.desk.add_start(self.scene, id, event))
+        attach(self.start_menu)
+
+
+class StartPanel(QWidget):
+    """1 つのきっかけと、その動作の並び。"""
+
+    def __init__(self, desk):
+        super().__init__(objectName="group")
+        self.desk, self.scene, self.port, self.screen, self.key = desk, None, None, None, None
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        self.title = head("")
+        column.addWidget(line(self.title, button("シーンの設定へ", "このきっかけのあるシーンの設定に戻ります", lambda: self.desk.pick_node(self.scene))))
+        self.note = plain(objectName="weak")
+        column.addWidget(self.note)
+        self.form = Form()
+        self.room = QVBoxLayout()
+        self.room.addWidget(self.form)
+        column.addLayout(self.room)
+        self.actions_title = head("動作")
+        column.addWidget(self.actions_title)
+        self.editor = ActionEditor(self.store)
+        column.addWidget(self.editor, 1)
+        self.delete_button = button("このきっかけを消す", "きっかけと、その動作の並びを消します", self.delete)
+        column.addWidget(self.delete_button)
+
+    @property
+    def place(self):
+        return flowing.place_of(self.scene, self.port, self.screen)
+
+    def show_port(self, scene, port, screen=None, spot=None):
+        """spot は、選ぶ動作の場所。省くと、今の選択を保つ。"""
+        project = self.desk.project
+        same = self.port is not None and (scene, port.element, port.event, port.start) == (self.scene, self.port.element, self.port.event, self.port.start)
+        self.scene, self.port, self.screen = scene, port, screen
+        self.title.setText(f"{scene}　{port.text}")
+        found = flowing.start(project, self.place) if port.start else None
+        used = flowing.using(project, scene) if found and project.model.scenes[scene].kind == "Layout" else []
+        changed = flowing.overriding(project, scene, port.start) if used else []
+        self._show_form(found, used, changed)
+        fixed = port.fixed == "cancel"
+        self.note.setText("キャンセルの入力で閉じるときの動作です。結果は、ダイアログの設定で変えられます。" if fixed else
+                          "タブを選ぶと、対応するレイアウトを開きます。ほかの動作は、きっかけに加えられます。" if port.fixed == "tab" else
+                          f"スクリーン {screen} だけで使う動作です。" if screen else "")
+        self.note.setVisible(bool(self.note.text()))
+        for widget in (self.editor, self.actions_title):
+            widget.setVisible(port.fixed is None)
+        self.delete_button.setVisible(found is not None and screen is None)
+        if port.fixed is None:
+            holder = "Screen" if screen else project.model.scenes[scene].kind
+            path = spot if spot is not None else None if same else self._first_spot()
+            self.editor.owner = scene
+            self.editor.show_actions(project, holder, flowing.actions(project, self.place), path)
+
+    def _first_spot(self):
+        """分岐や結果の端子を選んだときは、その行を選ぶ。"""
+        path = self.port.path
+        return path[:-1] if path and path[-1] == "actions" else path
+
+    def _show_form(self, found, used, changed):
+        port, project = self.port, self.desk.project
+        values = {}
+        if port.fixed == "tab":
+            element = next(item for _, item in elements(project.model.scenes[self.scene]) if item["id"] == port.element)
+            values["layout"] = element["layout"]
+        elif found:
+            values = dict(id=found["id"], memo=found.get("memo", ""))
+            values |= {name: found.get(name, default) for name, default in
+                       dict(Timer=dict(seconds=0, repeat=False), Input=dict(input=""), RuntimeEvent=dict(name="")).get(found["event"], {}).items()} \
+                if port.element is None else {}
+            if used:
+                values = dict(screen=self.screen) | (values if self.screen is None else {})
+        key = self.scene, port.element, port.event, self.screen, port.fixed, repr(used), repr(changed), tuple(values), repr(sorted(project.model.project.data["inputs"])) \
+            , repr([id for id, item in project.model.scenes.items() if item.kind == "Layout"])
+        if key == self.key:
+            self.form.load(values)
+            return
+        self.key = key
+        old, self.form = self.form, Form()
+        self._build_form(values, used, changed)
+        self.room.replaceWidget(old, self.form)
+        self.form.show()
+        old.hide()
+        old.deleteLater()
+        attach(self.form)
+
+    def _build_form(self, values, used, changed):
+        form, model = self.form, self.desk.project.model
+        if "layout" in values:
+            found = [(None, "なし"), *((id, scene_label(item)) for id, item in sorted(model.scenes.items()) if item.kind == "Layout")]
+            form.add("layout", "開くレイアウト", Choice(found, values["layout"], self.set_layout, "このタブを選んだときに開くレイアウトです"))
+            return
+        if used:
+            found = [(None, "共通の動作"), *((id, f"{id} だけの動作" + ("" if id in changed else "（共通と同じ）")) for id in used)]
+            form.add("screen", "編集する動作", Choice(found, self.screen, self.set_screen, "レイアウトを使うスクリーンごとに、動作を変えられます。変えていないスクリーンは、共通の動作を使います"))
+            if self.screen in changed:
+                form.lines.addRow(button("共通の動作に戻す", f"{self.screen} だけの動作を捨て、共通の動作を使います", self.reset))
+        if "id" not in values:
+            return
+        form.add("id", "ID", Line(values["id"], self.rename, "きっかけの ID です。スクリーンごとの上書きに使います", most=64))
+        if "seconds" in values:
+            form.add("seconds", "時間", Real(0, 86400, values["seconds"], lambda value: self.set("seconds", value), 0.5, "登場が終わってから、実行するまでの時間です", " 秒"))
+            form.add("repeat", "", Check("繰り返す", values["repeat"], lambda value: self.set("repeat", value), "同じ間隔で、何度も実行します"))
+        if "input" in values:
+            found = [(id, f"{id}　{item['name']}" if item["name"] else id) for id, item in model.project.data["inputs"].items()]
+            form.add("input", "入力", Choice(found, values["input"], lambda value: self.set("input", value), "この入力があったときに実行します"))
+        if "name" in values:
+            form.add("name", "通知の名前", Line(values["name"], lambda value: self.set("name", value) if value.strip() else False, "ランタイムが知らせる、通知の名前です"))
+        form.add("memo", "説明", Memo(values["memo"], lambda value: self.set("memo", value), "起きる条件などを、AI に伝えます"))
+
+    # ---- 書き換え
+
+    def store(self, items, label):
+        project = self.desk.project
+        return self.desk.apply(flowing.store_listed(project, self.place, items), label)
+
+    def set(self, name, value):
+        found = flowing.start(self.desk.project, self.place)
+        return self.desk.apply([flowing.set_start(self.place, found | {name: value})], "きっかけの設定を変える")
+
+    def rename(self, to):
+        project = self.desk.project
+        model = project.model.scenes[self.scene]
+        used = [item["id"] for _, element in elements(model) for item in element.get("interactions", ())] + [item["id"] for item in model.data["triggers"]]
+        reason = id_problem(to, [name for name in used if name != self.port.start], "きっかけ")
+        if reason:
+            self.desk.tell(reason)
+            return False
+        return self.desk.apply(flowing.rename_start(project, self.place, to), "きっかけの ID を変える", follow=(self.scene, self.port.start, to))
+
+    def set_layout(self, value):
+        return self.desk.apply(flowing.set_tab(self.desk.project, self.scene, self.port.element, value), "タブで開くレイアウトを変える")
+
+    def set_screen(self, value):
+        self.show_port(self.scene, self.port, value, ())
+        return True
+
+    def reset(self):
+        self.desk.apply([dict(op="SetScreenLayout", screen=self.screen, layout=self.scene, overrides={self.port.start: None})], "上書きをやめる")
+
+    def delete(self):
+        self.desk.apply(flowing.delete_start(self.place), "きっかけを消す")
+
+
+class Inspector(QScrollArea):
+    def __init__(self, desk):
+        super().__init__(widgetResizable=True)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setMinimumWidth(330)
+        body = QWidget(objectName="panel")
+        column = QVBoxLayout(body)
+        self.hint = QLabel(HINT, wordWrap=True, alignment=Qt.AlignmentFlag.AlignTop)
+        self.scene_panel, self.start_panel = ScenePanel(desk), StartPanel(desk)
+        for widget in (self.hint, self.scene_panel, self.start_panel):
+            column.addWidget(widget)
+        self.setWidget(body)
+        self.show_nothing()
+
+    def _only(self, shown):
+        for widget in (self.hint, self.scene_panel, self.start_panel):
+            widget.setVisible(widget is shown)
+
+    def show_nothing(self, text=HINT):
+        self.hint.setText(text)
+        self._only(self.hint)
+
+    def show_scene(self, id):
+        self.scene_panel.show_scene(id)
+        self._only(self.scene_panel)
+
+    def show_port(self, scene, port, screen=None, spot=None):
+        self.start_panel.show_port(scene, port, screen, spot)
+        self._only(self.start_panel)

@@ -1,0 +1,167 @@
+"""シーン、部品、注釈を加えるときと、ID を変えるときの、小さな入力の画面。"""
+
+from PySide6.QtWidgets import QComboBox, QDialogButtonBox, QFormLayout, QLineEdit, QPlainTextEdit
+
+from ..application import flowing
+from ..core.ids import check_id
+from ..core.problem import Problem
+from .tips import Dialog
+from .widgets import LABELS, plain
+
+PARTS = dict(Button="ボタン", TabButton="タブボタン", CheckBox="チェックボックス", RadioButton="ラジオボタン", Slider="スライダー", TextInput="文字の入力欄",
+             DropDown="プルダウン", ListView="リストビュー")
+
+
+class Asking(Dialog):
+    """入力の誤りを、その場で示す。誤りがある間は決められない。"""
+
+    def __init__(self, parent, title, accept="OK"):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(440)
+        self.form = QFormLayout(self)
+        self.notice = plain(objectName="warning")
+        self.buttons = QDialogButtonBox()
+        self.accept_button = self.buttons.addButton(accept, QDialogButtonBox.ButtonRole.AcceptRole)
+        self.buttons.addButton("キャンセル", QDialogButtonBox.ButtonRole.RejectRole)
+        self.buttons.accepted.connect(self.finish)
+        self.buttons.rejected.connect(self.reject)
+
+    def close_form(self):
+        self.form.addRow(self.notice)
+        self.form.addRow(self.buttons)
+        self.check()
+
+    def problem(self):
+        """決められない理由。なければ空とする。"""
+        return ""
+
+    def check(self, *_):
+        text = self.problem()
+        self.notice.setText(text)
+        self.accept_button.setEnabled(not text)
+
+    def finish(self):
+        if not self.problem():
+            self.accept()
+
+
+def id_problem(text, used, label):
+    """ID として使えない理由。"""
+    if not text:
+        return "ID を入力してください。半角英数字、_、- を使えます"
+    try:
+        check_id(text)
+    except Problem as exc:
+        return exc.message
+    if text.upper() in ("AUTO", "NONE"):
+        return f"{text} は予約されているため使えません。"
+    same = next((name for name in used if name.casefold() == text.casefold()), None)
+    return f"{label} {same} がすでに存在します。" if same is not None else ""
+
+
+class NameDialog(Asking):
+    """ID を 1 つ入力する。"""
+
+    def __init__(self, parent, title, label, text, used, note=""):
+        super().__init__(parent, title, "決定")
+        self.used, self.label = used, label
+        self.line = QLineEdit(text, maxLength=64, toolTip="半角英数字、_、- の 1〜64 文字です")
+        self.line.textChanged.connect(self.check)
+        self.form.addRow("ID", self.line)
+        if note:
+            self.form.addRow(plain(note, objectName="weak"))
+        self.close_form()
+        self.line.selectAll()
+
+    def problem(self):
+        return id_problem(self.line.text(), self.used, self.label)
+
+    @property
+    def result_id(self):
+        return self.line.text()
+
+
+class SceneDialog(Asking):
+    """新しいシーンの、種類と ID と表示名。"""
+
+    def __init__(self, parent, project, kind, fixed=False):
+        super().__init__(parent, "シーンを加える", "加える")
+        self.project = project
+        self.kinds = QComboBox(toolTip="画面の種類です。後から変えられません")
+        for value, label in LABELS.items():
+            self.kinds.addItem(label, value)
+        self.kinds.setCurrentIndex(self.kinds.findData(kind))
+        self.kinds.setEnabled(not fixed)
+        self.line = QLineEdit(flowing.new_scene_id(project, kind), maxLength=64, toolTip="ファイルの名前にも使います。半角英数字、_、- の 1〜64 文字です")
+        self.name = QLineEdit(maxLength=100, toolTip="一覧とノードに示す名前です。日本語を使えます。空でもかまいません")
+        self.line.textChanged.connect(self.check)
+        self.kinds.activated.connect(self.renew)
+        for label, widget in (("種類", self.kinds), ("ID", self.line), ("表示名", self.name)):
+            self.form.addRow(label, widget)
+        self.close_form()
+        self.line.selectAll()
+        self.line.setFocus()
+
+    def renew(self):
+        if not self.line.isModified():
+            self.line.setText(flowing.new_scene_id(self.project, self.kinds.currentData()))
+
+    def problem(self):
+        return id_problem(self.line.text(), self.project.model.scenes, "シーン")
+
+    @property
+    def answer(self):
+        return self.kinds.currentData(), self.line.text(), self.name.text()
+
+
+class PartDialog(Asking):
+    """動作の起点になる部品の、種類と ID と文。"""
+
+    def __init__(self, parent, project, scene):
+        super().__init__(parent, "部品を加える", "加える")
+        self.project = project
+        self.used = [element["id"] for _, element in flowing.elements(project.model.scenes[scene])]
+        self.kinds = QComboBox(toolTip="部品の種類です。動作を持つ種類だけを選べます")
+        for value, label in PARTS.items():
+            self.kinds.addItem(label, value)
+        self.line = QLineEdit(maxLength=64, toolTip="このシーンの中で、重ならないようにします。半角英数字、_、- の 1〜64 文字です")
+        self.text = QLineEdit(maxLength=100, toolTip="ボタンなどに示す文です。文のない部品では、表示名にします")
+        self.item = QComboBox(toolTip="リストビューの項目として並べる、再利用する部品です")
+        self.item.addItems(sorted(project.model.components))
+        self.line.textChanged.connect(self.check)
+        self.kinds.activated.connect(self.check)
+        for label, widget in (("種類", self.kinds), ("ID", self.line), ("文", self.text), ("項目の部品", self.item)):
+            self.form.addRow(label, widget)
+        self.form.addRow(plain("仮の位置に置きます。位置と見た目は、後でシーン編集で決めます。", objectName="weak"))
+        self.close_form()
+        self.line.setFocus()
+
+    def problem(self):
+        listed = self.kinds.currentData() == "ListView"
+        self.form.setRowVisible(self.item, listed)
+        if listed and not self.item.count():
+            return "リストビューには、項目に使う再利用する部品が必要です"
+        return id_problem(self.line.text(), self.used, "部品")
+
+    @property
+    def answer(self):
+        listed = self.kinds.currentData() == "ListView"
+        return self.kinds.currentData(), self.line.text(), self.text.text(), self.item.currentText() if listed else None
+
+
+class NoteDialog(Asking):
+    def __init__(self, parent, text=""):
+        super().__init__(parent, "注釈", "決定")
+        self.text = QPlainTextEdit(text, toolTip="フロー編集にだけ示すメモです。指示書には出力しません", tabChangesFocus=True)
+        self.text.textChanged.connect(self.check)
+        self.form.addRow(self.text)
+        self.close_form()
+
+    def problem(self):
+        size = len(self.text.toPlainText())
+        return "文を入力してください" if not self.text.toPlainText().strip() else "4,000 文字までにしてください" if size > 4000 else ""
+
+    @property
+    def answer(self):
+        return self.text.toPlainText()

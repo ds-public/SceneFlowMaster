@@ -26,6 +26,14 @@ def listing(root, warnings):
     return dict(autosaves=[dict(id=item["id"], createdAt=item["createdAt"], baseChanged=item["baseRevision"] != revision) for item in items])
 
 
+def restored(project, token):
+    """退避したデータを、未保存の変更として加えた project。"""
+    files = autosaves.read(project.root, token)[1]
+    documents = {document.file for document in project.model.documents()}
+    changes = {file: data for file, data in files.items() if data != project.bytes(file)}
+    return project.edited(changes | {file: None for file in documents - files.keys() if file in project.files})
+
+
 def recover(root, token, warnings, message="", dry_run=False, confirm=False, strict=False, expected=None, checkpoint=lambda phase: None):
     """退避したデータを保存し、退避をすべて片付ける。保存の履歴に残るので、元に戻せる。"""
     with loaded(root, dry_run, expected, checkpoint) as project:

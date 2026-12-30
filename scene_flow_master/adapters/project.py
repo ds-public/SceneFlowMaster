@@ -56,12 +56,14 @@ class Project:
 
     changes は、まだ書き込んでいない変更（パスと内容。削除は None）で、ファイルより優先する。
     base は、変更前に読み込んだもの。内容が同じ文書は、検査し直さずに使う。
+    fixed なら、変更していないファイルを読まずに、base の内容をそのまま使う。画面での編集中に、ほかのソフトウェアが
+    変えた内容が混ざらないようにする。
     """
 
-    def __init__(self, root, changes=None, base=None):
+    def __init__(self, root, changes=None, base=None, fixed=False):
         self.root = Path(root)
-        self.changes, self.base = changes or {}, base
-        self.problems, self.unknown, self.files, self._raw, self._documents = [], [], {}, {}, {}
+        self.changes, self.base, self.fixed = changes or {}, base, fixed
+        self.problems, self.unknown, self.files, self._raw, self._documents, self._text = [], [], {}, {}, {}, {}
         schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Component", *SHARED.values())}
         self.model = Model(self._read(project_file(root), "SceneFlowProject"), schemas=schemas)
         for name, kind in SHARED.items():
@@ -73,20 +75,29 @@ class Project:
             raise Problems(self.problems)
         self._unused_files()
         self.revision = revision(self.files)
-        # シーンのほかがすべて同じなら、変更前に作った素材と、シーンごとの結果を引き継ぐ
-        self.shared = revision({file: value for file, value in self.files.items() if not file.startswith("Scenes/")})
+        # シーンのほかがすべて同じなら、変更前に作った素材と、シーンごとの結果を引き継ぐ。フロー編集の配置は、見た目に関わらない
+        self.shared = revision({file: value for file, value in self.files.items() if not file.startswith("Scenes/") and file != "FlowView.json"})
         same = base is not None and base.shared == self.shared
         self.painter, self.looked = (base.painter, base.looked) if same else (None, {})
         self.base = None
 
     def bytes(self, file):
         """変更を反映した内容。なければ None。"""
-        return self.changes[file] if file in self.changes else content(self.root / file)
+        if file in self.changes:
+            return self.changes[file]
+        return self._text[file] if file in self._text else content(self.root / file)
+
+    def _kept(self, file):
+        """読み直さずに、base の内容を使うか。"""
+        return self.fixed and self.changes.get(file, KeyError) is self.base.changes.get(file, KeyError)
 
     def _names(self, folder):
         """フォルダの直下の (名前, ファイルかどうか) を、名前の順に返す。"""
-        place = self.root / folder
-        found = {path.name: path.is_file() for path in place.iterdir()} if place.is_dir() else {}
+        if self.fixed:
+            found = {name: True for file in self.base._documents if file.rpartition("/")[0] == folder and (name := file.rpartition("/")[2])}
+        else:
+            place = self.root / folder
+            found = {path.name: path.is_file() for path in place.iterdir()} if place.is_dir() else {}
         for file, data in self.changes.items():
             parent, _, name = file.rpartition("/")
             if parent == folder:
@@ -97,6 +108,12 @@ class Project:
 
     def _read(self, file, kind, id=None, missing=None):
         """検査を通った文書。問題があれば記録して None を返す。"""
+        if self._kept(file) and file in self.base._documents:
+            for table, old in ((self._raw, self.base._raw), (self._documents, self.base._documents), (self._text, self.base._text),
+                               (self.files, self.base.files)):
+                if file in old:
+                    table[file] = old[file]
+            return self._documents[file]
         try:
             raw = self.bytes(file)
         except OSError as exc:
@@ -105,7 +122,7 @@ class Project:
         if raw is None:
             data = missing
         else:
-            self.files[file] = digest(raw)
+            self.files[file], self._text[file] = digest(raw), raw
             if self.base and self.base.files.get(file) == self.files[file]:
                 self._raw[file], self._documents[file] = self.base._raw[file], self.base._documents[file]
                 return self._documents[file]
@@ -139,6 +156,9 @@ class Project:
     def _unused_files(self):
         """読まなかった JSON と、登録していない素材を探す。素材の内容も照合値に含める。"""
         used = {self.model.project.file, *SHARED}
+        if self.fixed:
+            self._fixed_files()
+            return
         self.unknown += [path.name for path in sorted(self.root.glob("*.json")) if path.name not in used]
         if (scenes := self.root / "Scenes").is_dir():
             self.unknown += [f"Scenes/{path.name}" + "/" * path.is_dir() for path in sorted(scenes.iterdir())
@@ -155,6 +175,21 @@ class Project:
             file = path.relative_to(self.root).as_posix()
             if path.is_file() and file not in known and self.changes.get(file, b"") is not None:
                 self.unknown.append(file)
+
+    def _fixed_files(self):
+        """編集中の、素材の照合値と、使わないファイルの一覧。"""
+        known, before = asset_paths(self.model.assets.data), asset_paths(self.base.model.assets.data)
+        for file in sorted(known):
+            if self._kept(file) and file in before:
+                if file in self.base.files:
+                    self.files[file] = self.base.files[file]
+            elif (raw := self.bytes(file)) is not None:
+                self.files[file] = digest(raw)
+        self.unknown = sorted({*self.base.unknown, *(before & self.base.files.keys())} - known)
+
+    def edited(self, changes):
+        """この内容に、さらに変更を加えたもの。ファイルは読まない。"""
+        return Project(self.root, self.changes | changes, self, True)
 
     def saved(self, document):
         """保存する形の内容。既定値と同じ項目を省く。"""

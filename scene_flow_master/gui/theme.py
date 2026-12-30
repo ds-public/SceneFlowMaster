@@ -49,7 +49,7 @@ QScrollBar::handle:hover { background:$accent; }
 QScrollBar::add-line, QScrollBar::sub-line { width:0; height:0; }
 QScrollBar::add-page, QScrollBar::sub-page { background:transparent; }
 QWidget:disabled { color:$weak; }
-QWidget#panel, QWidget#bar, QWidget#row, QWidget#panel QLabel, QWidget#panel QCheckBox { background:$panel; }
+QWidget#panel, QWidget#bar, QWidget#row, QWidget#group, QWidget#panel QLabel, QWidget#panel QCheckBox { background:$panel; }
 QWidget#panel { border-radius:6px; }
 QLabel { padding:2px; }
 QLabel#title { color:$title; font-weight:600; }
@@ -71,7 +71,12 @@ QPushButton:checked, QTabBar::tab:selected { background:$checked; border-color:$
 QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color:$accent; }
 QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
     color:$off_text; background:$off; border-color:$off_edge; }
-QListView, QListWidget { background:$field; border:1px solid $off_edge; }
+QListView, QListWidget, QTreeWidget, QTableWidget { background:$field; border:1px solid $off_edge; }
+QListView::indicator { width:13px; height:13px; border:1px solid $check_edge; border-radius:2px; background:$field; }
+QListView::indicator:checked { background:$selected; image:url("$check"); }
+QTreeWidget::item { padding:2px; }
+QTreeWidget::item:selected, QTableWidget::item:selected { background:$selected; color:$selected_text; }
+QHeaderView::section { background:$button; border:1px solid $button_edge; padding:2px; }
 QListView::item { padding:3px; }
 QListView::item:selected { background:$selected; color:$selected_text; }
 QToolTip { background:$tip; color:$notice; border:1px solid $button_edge; }

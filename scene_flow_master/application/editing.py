@@ -52,8 +52,10 @@ class Key(str):
 
 
 class Edit:
-    def __init__(self, project):
-        self.project = project
+    """project を書き換える。fixed なら、書き換えた結果を作るときに、ファイルを読み直さない。"""
+
+    def __init__(self, project, fixed=False):
+        self.project, self.fixed = project, fixed
         old = project.model
 
         def copied(document):
@@ -243,6 +245,8 @@ class Edit:
         found, result, known = [], {}, set()
         for document in self.model.documents():
             known.add(document.file)
+            if document.data == self.project._raw.get(document.file):
+                continue
             if json_io.check(document.kind, document.data, found.append, **document.place):
                 data = json_io.canonical(document.kind, document.data)
                 if data != self.project._raw.get(document.file):
@@ -262,7 +266,9 @@ class Edit:
     def finish(self):
         """(書き込む内容, 変更後のプロジェクト) を返す。"""
         changes = self.changes()
-        return changes, Project(self.project.root, changes, self.project) if changes else self.project
+        if not changes:
+            return changes, self.project
+        return changes, self.project.edited(changes) if self.fixed else Project(self.project.root, changes, self.project)
 
 
 def _objects(value, path=()):

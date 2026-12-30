@@ -1,0 +1,554 @@
+"""フロー編集の画面。キャンバス、シーンの一覧、右側の編集、検証の一覧をつなぐ。
+
+documents/05-GuiSpecification.md 第 2 章。編集は、すべて操作列に直して host に渡す。
+"""
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QCursor, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
+
+from ..application import flowing
+from ..application.rendering import Scenery
+from ..core.problem import Problem, Problems
+from . import theme
+from .compositor import converted
+from .flow_inspector import Inspector, button
+from .flow_view import EdgeItem, FlowView, NodeItem, NoteItem, port_key
+from .problem_list import ProblemList
+from .scene_dialogs import NameDialog, NoteDialog, PartDialog, SceneDialog
+from .tips import attach
+from .widgets import LABELS, panel, scene_label
+
+ROLE = Qt.ItemDataRole.UserRole
+NOTE_SIZE = 240, 80
+
+
+class FlowPage(QWidget):
+    # 開くシーン
+    opened = Signal(str)
+    preview_wanted = Signal(str)
+
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.pictures, self.picture_keys = {}, {}
+        # 表示の途中で、選択の変化を知らせ合わないようにする
+        self.quiet = False
+        self.fitted = False
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 4, 0, 0)
+        column.addLayout(self._build_tools())
+        self.view = FlowView()
+        self.inspector = Inspector(self)
+        self.problems = ProblemList()
+        self.problems.located.connect(self.locate_problem)
+        middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
+        middle.addWidget(self.view)
+        middle.addWidget(self.problems)
+        middle.setStretchFactor(0, 1)
+        middle.setSizes([560, 130])
+        whole = QSplitter(childrenCollapsible=False)
+        whole.addWidget(self._build_list())
+        whole.addWidget(middle)
+        whole.addWidget(self.inspector)
+        whole.setStretchFactor(1, 1)
+        whole.setSizes([220, 700, 360])
+        column.addWidget(whole, 1)
+        view = self.view
+        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.linked, self.connect_to), (view.dropped, self.connect_new),
+                               (view.layout_dropped, self.add_layout), (view.delete_wanted, self.delete_chosen), (view.note_moved, self.move_note),
+                               (view.note_opened, self.edit_note), (view.menu_wanted, self.show_menu), (view.opened, self.opened.emit)):
+            signal.connect(action)
+        # 縮小した画面は、見えているものから 1 つずつ描く
+        self.painter = QTimer(self, interval=0)
+        self.painter.timeout.connect(self.draw_next)
+
+    # ---- 組み立て
+
+    def _build_tools(self):
+        line = QHBoxLayout()
+        self.add_button = QPushButton("シーンを加える", toolTip="新しいシーンを、表示の中央に加えます")
+        menu = QMenu(self)
+        for kind, label in LABELS.items():
+            menu.addAction(label).triggered.connect(lambda _, kind=kind: self.new_scene(kind))
+        self.add_button.setMenu(menu)
+        line.addWidget(self.add_button)
+        line.addWidget(button("注釈を加える", "フロー編集にだけ示すメモを、表示の中央に加えます", self.new_note))
+        line.addWidget(button("並べ直す", "すべてのノードを、最初のスクリーンからの順に並べ直します。元に戻せます", self.arrange))
+        line.addStretch(1)
+        self.play_button = button("最初からプレビュー", "最初のスクリーンから再生します  F5", self.host.preview_start)
+        self.play_here_button = button("ここからプレビュー", "選んでいるシーンから再生します  Shift+F5", self.host.preview_scene)
+        line.addWidget(self.play_button)
+        line.addWidget(self.play_here_button)
+        line.addStretch(1)
+        line.addWidget(button("全体を表示", "すべてのノードが収まるように表示します", self.view_all))
+        line.addWidget(button("100%", "等倍で表示します", lambda: self.view.zoom_to(1)))
+        return line
+
+    def _build_list(self):
+        box, column = panel("シーン")
+        self.search = QLineEdit(placeholderText="ID か表示名で探す", clearButtonEnabled=True, toolTip="合うシーンだけを一覧に示します。Enter で、そのノードへ移ります  Ctrl+F")
+        self.search.textChanged.connect(self.filter)
+        self.search.returnPressed.connect(self.next_found)
+        column.addWidget(self.search)
+        self.list = QListWidget(toolTip="押すと、そのノードへ移ります。ダブルクリックすると、シーンを開きます")
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.currentItemChanged.connect(lambda *_: self.pick_listed())
+        self.list.itemClicked.connect(lambda *_: self.pick_listed())
+        self.list.itemActivated.connect(lambda item: self.opened.emit(item.data(ROLE)))
+        column.addWidget(self.list, 1)
+        return box
+
+    # ---- 内容
+
+    @property
+    def project(self):
+        return self.host.project
+
+    def refresh(self):
+        """今の内容に合わせる。選択は、残っているものだけ保つ。"""
+        project = self.project
+        if project is None:
+            return
+        self.view.stop_drag()
+        self.view.show_model(project.model)
+        self._fill_list()
+        self.show_chosen()
+        keys = {id: self.picture_key(id) for id in project.model.scenes}
+        for id in self.pictures.keys() - keys.keys():
+            del self.pictures[id]
+        self.wanted = {id for id, key in keys.items() if self.picture_keys.get(id) != key or id not in self.pictures}
+        self.picture_keys = keys
+        for id, picture in self.pictures.items():
+            self.view.set_picture(id, picture)
+        if self.wanted:
+            self.painter.start()
+        if not self.fitted and self.isVisible():
+            self.view_all()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.project and not self.fitted:
+            QTimer.singleShot(0, self.view_all)
+
+    def reset(self):
+        """別のプロジェクトを開いた。"""
+        self.pictures, self.picture_keys, self.fitted = {}, {}, False
+        self.view.choose()
+        self.search.clear()
+
+    def view_all(self):
+        self.view.show_all()
+        self.fitted = True
+
+    def picture_key(self, id):
+        """画面の見た目を決める内容。"""
+        project = self.project
+        model = project.model
+        used = [use["layout"] for use in model.scenes[id].data.get("layouts", ()) if use["initial"] and use["layout"] in model.scenes]
+        return project.shared, *(project.files.get(model.scenes[name].file) for name in (id, *used))
+
+    def draw_next(self):
+        """縮小した画面を 1 つ描く。操作の途中では待つ。"""
+        if self.view.drag:
+            return
+        self.wanted &= self.project.model.scenes.keys()
+        if not self.wanted:
+            self.painter.stop()
+            return
+        id = next((id for id in self.view.visible_nodes() if id in self.wanted), None) or next(iter(self.wanted))
+        self.wanted.discard(id)
+        try:
+            image = converted(Scenery(self.project, id).image())
+        except (Problem, Problems):
+            # 素材がないなどの理由は、検証の一覧で示す
+            self.pictures.pop(id, None)
+            self.view.set_picture(id, None)
+            return
+        size = self.view.node_items[id].shape_data.picture
+        # 高い解像度の画面でも、ぼやけないように 2 倍の大きさで持つ
+        if image.width() > size[0] * 2:
+            image = image.scaled(size[0] * 2, size[1] * 2, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        self.pictures[id] = QPixmap.fromImage(image)
+        self.view.set_picture(id, self.pictures[id])
+
+    # ---- シーンの一覧
+
+    def _fill_list(self):
+        model, before = self.project.model, self.selected()
+        first = model.project.data["startScreen"]
+        self.list.blockSignals(True)
+        self.list.clear()
+        order = sorted(model.scenes.values(), key=lambda item: (list(LABELS).index(item.kind), item.id != first, item.id))
+        for document in order:
+            item = QListWidgetItem(f"{LABELS[document.kind]}: {scene_label(document)}" + ("　★ 最初のスクリーン" if document.id == first else ""))
+            item.setData(ROLE, document.id)
+            item.setForeground(theme.color(document.kind.lower()))
+            item.setToolTip(item.text())
+            self.list.addItem(item)
+        self._list_current(before)
+        self.list.blockSignals(False)
+        self.filter(self.search.text())
+
+    def _list_current(self, id):
+        for row in range(self.list.count()):
+            if self.list.item(row).data(ROLE) == id:
+                self.list.setCurrentRow(row)
+                return True
+        return False
+
+    def recolor(self):
+        """配色が変わった。"""
+        if self.project:
+            self._fill_list()
+        self.problems.fill()
+        self.view.viewport().update()
+
+    def filter(self, text):
+        words = text.casefold().split()
+        for row in range(self.list.count()):
+            item = self.list.item(row)
+            document = self.project.model.scenes[item.data(ROLE)]
+            item.setHidden(not all(word in f"{document.id} {document.data['name']}".casefold() for word in words))
+
+    def next_found(self):
+        """見つかったものを、順に示す。"""
+        rows = [row for row in range(self.list.count()) if not self.list.item(row).isHidden()]
+        if rows:
+            now = self.list.currentRow()
+            self.list.setCurrentRow(next((row for row in rows if row > now), rows[0]))
+            self.pick_listed()
+
+    def selected(self):
+        item = self.list.currentItem()
+        return item.data(ROLE) if item else None
+
+    def select(self, id):
+        """シーンを選び、ノードを示す。"""
+        if self.project is None or id not in self.project.model.scenes:
+            return False
+        self.pick_node(id)
+        self.view.show_scene(id)
+        return True
+
+    def pick_listed(self):
+        if not self.quiet and (id := self.selected()):
+            self.select(id)
+
+    # ---- 選択
+
+    def pick_node(self, id):
+        self.view.choose([id])
+
+    def pick_port(self, scene, key):
+        self.view.choose([scene], port=(scene, key))
+
+    def pick_start(self, scene, start):
+        """きっかけの ID で、端子を選ぶ。"""
+        for port in self.view.node_items[scene].shape_data.ports:
+            if port.start == start and not port.path:
+                self.pick_port(scene, port_key(port))
+                return True
+        return False
+
+    def show_chosen(self):
+        """選択に合わせて、右側と一覧を替える。"""
+        view = self.view
+        scene = view.chosen_port[0] if view.chosen_port else next(iter(view.chosen_nodes)) if len(view.chosen_nodes) == 1 else None
+        if view.chosen_port:
+            link = view.chosen_link
+            port = view.port(*view.chosen_port)
+            if link and link.spot is not None:
+                parent = next(item for item in view.node_items[scene].shape_data.ports if item.start == port.start and not item.path)
+                self.inspector.show_port(scene, parent if link.screen else port, link.screen, link.spot)
+            else:
+                self.inspector.show_port(scene, port, self._kept_screen(scene, port))
+        elif scene:
+            self.inspector.show_scene(scene)
+        elif view.chosen_nodes:
+            self.inspector.show_nothing(f"{len(view.chosen_nodes)} 個のノードを選んでいます。ドラッグで、まとめて動かせます。")
+        else:
+            self.inspector.show_nothing()
+        if scene:
+            self.quiet = True
+            self._list_current(scene)
+            self.quiet = False
+
+    def _kept_screen(self, scene, port):
+        """同じきっかけを編集し続けている間は、上書きの選択を保つ。"""
+        panel = self.inspector.start_panel
+        same = panel.port is not None and (panel.scene, panel.port.start) == (scene, port.start) and port.start
+        return panel.screen if same and panel.screen in flowing.using(self.project, scene) else None
+
+    # ---- 編集の入口
+
+    def apply(self, items, label, merge=None, confirm=False, follow=None):
+        """follow は (シーン, 前のきっかけの ID, 新しい ID)。変えた後も、同じきっかけを選び続ける。"""
+        chosen = self.view.chosen_port
+        done = self.host.edit(items, label, merge, confirm)
+        if done and follow and chosen:
+            self.pick_start(follow[0], follow[2])
+        return done
+
+    def tell(self, text):
+        self.host.ask("できませんでした", text, ["閉じる"])
+
+    def pick(self, title, options):
+        """マウスの位置に選択肢を示し、選んだ番号を返す。選ばなければ None。"""
+        menu = QMenu(self)
+        entry = menu.addAction(title)
+        entry.setEnabled(False)
+        menu.addSeparator()
+        made = [menu.addAction(text) for text in options]
+        found = self.host.hold(lambda: menu.exec(QCursor.pos()))
+        menu.deleteLater()
+        return made.index(found) if found in made else None
+
+    def run(self, dialog):
+        """入力の画面を開き、決めたら True。"""
+        done = self.host.hold(dialog.exec)
+        dialog.deleteLater()
+        return bool(done)
+
+    # ---- ノード
+
+    def move_nodes(self, places):
+        project = self.project
+        items = flowing.settle_places(project, places) + [flowing.move_node(id, place) for id, place in places.items()]
+        if not self.apply(items, "ノードを動かす"):
+            self.refresh()
+
+    def arrange(self):
+        if self.project.model.scenes and self.apply([dict(op="ArrangeNodes")], "ノードを並べ直す"):
+            self.view_all()
+
+    def middle(self):
+        """表示の中央。制作データの座標とする。"""
+        spot = self.view.mapToScene(self.view.viewport().rect().center())
+        return spot.x() - 120, -spot.y() + 60
+
+    def create(self, kind, place, more=None):
+        """新しいシーンを作る画面を開き、作った ID を返す。more は、同時に行う操作。"""
+        dialog = SceneDialog(self, self.project, kind, fixed=more is not None)
+        if not self.run(dialog):
+            return None
+        kind, id, name = dialog.answer
+        area = self.project.model.project.data["resolution"]["size"]
+        first = [dict(op="SetProject", values=dict(startScreen=id))] if kind == "Screen" and self.project.model.project.data["startScreen"] is None else []
+        items = [*flowing.settle_places(self.project), flowing.create_scene(kind, id, name, area), flowing.move_node(id, flowing.free_place(self.project, place)), *first, *(more(id, kind) if more else ())]
+        if not self.apply(items, f"{LABELS[kind]} {id} を加える"):
+            return None
+        self.pick_node(id)
+        return id
+
+    def new_scene(self, kind, place=None):
+        return self.create(kind, place or self.middle())
+
+    def set_first(self, id):
+        self.apply([dict(op="SetProject", values=dict(startScreen=id))], "最初のスクリーンを変える")
+
+    def rename_scene(self, id):
+        dialog = NameDialog(self, "シーンの ID を変える", "シーン", id, self.project.model.scenes.keys() - {id}, "参照している箇所も、すべて直します。")
+        if self.run(dialog) and dialog.result_id != id:
+            if self.apply([dict(op="RenameScene", id=id, to=dialog.result_id)], f"{id} の ID を変える"):
+                self.pick_node(dialog.result_id)
+
+    def duplicate_scene(self, id):
+        dialog = NameDialog(self, "シーンを複製する", "シーン", flowing.numbered(id, {name.casefold() for name in self.project.model.scenes}), self.project.model.scenes)
+        if self.run(dialog):
+            item = self.view.node_items[id]
+            place = flowing.free_place(self.project, (item.x(), -item.y()))
+            items = [*flowing.settle_places(self.project), dict(op="DuplicateScene", id=id, to=dialog.result_id), flowing.move_node(dialog.result_id, place)]
+            if self.apply(items, f"{id} を複製する"):
+                self.pick_node(dialog.result_id)
+
+    def delete_scene(self, id):
+        # 保存するまでファイルは消えず、保存の後も元に戻せるので、確認は求めない
+        first = self.project.model.project.data["startScreen"] == id
+        items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
+        self.apply([*items, dict(op="DeleteScene", id=id)], f"{id} を消す", confirm=True)
+
+    def delete_chosen(self):
+        """Delete キー。線、注釈、ノードの順に、選んでいるものを消す。"""
+        view = self.view
+        if link := view.chosen_link:
+            self.delete_link(link)
+        elif view.chosen_note is not None:
+            self.delete_note(view.chosen_note)
+        elif view.chosen_nodes and not view.chosen_port:
+            names = sorted(view.chosen_nodes)
+            first = self.project.model.project.data["startScreen"] in names
+            items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
+            self.apply([*items, *(dict(op="DeleteScene", id=id) for id in names)], f"{'、'.join(names)} を消す", confirm=True)
+
+    # ---- 遷移
+
+    def delete_link(self, link):
+        if link.spot is None:
+            items = flowing.set_tab(self.project, link.scene, link.port[0], None)
+        else:
+            port = self.view.port(link.scene, link.port)
+            items = flowing.disconnect(self.project, flowing.place_of(link.scene, port, link.screen), link.spot)
+        self.apply(items, f"{link.scene} から {link.target} への遷移を消す")
+
+    def _way(self, scene, port, kind, screen):
+        """すでに移る動作があるときに、置き換えるか分岐にするかを尋ねる。(進めるか, 方法)。"""
+        if port.fixed == "tab" or not flowing.crowded(self.project, flowing.place_of(scene, port, screen), port.path, kind):
+            return True, None
+        found = self.pick("この端子には、移る動作がすでにあります", ["置き換える", "分岐にする", "やめる"])
+        return found in (0, 1), {0: flowing.REPLACE, 1: flowing.BRANCH}.get(found)
+
+    def _screen_for(self, scene, port):
+        """上書きした動作を右で編集している間は、線もその動作に加える。"""
+        return self._kept_screen(scene, port) if port.fixed is None and not port.path else None
+
+    def connect_to(self, scene, port, target):
+        kind, screen = self.project.model.scenes[target].kind, self._screen_for(scene, port)
+        going, how = self._way(scene, port, kind, screen)
+        if not going:
+            return False
+        label = f"{scene} から {target} への遷移を加える"
+        if port.fixed == "tab":
+            if kind == "Layout":
+                return self.apply(flowing.set_tab(self.project, scene, port.element, target), label)
+            place = flowing.Place(scene, port.element, None, "Selected")
+            return self.apply(flowing.connect(self.project, place, (), target), label)
+        return self.apply(flowing.connect(self.project, flowing.place_of(scene, port, screen), port.path, target, how), label)
+
+    def connect_new(self, scene, port, spot):
+        """何もない所へ引いた線。種類を選び、新しいシーンを作ってつなぐ。"""
+        found = self.pick("新しいシーンを作ってつなぐ", list(LABELS.values()))
+        if found is None:
+            return None
+        screen = self._screen_for(scene, port)
+        wanted = list(LABELS)[found]
+        going, how = self._way(scene, port, wanted, screen)
+        if not going:
+            return None
+
+        def more(id, kind):
+            if port.fixed == "tab" and kind == "Layout":
+                return flowing.set_tab(self.project, scene, port.element, id, True)
+            place = flowing.Place(scene, port.element, None, "Selected") if port.fixed == "tab" else flowing.place_of(scene, port, screen)
+            return flowing.connect(self.project, place, port.path, id, how, kind)
+        return self.create(wanted, (spot.x(), -spot.y() + 22), more)
+
+    def add_layout(self, screen, layout):
+        self.apply([dict(op="SetScreenLayout", screen=screen, layout=layout)], f"{screen} に {layout} を加える")
+
+    def add_part(self, scene):
+        dialog = PartDialog(self, self.project, scene)
+        if self.run(dialog):
+            kind, id, text, component = dialog.answer
+            self.apply(flowing.add_part(self.project, scene, kind, id, text, component), f"部品 {id} を加える")
+
+    def add_start(self, scene, element, event):
+        items, place = flowing.add_start(self.project, scene, element, event)
+        if self.apply(items, "きっかけを加える"):
+            self.pick_start(scene, place.start)
+
+    # ---- 注釈
+
+    @property
+    def notes(self):
+        return [dict(item) for item in self.project.model.view.data["notes"]]
+
+    def set_notes(self, notes, label):
+        return self.apply([dict(op="SetNotes", notes=notes)], label)
+
+    def new_note(self, place=None):
+        dialog = NoteDialog(self)
+        if self.run(dialog):
+            x, y = place or self.middle()
+            if self.set_notes([*self.notes, dict(text=dialog.answer, position=[round(x), round(y)], size=list(NOTE_SIZE))], "注釈を加える"):
+                self.view.choose(note=len(self.notes) - 1)
+
+    def edit_note(self, index):
+        notes = self.notes
+        dialog = NoteDialog(self, notes[index]["text"])
+        if self.run(dialog):
+            notes[index]["text"] = dialog.answer
+            self.set_notes(notes, "注釈の文を変える")
+
+    def move_note(self, index, position, size):
+        notes = self.notes
+        notes[index] |= dict(position=[round(value) for value in position], size=[round(value) for value in size])
+        if not self.set_notes(notes, "注釈を動かす"):
+            self.refresh()
+
+    def delete_note(self, index):
+        notes = self.notes
+        del notes[index]
+        self.set_notes(notes, "注釈を消す")
+
+    # ---- 右クリックのメニュー
+
+    def show_menu(self, item, spot):
+        menu = QMenu(self)
+        place = spot.x(), -spot.y()
+
+        def add(text, tip, action, on=True):
+            entry = QAction(text, menu, toolTip=tip, enabled=on)
+            entry.triggered.connect(lambda _: action())
+            menu.addAction(entry)
+        if isinstance(item, NodeItem) and not self.view.chosen_port:
+            id = item.id
+            kind = item.shape_data.document.kind
+            add("開く", "シーンの内容を、タブで開きます", lambda: self.opened.emit(id))
+            add("ここからプレビュー", "このシーンから再生します", lambda: self.preview_wanted.emit(id))
+            menu.addSeparator()
+            if kind == "Screen":
+                add("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
+            if kind != "Toast":
+                add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
+            add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
+            add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
+            add("消す", "選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
+        elif isinstance(item, EdgeItem):
+            add("この遷移を消す", "線の示す動作を消します", self.delete_chosen)
+        elif isinstance(item, NoteItem):
+            add("文を変える…", "注釈の文を変えます", lambda: self.edit_note(item.index))
+            add("消す", "注釈を消します", self.delete_chosen)
+        elif item is None:
+            for kind, label in LABELS.items():
+                add(f"{label}を加える…", f"新しい{label}を、ここに加えます", lambda kind=kind: self.new_scene(kind, place))
+            menu.addSeparator()
+            add("注釈を加える…", "フロー編集にだけ示すメモを、ここに加えます", lambda: self.new_note(place))
+            add("並べ直す", "すべてのノードを並べ直します", self.arrange)
+        else:
+            return
+        attach(menu)
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(QCursor.pos())
+
+    # ---- 検証
+
+    def show_problems(self, errors, warnings, hidden):
+        marks, messages = {}, {}
+        for index, items in enumerate((errors, warnings)):
+            for problem in items:
+                scene = problem.place.get("scene")
+                if scene:
+                    count = marks.setdefault(scene, [0, 0])
+                    count[index] += 1
+                    messages.setdefault(scene, []).append(problem.message)
+        self.view.set_marks({id: tuple(count) for id, count in marks.items()}, messages)
+        self.problems.show_problems(errors, warnings, hidden)
+
+    def locate_problem(self, problem):
+        """問題のある箇所を選ぶ。部品の問題は、その部品の端子があれば選ぶ。"""
+        scene, element = problem.place.get("scene"), problem.place.get("element")
+        if scene is None or not self.select(scene):
+            return
+        ports = self.view.node_items[scene].shape_data.ports
+        path = problem.place.get("path", "")
+        for port in ports:
+            inside = path.startswith(("interactions", "triggers")) or problem.code in ("NO_ACTION", "LAYOUT_NOT_LISTED", "BACK_WITHOUT_HISTORY")
+            if element and port.element == element and not port.path and inside:
+                self.pick_port(scene, port_key(port))
+                return
+
+    def locate(self, scene, trigger):
+        """プレビューで押した動作の、きっかけを選ぶ。"""
+        if self.select(scene) and trigger:
+            self.pick_start(scene, trigger)

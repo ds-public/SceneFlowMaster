@@ -1,0 +1,226 @@
+"""フロー編集を、利用者と同じ操作で動かす。マウスのドラッグ、メニュー、入力欄だけを使う。"""
+
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton
+
+from gui_sample import LEFT, NONE
+from scene_flow_master.gui.action_editor import NAMES
+from scene_flow_master.gui.fields import Check, Choice, Line, Memo, Tint
+
+MOVES = dict(GoToScreen="screen", OpenLayout="layout", OpenDialog="dialog", ShowToast="toast")
+
+
+class Hand:
+    """window の hold と pick を差し替え、開いた画面に answers の順で答える。"""
+
+    def __init__(self, window, monkeypatch):
+        self.window, self.page, self.view = window, window.flow, window.flow.view
+        self.answers, self.picks = [], []
+        monkeypatch.setattr(window, "hold", self.hold)
+        monkeypatch.setattr(self.page, "pick", lambda title, options: self.picks.pop(0))
+
+    def hold(self, run):
+        dialog = run.__self__
+        self.answers.pop(0)(dialog)
+        assert dialog.accept_button.isEnabled(), dialog.notice.text()
+        dialog.finish()
+        return dialog.result()
+
+    @property
+    def model(self):
+        return self.window.project.model
+
+    # ---- マウス
+
+    def mouse(self, kind, point, button=LEFT, buttons=LEFT, modifiers=NONE):
+        target = self.view.viewport()
+        event = QMouseEvent(kind, QPointF(point), QPointF(target.mapToGlobal(point)), button, buttons, modifiers)
+        QApplication.sendEvent(target, event)
+
+    def drag(self, start, end, button=LEFT):
+        self.mouse(QEvent.Type.MouseButtonPress, start, button, button)
+        for step in range(1, 5):
+            self.mouse(QEvent.Type.MouseMove, start + (end - start) * step / 4, Qt.MouseButton.NoButton, button)
+        self.mouse(QEvent.Type.MouseButtonRelease, end, button, Qt.MouseButton.NoButton)
+
+    def head(self, id):
+        """ノードの見出しの上の点。"""
+        return self.view.mapFromScene(self.view.node_items[id].pos() + QPointF(60, 20))
+
+    def dot(self, id, row):
+        item = self.view.node_items[id]
+        return self.view.mapFromScene(item.pos() + item.port_point(row))
+
+    def row(self, id, start, path=()):
+        """start は、きっかけの ID か (部品, 操作)。"""
+        for row, port in enumerate(self.view.node_items[id].shape_data.ports):
+            if port.path == tuple(path) and start in (port.start, (port.element, port.event)):
+                return row
+        raise AssertionError((id, start, path))
+
+    def wire(self, id, start, path, target):
+        self.view.show_all()
+        end = self.head(target)
+        self.drag(self.dot(id, self.row(id, start, path)), end)
+
+    def press(self, id, start, path=()):
+        """端子を押して、右に動作の並びを示す。"""
+        self.view.show_all()
+        item, row = self.view.node_items[id], self.row(id, start, path)
+        QTest.mouseClick(self.view.viewport(), LEFT, NONE, self.view.mapFromScene(item.pos() + QPointF(100, item.port_point(row).y())))
+        return self.window.flow.inspector.start_panel
+
+    def click(self, box, text):
+        """box の中の、text と書いたボタンを押す。"""
+        found = [button for button in box.findChildren(QPushButton) if button.text() == text and button.isVisibleTo(box)]
+        assert len(found) == 1, (text, len(found))
+        QTest.mouseClick(found[0], LEFT)
+
+    def choose(self, menu, *texts):
+        """メニューを開き、入れ子の項目を順に選ぶ。"""
+        for text in texts:
+            menu.aboutToShow.emit()
+            entry = next(item for item in menu.actions() if item.text().split("　")[0] == text)
+            assert entry.isEnabled(), entry.toolTip()
+            menu = entry.menu()
+        entry.trigger()
+
+    # ---- 欄
+
+    def fill(self, form, **values):
+        for name, value in values.items():
+            field = form.fields[name.replace("__", "-")]
+            if isinstance(field, Choice):
+                index = field.index_of(value)
+                assert index >= 0, (name, value)
+                field.setCurrentIndex(index)
+                field.activated.emit(index)
+            elif isinstance(field, Check):
+                if field.isChecked() != value:
+                    field.click()
+            elif isinstance(field, Line):
+                field.setText(value)
+                field.editingFinished.emit()
+            elif isinstance(field, Memo):
+                field.setPlainText(value)
+                field.commit()
+            elif isinstance(field, Tint):
+                field.choose = lambda: value
+                field.click()
+            else:
+                field.setValue(float(value))
+
+    # ---- まとまった操作
+
+    def scene(self, kind, id, name=""):
+        def answer(dialog):
+            assert dialog.kinds.currentData() == kind
+            dialog.line.setText(id)
+            dialog.name.setText(name)
+        self.answers.append(answer)
+        self.choose(self.page.add_button.menu(), dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ", Toast="トースト")[kind])
+        assert id in self.model.scenes and not self.overlap()
+
+    def overlap(self):
+        boxes = [item.mapRectToScene(item.frame()) for item in self.view.node_items.values()]
+        return any(a.intersects(b) for index, a in enumerate(boxes) for b in boxes[:index])
+
+    def part(self, scene, kind, id, component=None):
+        def answer(dialog):
+            dialog.kinds.setCurrentIndex(dialog.kinds.findData(kind))
+            dialog.line.setText(id)
+            if component:
+                dialog.check()
+                dialog.item.setCurrentText(component)
+        self.answers.append(answer)
+        self.page.select(scene)
+        self.click(self.page.inspector.scene_panel, "部品を加える")
+
+    def results(self, scene, items, cancel):
+        self.page.select(scene)
+        panel = self.page.inspector.scene_panel
+        for row, item in enumerate(items):
+            # 「加える」は、結果の欄の下にある
+            panel.add_result()
+            panel.results.item(row, 0).setText(item["id"])
+            panel.results.item(row, 1).setText(item.get("name", ""))
+        index = panel.cancel.index_of(cancel)
+        panel.cancel.setCurrentIndex(index)
+        panel.cancel.activated.emit(index)
+
+    def layouts(self, screen, uses):
+        """レイアウトのノードを、スクリーンのノードに重ねて放す。"""
+        for use in uses:
+            self.view.show_all()
+            self.drag(self.head(use["layout"]), self.head(screen))
+        self.page.select(screen)
+        box = self.page.inspector.scene_panel.layouts
+        for row, use in enumerate(uses):
+            if use.get("initial"):
+                box.item(row).setCheckState(Qt.CheckState.Checked)
+
+    def start(self, scene, element, item):
+        """きっかけと、その動作の並びを作る。"""
+        event = item["event"]
+        kind = next((found["type"] for found in self.elements(scene) if found["id"] == element), None)
+        key = (element, event)
+        if kind != "Button" or event != "Click":
+            self.page.select(scene)
+            panel = self.page.inspector.scene_panel
+            from scene_flow_master.core.graph import EVENTS
+            self.choose(panel.start_menu, *([EVENTS[event] + "（シーン）"] if element is None else [element, EVENTS[event]]))
+        self.build(scene, key, (), item["actions"])
+        panel = self.press(scene, key)
+        values = {name: item[name] for name in ("name", "input", "seconds", "repeat", "memo") if name in item}
+        self.fill(panel.form, **values)
+        if panel.form.fields["id"].known != item["id"]:
+            self.fill(panel.form, id=item["id"])
+
+    def elements(self, scene):
+        from scene_flow_master.core.model import elements
+        return [element for _, element in elements(self.model.scenes[scene])]
+
+    def build(self, scene, key, path, actions, screen=None):
+        """path の並びに、動作を上から順に加える。"""
+        for index, item in enumerate(actions):
+            spot = (*path, index)
+            if item["action"] in MOVES and screen is None:
+                self.wire(scene, key, path, item[MOVES[item["action"]]])
+                panel = self.press(scene, key)
+            else:
+                panel = self.press(scene, key)
+                if screen:
+                    self.fill(panel.form, screen=screen)
+                tree = panel.editor
+                group = path[:-1] if path and path[-1] == "actions" else path
+                tree.tree.setCurrentItem(tree.rows[group] if group else None)
+                self.choose(tree.menu, NAMES[item["action"]])
+            editor = panel.editor
+            editor.tree.setCurrentItem(editor.rows[spot])
+            self.detail(editor, item, spot)
+            if item["action"] == "Branch":
+                for number, case in enumerate(item["cases"]):
+                    editor.tree.setCurrentItem(editor.rows[(*spot, "cases", number)])
+                    self.fill(editor.form, **{name: case[name] for name in ("name", "memo") if name in case})
+                for number, case in enumerate(item["cases"]):
+                    self.build(scene, key, (*spot, "cases", number, "actions"), case.get("actions", []))
+            for name, following in item.get("results", {}).items():
+                self.build(scene, key, (*spot, "results", name), following)
+
+    def detail(self, editor, item, spot):
+        values = {name: item[name] for name in ("history", "result", "asset", "volume", "name", "memo", "wait") if name in item}
+        values |= {f"text-{id}": text for id, text in item.get("text", {}).items()}
+        self.fill(editor.form, **values)
+
+    def override(self, screen, layout, start, actions):
+        """レイアウトの端子で、そのスクリーンだけの動作に替えて、線を引き直す。"""
+        panel = self.press(layout, start)
+        self.fill(panel.form, screen=screen)
+        self.picks.append(0)
+        self.view.show_all()
+        item = actions[0]
+        self.drag(self.dot(layout, self.row(layout, start)), self.head(item[MOVES[item["action"]]]))
+        panel.editor.tree.setCurrentItem(panel.editor.rows[(0,)])
+        self.detail(panel.editor, item, (0,))

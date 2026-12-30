@@ -10,7 +10,8 @@ for file in ai_temporary/tests/test_*.py; do
 		test_operations | test_saving) whole=5 ;;
 		test_deploy) whole=2 ;;
 		test_preview) whole=3 ;;
-		test_window) whole=2 ;;
+		test_window | test_session) whole=2 ;;
+		test_flow_page) whole=3 ;;
 		*) whole=1 ;;
 	esac
 	part=1

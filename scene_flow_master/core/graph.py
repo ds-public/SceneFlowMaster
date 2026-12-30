@@ -24,28 +24,48 @@ class Port:
 
     text: str
     depth: int = 0
-    # つながる動作の (action, 移る先)
+    # つながる動作の (action, 移る先) と、それぞれの動作の、きっかけの並びの中での場所
     links: list = field(default_factory=list)
+    spots: list = field(default_factory=list)
     # 線を引かない動作の表示
     marks: list = field(default_factory=list)
     start: str | None = None
     # 動作のない Button
     empty: bool = False
+    # 部品の ID と、操作の名前。シーンのきっかけでは、部品を None とする
+    element: str | None = None
+    event: str | None = None
+    # 動作を加える並びの、きっかけの並びの中での場所。空なら、きっかけの並びそのもの
+    path: tuple = ()
+    # タブに対応するレイアウトの端子か、キャンセルの入力の端子か
+    fixed: str | None = None
 
 
 def _follow(model, port, actions, ports):
-    """並びの動作を端子につなぎ、分岐と結果の端子を、下に加える。"""
-    for item in actions:
+    """並びの動作を端子につなぎ、分岐と結果の端子を、下に加える。動作を書いていない結果も示す。"""
+    for index, item in enumerate(actions):
+        spot = *port.path, index
         action = item["action"]
         if action in MARKS:
             port.marks.append(MARKS[action])
         elif action in MOVES:
             port.links.append((action, item[MOVES[action]]))
-        inner = [(case["name"], case["actions"]) for case in item["cases"]] if action == "Branch" else \
-            [(_result(model, item["dialog"], name), following) for name, following in item["results"].items()] if action == "OpenDialog" else ()
-        for name, following in inner:
-            ports.append(Port(name, port.depth + 1))
+            port.spots.append(spot)
+        inner = [(case["name"], case["actions"], (*spot, "cases", number, "actions")) for number, case in enumerate(item["cases"])] \
+            if action == "Branch" else [(_result(model, item["dialog"], name), item["results"].get(name, []), (*spot, "results", name))
+                                        for name in _results(model, item)] if action == "OpenDialog" else ()
+        for name, following, path in inner:
+            ports.append(Port(name, port.depth + 1, start=port.start, element=port.element, event=port.event, path=path))
+            if action == "OpenDialog" and not following:
+                ports[-1].marks.append("閉じるだけ")
             _follow(model, ports[-1], following, ports)
+
+
+def _results(model, item):
+    """端子に示す結果。ダイアログが返すものを順に並べ、ダイアログにない名前を後に続ける。"""
+    dialog = model.scenes.get(item["dialog"])
+    names = [result["id"] for result in dialog.data["results"]] if dialog is not None and dialog.kind == "Dialog" else []
+    return [*names, *(name for name in item["results"] if name not in names)]
 
 
 def _result(model, dialog, id):
@@ -71,19 +91,21 @@ def ports(model, document):
 
     def add(items):
         for element, start, actions in items:
-            port = Port(_title(document, element, start), start=start["id"], empty=not actions)
+            port = Port(_title(document, element, start), start=start["id"], empty=not actions, element=element and element["id"], event=start["event"])
             found.append(port)
             _follow(model, port, actions, found)
     for _, element in elements(document):
         items = written.get(element["id"], ())
         add(items)
-        if element["type"] == "TabButton" and element["layout"] is not None:
-            found.append(Port(_title(document, element, dict(event="Selected")), links=[("OpenLayout", element["layout"])]))
+        if element["type"] == "TabButton" and (element["layout"] is not None or not items):
+            opened = [("OpenLayout", element["layout"])] if element["layout"] is not None else []
+            found.append(Port(_title(document, element, dict(event="Selected")), links=opened, spots=[None] * len(opened),
+                              marks=[] if opened else ["レイアウトなし"], element=element["id"], event="Selected", fixed="tab"))
         elif element["type"] == "Button" and not items:
-            found.append(Port(_title(document, element, dict(event="Click")), empty=True))
+            found.append(Port(_title(document, element, dict(event="Click")), empty=True, element=element["id"], event="Click"))
     add(written.get(None, ()))
     if document.kind == "Dialog" and document.data["cancelResult"] is not None:
-        found.append(Port("（キャンセル）", marks=[f"閉じる {_result(model, document.id, document.data['cancelResult'])}"]))
+        found.append(Port("（キャンセル）", marks=[f"閉じる {_result(model, document.id, document.data['cancelResult'])}"], event="Cancel", fixed="cancel"))
     return found
 
 
@@ -112,6 +134,18 @@ def node(model, document):
 
 def nodes(model):
     return {id: node(model, document) for id, document in model.scenes.items()}
+
+
+def overridden_links(model):
+    """スクリーンが置き換えた線を (スクリーン, レイアウト, きっかけ, 動作, 移る先, 並びの中での場所) で返す。"""
+    for screen, document in model.scenes.items():
+        for use in document.data.get("layouts", ()):
+            for name, actions in use["overrides"].items():
+                port, found = Port("", start=name), []
+                _follow(model, port, actions, found)
+                for item in (port, *found):
+                    for (action, target), spot in zip(item.links, item.spots):
+                        yield screen, use["layout"], name, action, target, spot
 
 
 def overrides(model):
