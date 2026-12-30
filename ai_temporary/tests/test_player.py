@@ -654,3 +654,86 @@ def test_unreachable_focus(tmp_path):
     root = project(tmp_path / "4", dict(A=screen(*parts(), button("Skip", [go("A")], focusable=False), layouts=[dict(layout="L", initial=True)]),
                                         L=scene("Layout", button("Same", [go("A")]), focusable=False)))
     assert unreachable(root) == []
+
+
+# ---- リストの端と大きさ、ダイアログの最初の位置
+
+def listed(tmp_path, count, high=32, **more):
+    """1 項目の高さが 16 のリストの下に、ボタンを置く。"""
+    items = [dict(values={"name": str(number)}) for number in range(count)]
+    return project(tmp_path, dict(A=screen(
+        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(anchorMin=[0.5, 1], anchorMax=[0.5, 1], pivot=[0.5, 1], sizeDelta=[120, high]), sampleItems=items, **more),
+        button("Under", [], at(0, -80)), focus=dict(initial="L"))))
+
+
+@pytest.mark.parametrize("edge, down, up", [("Exit", "A/Under", "A/L#0"), ("Stop", "A/L#2", "A/L#0"), ("Loop", "A/L#0", "A/L#2")])
+def test_list_edge(tmp_path, edge, down, up):
+    root = listed(tmp_path, 3, edge=edge)
+    assert play(root, key("Down"), *[key("Down")] * 3)["focus"] == down
+    assert play(root, key("Up"), key("Up"))["focus"] == up
+
+
+def test_list_loop_keeps_column(tmp_path):
+    root = listed(tmp_path, 5, edge="Loop", columns=3)
+    for keys, wanted in (((), 0), (("Down", "Down"), 0), (("Right", "Up"), 4), (("Right", "Right", "Up"), 4), (("Right", "Down", "Down"), 1)):
+        assert play(root, key("Down"), *map(key, keys))["focus"] == f"A/L#{wanted}", keys
+
+
+@pytest.mark.parametrize("mode, count, scale", [("Fixed", 1, 2), ("Fixed", 5, 2), ("Grow", 1, 1), ("Grow", 5, 5), ("Shrink", 1, 1), ("Shrink", 5, 2), ("Shrink", 0, 0)])
+def test_list_size_follows_items(tmp_path, mode, count, scale):
+    root = listed(tmp_path, count, sizeMode=mode)
+    model = saving.load(root).model
+    item = float(model.components["ShopItem"].data["root"]["rect"]["sizeDelta"][1])
+    root = listed(tmp_path / "Again", count, high=item * 2, sizeMode=mode, padding=[0, 0, 0, 0])
+    player = Player(saving.load(root).model, (384, 216))
+    node = player.stage(player.screen).find("L")
+    # 上端に付けたピボットは動かず、下へ伸び縮みする
+    assert node.size == (120, item * scale) and node.matrix[5] + node.size[1] == 216
+
+
+def test_dialog_starts_from_its_initial(tmp_path):
+    def scenes(**focus):
+        return dict(A=screen(button("Open", [dict(action="OpenDialog", dialog="D")])),
+                    D=scene("Dialog", button("Yes", [close("Yes")], at(0, 40)), button("No", [close("No")]), results=[dict(id="Yes"), dict(id="No")], focus=dict(initial="No", **focus)))
+    twice = click("Open"), IDLE, click("Yes"), IDLE, click("Open"), IDLE
+    assert play(project(tmp_path / "1", scenes()), *twice)["focus"] == "D/No"
+    assert play(project(tmp_path / "2", scenes(remember=True)), *twice)["focus"] == "D/Yes"
+
+
+def test_drop_down_stops_at_the_end(tmp_path):
+    options = [dict(id=id, text=id) for id in "ab"]
+    root = project(tmp_path, dict(A=screen(widget("DropDown", options=options, selected="a"), button("Under", [], at(0, -60)))))
+    result = play(root, key("Submit"), key("Submit"), *[key("Down")] * 4)
+    assert result["focus"] == "A/W" and values(root, key("Submit"), key("Submit"), *[key("Down")] * 4, key("Submit"))[0]["W"]["selected"] == "b"
+
+
+def test_unreachable_after_closed_list(tmp_path):
+    from scene_flow_master.application import queries
+    codes = lambda root: [item.place["element"] for item in queries.validate(saving.load(root))[1] if item.code == "UNREACHABLE_FOCUS"]
+    assert codes(listed(tmp_path / "1", 3)) == [] and codes(listed(tmp_path / "2", 3, edge="Stop")) == ["Under"]
+
+
+def test_going_back_matches_tabs(tmp_path):
+    tab = lambda id, x, **more: dict(id=f"T{id}", type="TabButton", group="G", layout=id, rect=at(x, 60), **more)
+    root = project(tmp_path, dict(
+        A=screen(tab("L1", -60, selected=True), tab("L2", 60), button("Go", [go("B")]), layouts=[dict(layout="L1", initial=True), dict(layout="L2")]),
+        B=screen(button("Back", [dict(action="GoBack")])), L1=scene("Layout", group="G"), L2=scene("Layout", group="G")))
+    steps = click("TL2"), IDLE, click("Go"), IDLE, click("Back"), IDLE
+    found = values(root, *steps)[0]
+    assert play(root, *steps)["layouts"] == ["L2"] and found["TL2"]["selected"] and not found["TL1"]["selected"]
+
+
+def test_list_end_with_short_row_and_unused_input(tmp_path):
+    """指示書の README で説明する、端の扱い。"""
+    root = listed(tmp_path / "1", 5, edge="Stop", columns=3)
+    # 2 行目に 3 列目がないので、最後の項目へ移る
+    assert play(root, key("Down"), key("Right"), key("Right"), key("Down"))["focus"] == "A/L#4"
+
+    def change(edge):
+        root = listed(tmp_path / edge, 1, edge=edge)
+        path = root / "Scenes/Screens/A.json"
+        data = json.loads(path.read_text("utf-8")) | dict(triggers=[dict(id="T", event="Input", input="Down", actions=[dict(action="PlaySe", asset="Decide")])])
+        path.write_text(json.dumps(data), "utf-8", newline="\n")
+        return len(play(root, key("Down"), key("Down"))["sounds"])
+    # 止まったときは、部品が使わなかった入力とする
+    assert change("Stop") == 1 and change("Loop") == 1 and change("Exit") == 0

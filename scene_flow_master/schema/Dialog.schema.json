@@ -90,7 +90,7 @@
 				},
 				"remember": {
 					"type": "boolean",
-					"default": true
+					"default": false
 				}
 			},
 			"required": [],
@@ -5292,6 +5292,24 @@
 				"showScrollBar": {
 					"type": "boolean",
 					"default": true
+				},
+				"sizeMode": {
+					"type": "string",
+					"enum": [
+						"Fixed",
+						"Grow",
+						"Shrink"
+					],
+					"default": "Fixed"
+				},
+				"edge": {
+					"type": "string",
+					"enum": [
+						"Exit",
+						"Stop",
+						"Loop"
+					],
+					"default": "Exit"
 				},
 				"sampleItems": {
 					"type": "array",

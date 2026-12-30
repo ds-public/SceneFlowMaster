@@ -154,7 +154,7 @@ class Stage:
             size = box[1]
             origin = [b + p * s for b, p, s in zip(box[0], rect["pivot"], size)]
         else:
-            size, origin = layout.size_of(rect, area), layout.origin_of(rect, area)
+            size, origin = self._list_size(element, layout.size_of(rect, area)), layout.origin_of(rect, area)
         tween = live.get("tween", {})
         origin = [o + t for o, t in zip(origin, tween.get("position", (0, 0)))]
         rect["rotation"] += tween.get("rotation", 0)
@@ -198,7 +198,7 @@ class Stage:
 
     def _arranged(self, node):
         element = node.element
-        shown = [(index, tuple(max(0.0, float(value)) for value in item["rect"]["sizeDelta"]))
+        shown = [(index, self._list_size(item, tuple(max(0.0, float(value)) for value in item["rect"]["sizeDelta"])))
                  for index, item in enumerate(element["children"]) if item["visible"]]
         found = layout.arrange(element["arrange"], [size for _, size in shown], node.size, [float(v) for v in element["padding"]],
                                [float(v) for v in element["spacing"]], element["columns"], element["childAlign"])
@@ -211,20 +211,37 @@ class Stage:
         move = -node.offset[0], node.size[1] - node.content[1] + node.offset[1]
         return layout.multiply(node.matrix, (1.0, 0.0, 0.0, 1.0, *move))
 
-    def _items(self, node, live, states):
-        element = node.element
+    def _list_content(self, element):
+        """リストの (項目の大きさ, 内容の全体の大きさ)。ひな形がなければ None。"""
         component = self.model.components.get(element["itemComponent"])
-        node.content = node.size
         if component is None:
-            return
+            return None
         size = tuple(max(0.0, float(value)) for value in component.data["root"]["rect"]["sizeDelta"])
         left, bottom, right, top = (float(value) for value in element["padding"])
         gap, lines, count = [float(value) for value in element["spacing"]], element["columns"], len(element["sampleItems"])
-        vertical = element["direction"] == "Vertical"
         rows = -(-count // lines)
-        across, down = (min(lines, count), rows) if vertical else (rows, min(lines, count))
-        node.content = tuple(before + after + number * length + max(0, number - 1) * space for before, after, number, length, space in
-                             ((left, right, across, size[0], gap[0]), (bottom, top, down, size[1], gap[1])))
+        across, down = (min(lines, count), rows) if element["direction"] == "Vertical" else (rows, min(lines, count))
+        return size, tuple(before + after + number * length + max(0, number - 1) * space for before, after, number, length, space in
+                           ((left, right, across, size[0], gap[0]), (bottom, top, down, size[1], gap[1])))
+
+    def _list_size(self, element, size):
+        """項目の数に合わせて変えた、リストの大きさ。動かす向きだけを変える。"""
+        if element["type"] != "ListView" or element["sizeMode"] == "Fixed" or not (found := self._list_content(element)):
+            return size
+        axis = 1 if element["direction"] == "Vertical" else 0
+        length = found[1][axis] if element["sizeMode"] == "Grow" else min(size[axis], found[1][axis])
+        return tuple(length if index == axis else value for index, value in enumerate(size))
+
+    def _items(self, node, live, states):
+        element = node.element
+        node.content = node.size
+        found = self._list_content(element)
+        if not found:
+            return
+        component = self.model.components[element["itemComponent"]]
+        size, node.content = found
+        left, _, _, top = (float(value) for value in element["padding"])
+        gap, lines, vertical = [float(value) for value in element["spacing"]], element["columns"], element["direction"] == "Vertical"
         matrix = self._scrolled(node, live)
         for index, item in enumerate(element["sampleItems"]):
             row, column = divmod(index, lines) if vertical else divmod(index, lines)[::-1]

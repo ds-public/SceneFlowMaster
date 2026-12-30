@@ -4988,6 +4988,22 @@
 				"showScrollBar": {
 					"type": "boolean"
 				},
+				"sizeMode": {
+					"type": "string",
+					"enum": [
+						"Fixed",
+						"Grow",
+						"Shrink"
+					]
+				},
+				"edge": {
+					"type": "string",
+					"enum": [
+						"Exit",
+						"Stop",
+						"Loop"
+					]
+				},
 				"sampleItems": {
 					"type": "array",
 					"items": {
@@ -5266,6 +5282,8 @@
 				"spacing",
 				"padding",
 				"showScrollBar",
+				"sizeMode",
+				"edge",
 				"sampleItems",
 				"data",
 				"tweens",

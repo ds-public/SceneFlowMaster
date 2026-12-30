@@ -127,7 +127,7 @@ MyGame/
 | `triggers` | `[]` | シーンのきっかけ。[第 6 章](#6-きっかけと動作)。Toast では使えない |
 | `focus.initial` | `null` | 最初にカーソルを置く部品。Toast では `focus` を使えない |
 | `focus.wrap` | `false` | 端で反対側に移るか |
-| `focus.remember` | `true` | 前の位置を復元するか |
+| `focus.remember` | `true`。ダイアログは `false` | 前の位置を復元するか |
 | `elements` | `[]` | UI 部品。親はシーンの範囲とする |
 | `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
 
@@ -270,7 +270,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `TextInput` | `inputType`（`Text`）: `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 で制限なし）、`multiline`（`false`）、`hint`、`value` |
 | `DropDown` | `options`（`[ { "id", "text" } ]`）、`selected`（`null`）、`visibleRows`（5） |
 | `ScrollArea` | `horizontal`（`false`）、`vertical`（`true`）、`contentSize`（必須）、`showScrollBar`（`true`） |
-| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sampleItems`（`[]`） |
+| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
 | `Component` | `component`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
 
 - `childAlign` は、`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`MiddleCenter`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight` とする。

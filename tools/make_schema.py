@@ -159,6 +159,7 @@ ELEMENTS = dict(
     ListView=(dict(itemComponent=target("component"), direction=default(enum("Vertical", "Horizontal"), "Vertical"),
                    columns=default(number(1, kind="integer"), 1), spacing=default(vector(), [0, 0]),
                    padding=default(EDGES, [0, 0, 0, 0]), showScrollBar=ON,
+                   sizeMode=default(enum("Fixed", "Grow", "Shrink"), "Fixed"), edge=default(enum("Exit", "Stop", "Loop"), "Exit"),
                    sampleItems=default(array(obj(dict(
                        values=default(table(dict(type=["string", "number", "boolean", "null"])), {}),
                        state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), [])),
@@ -254,7 +255,7 @@ def scene(kind, own):
         defs = elements(["Panel", "Label", "Image", "Placeholder", "ProgressBar", "Component"], None)
     else:
         parts |= dict(
-            focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=OFF, remember=ON)), {}),
+            focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=OFF, remember=OFF if kind == "Dialog" else ON)), {}),
             triggers=default(array(union("event", list(TRIGGERS))), []))
         defs = elements(ALL, True) | actions(kind) | TRIGGERS
     parts |= dict(elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)

@@ -117,13 +117,21 @@ def slides(node):
     return ("Left", "Right") if node.element["direction"] == "Horizontal" else ("Down", "Up")
 
 
+def closed(node):
+    """リストの外へ移れない向き。端で止まるか、繰り返すリストでは、動かす向きとする。"""
+    element = node.element
+    if element["type"] != "ListView" or element["edge"] == "Exit":
+        return ()
+    return ("Up", "Down") if element["direction"] == "Vertical" else ("Left", "Right")
+
+
 def reachable(found, start, wraps):
     """start から、方向の入力だけで届く部品。"""
     seen, waiting = {start}, [start]
     while waiting:
         now = waiting.pop()
         for direction in DIRECTIONS:
-            if direction not in slides(now.node):
+            if direction not in slides(now.node) + closed(now.node):
                 spot = move(found, now, direction, wraps[now.scene])
                 if spot and spot not in seen:
                     seen.add(spot)

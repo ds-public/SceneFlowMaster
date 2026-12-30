@@ -244,6 +244,7 @@ TileMapMaster に揃える。
 
 ## 5. 試験
 
+- ランタイムでの実装の確認は、初版では Unity だけで行う。Godot と Unreal Engine での確認は、将来行う（2026-12-30 決定）。確認に使うエンジンのプロジェクトと検証用のランタイムは、`ai_temporary/{エンジン名}/` に置き、Git に含めない。
 - 試験は `ai_temporary/tests/`、開発用の道具は `ai_temporary/tools/` に置き、Git で管理する。
 - 画面の試験は、`QT_QPA_PLATFORM=offscreen` で行う。
 - 描画の正解の画像は、人間が確認したものだけを使う。試験の結果から、自動で更新しない。
@@ -256,5 +257,5 @@ TileMapMaster に揃える。
 | M0 の開始前 | GitHub のリポジトリ `ds-public/SceneFlowMaster` を作ってよいか、公開か非公開か |
 | M0 | 付属するフォント 2 種類と、そのライセンス |
 | M3 | 部品と状態の見本の画像 |
-| M5 の前 | 指示書の試験に使う、Unity の版とプロジェクトの場所 |
+| M5 の前 | 指示書の試験に使う、Unity の版とプロジェクトの場所（6000.7.1f1、`ai_temporary/unity/` に決定） |
 | 到達点 A、B、C | 次の段階に進んでよいか |

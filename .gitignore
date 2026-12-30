@@ -16,6 +16,9 @@ __pycache__/
 !/ai_temporary/tools/
 !/ai_temporary/requirements-dev.txt
 
+# 特定のエンジンでの確認に使う、プロジェクトと検証用のランタイム。ツールはエンジンに依存しない
+/ai_temporary/unity/
+
 # Codex の、利用者ごとの設定
 /.codex/
 

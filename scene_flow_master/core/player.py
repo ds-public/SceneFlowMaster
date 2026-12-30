@@ -347,6 +347,8 @@ class Player:
             self._fade = color, self.now, 0.0, 1.0, out
         yield wait
         self._switch(screen, names, focus)
+        if layouts is not None:
+            self._match_tabs(names)
         yield milliseconds(fade["hold"])
         if fade["enabled"]:
             self._fade = color, self.now, 1.0, 0.0, into
@@ -375,6 +377,13 @@ class Player:
                 self._prepare(scene)
         self._change_bgm(shown.document.data["bgm"])
         self._place(focus)
+
+    def _match_tabs(self, names):
+        """戻ったときに、タブの選択を、復元したレイアウトに合わせる。"""
+        for shown in self.base():
+            for node in list(self.stage(shown).walk()):
+                if node.element["type"] == "TabButton" and node.element["layout"] in names:
+                    self._choose(shown, node)
 
     def _change_bgm(self, bgm):
         if bgm["mode"] == "Keep":
@@ -1186,7 +1195,7 @@ class Player:
         return True
 
     def _item(self, spot, direction):
-        """リストの中の、次の項目。端に達していれば None。"""
+        """リストの中の、次の項目。外へ移るなら None。端で止まるなら、今の項目。"""
         element = spot.node.element
         if element["type"] != "ListView":
             return None
@@ -1198,6 +1207,12 @@ class Player:
             new = index + (columns if direction == along[0] else -columns)
             if new >= total and index // columns < (total - 1) // columns:
                 new = total - 1
+            if not 0 <= new < total:
+                if element["edge"] == "Stop":
+                    new = index
+                elif element["edge"] == "Loop":
+                    column = index % columns
+                    new = column if new >= total else min((total - 1) // columns * columns + column, total - 1)
         else:
             new = index + (1 if direction == across[0] else -1)
             if new // columns != index // columns:

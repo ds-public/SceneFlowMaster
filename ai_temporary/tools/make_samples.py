@@ -274,7 +274,7 @@ def make_game(place, folder):
             label("Money", rect(216, 0, 136, 32), "0 G", align="Right", styleOverrides=color("#FFFFE060"),
                   data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))]),
         dict(id="GoodsBack", type="Panel", style="Window", rect=rect(8, 48, 208, 136), children=[
-            dict(id="Goods", type="ListView", name="販売品", itemComponent="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"),
+            dict(id="Goods", type="ListView", name="販売品", itemComponent="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"), edge="Loop",
                  memo="所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
                  styleOverrides=dict(Normal=dict(fillColor="#FF9AD0A8")),
                  sampleItems=[dict(values=dict(icon="Potion", name="傷薬", price=50)), dict(values=dict(icon="Sword", name="銅の剣", price=300)),
@@ -282,7 +282,7 @@ def make_game(place, folder):
                               dict(values=dict(icon="Sword", name="鋼の剣", price=9800), state="Disabled"),
                               dict(values=dict(icon="Potion", name="上等な傷薬", price=200)), dict(values=dict(icon="Shield", name="銀の盾", price=8800), state="Disabled")],
                  interactions=[
-                     dict(id="Goods_Focus", event="ItemFocused", memo="説明を、選んでいる品のものに替える", actions=[
+                     dict(id="Goods_Focus", event="ItemFocused", memo="説明を、選んでいる品のものに替える。画面を開いたときは起きないので、カーソルを置いた品の説明を、プログラムが表示する", actions=[
                          dict(action="RuntimeCall", name="ShowGoodsDetail", memo="選んでいる品の説明を表示する", wait=False)]),
                      dict(id="Goods_Submit", event="ItemSubmit", actions=[dict(action="OpenDialog", dialog="ConfirmBuy", results={"Yes": [
                          dict(action="RuntimeCall", name="BuyGoods", memo="選んだ品を 1 つ買い、所持金を減らして保存する"),
@@ -314,7 +314,8 @@ def make_game(place, folder):
     operations += add("SettingSound", row("BgmName", 72, "音楽"), slider("BgmVolume", 72, "setting.bgmVolume"), row("SeName", 112, "効果音"),
                       slider("SeVolume", 112, "setting.seVolume"))
     radio = lambda id, x, text, **more: dict(id=id, type="RadioButton", style="Check", group="Speed", value=id, rect=rect(x, 72, 40, 24),
-                                             text=dict(value=text, align="Left"), **more)
+                                             text=dict(value=text, align="Left"),
+                                             data=info("setting.messageSpeed", "Text", memo="選ばれているボタンの value を保存する"), **more)
     operations += add(
         "SettingGame", row("SpeedName", 72, "文字の速さ"), radio("Slow", 176, "遅"), radio("Normal", 224, "中", selected=True), radio("Fast", 272, "速"),
         row("VibrationName", 112, "振動"),
@@ -413,8 +414,9 @@ def make_tool(place, folder):
         "TaskList", label("Heading", across(24, 48, 264, 400), "作業", size=28, styleOverrides=color(text)),
         button("New", corner(-24, -24, 160, 48, [1, 1]), "＋ 新しい作業", [edit("入力した内容で、新しい作業を作る")], "Primary"),
         body | dict(children=[
-            dict(id="Tasks", type="ListView", name="作業の一覧", itemComponent="TaskItem", rect=inside(16, 16, 16, 16), spacing=[0, 8],
-                 memo="期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。行の幅は、一覧の幅に合わせて伸ばす", data=info("tasks", "List"),
+            dict(id="Tasks", type="ListView", name="作業の一覧", itemComponent="TaskItem", spacing=[0, 8],
+                 rect=inside(16, 16, 16, 16) | dict(pivot=[0.5, 1], position=[0, -16]),
+                 memo="期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする", sizeMode="Shrink", data=info("tasks", "List"),
                  styleOverrides=dict(Normal=dict(fillColor="#FF9AA8BC")),
                  sampleItems=[dict(values=dict(name=n, limit=d), state=s) for n, d, s in (
                      ("画面の一覧を作る", "1/8", "Normal"), ("ボタンの見た目を決める", "1/12", "Selected"), ("効果音を選ぶ", "1/15", "Normal"),
@@ -435,7 +437,7 @@ def make_tool(place, folder):
         "EditTask", dict(id="Window", type="Panel", rect=center(0, 0, 560, 360), styleOverrides=panel, children=[
             label("Heading", rect(24, 20, 400, 40), "作業の内容", size=24, styleOverrides=color(text)),
             name("NameName", 80, "名前"), field("TextInput", "TaskName", 80, hint="例: 画面の一覧を作る", maxLength=60, data=info("task.name", "Text", "画面の一覧を作る")),
-            name("LimitName", 136, "期限"), field("TextInput", "TaskLimit", 136, hint="例: 1/8", maxLength=10, data=info("task.limit", "Text", "1/8", "日付でなければ、保存を無効にする")),
+            name("LimitName", 136, "期限"), field("TextInput", "TaskLimit", 136, hint="例: 1/8", maxLength=10, data=info("task.limit", "Text", "1/8", "月/日。日付でなければ、保存を無効にする")),
             name("StateName", 192, "状態"), field("DropDown", "TaskState", 192, options=option(Todo="まだ", Doing="作業中", Done="終わった"), selected="Doing",
                                                 data=info("task.state", "Text", "Doing")),
             button("Delete", corner(24, 24, 120, 40, [0, 0]), "削除", [dict(action="CloseDialog", result="Delete")], "Plain"),

@@ -17,7 +17,8 @@
 			"style": "Check",
 			"text": { "value": "遅", "align": "Left" },
 			"group": "Speed",
-			"value": "Slow"
+			"value": "Slow",
+			"data": { "key": "setting.messageSpeed", "valueType": "Text", "memo": "選ばれているボタンの value を保存する" }
 		},
 		{
 			"id": "Normal",
@@ -27,7 +28,8 @@
 			"text": { "value": "中", "align": "Left" },
 			"group": "Speed",
 			"value": "Normal",
-			"selected": true
+			"selected": true,
+			"data": { "key": "setting.messageSpeed", "valueType": "Text", "memo": "選ばれているボタンの value を保存する" }
 		},
 		{
 			"id": "Fast",
@@ -36,7 +38,8 @@
 			"style": "Check",
 			"text": { "value": "速", "align": "Left" },
 			"group": "Speed",
-			"value": "Fast"
+			"value": "Fast",
+			"data": { "key": "setting.messageSpeed", "valueType": "Text", "memo": "選ばれているボタンの value を保存する" }
 		},
 		{
 			"id": "VibrationName",

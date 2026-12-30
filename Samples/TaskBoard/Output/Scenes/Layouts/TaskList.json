@@ -146,15 +146,15 @@
 					"id": "Tasks",
 					"type": "ListView",
 					"name": "作業の一覧",
-					"memo": "期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。行の幅は、一覧の幅に合わせて伸ばす",
+					"memo": "期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする",
 					"visible": true,
 					"enabled": true,
 					"opacity": 1,
 					"rect": {
 						"anchorMin": [0, 0],
 						"anchorMax": [1, 1],
-						"pivot": [0.5, 0.5],
-						"position": [0, 0],
+						"pivot": [0.5, 1],
+						"position": [0, -16],
 						"sizeDelta": [-32, -32],
 						"rotation": 0,
 						"scale": [1, 1]
@@ -167,6 +167,8 @@
 					"spacing": [0, 8],
 					"padding": [0, 0, 0, 0],
 					"showScrollBar": true,
+					"sizeMode": "Shrink",
+					"edge": "Exit",
 					"sampleItems": [
 						{ "values": { "name": "画面の一覧を作る", "limit": "1/8" }, "state": "Normal" },
 						{ "values": { "name": "ボタンの見た目を決める", "limit": "1/12" }, "state": "Selected" },

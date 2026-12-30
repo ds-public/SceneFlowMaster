@@ -58,6 +58,7 @@
 					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -8], "sizeDelta": [192, 120] },
 					"styleOverrides": { "Normal": { "fillColor": "#FF9AD0A8" } },
 					"itemComponent": "ShopItem",
+					"edge": "Loop",
 					"sampleItems": [
 						{ "values": { "icon": "Potion", "name": "傷薬", "price": 50 } },
 						{ "values": { "icon": "Sword", "name": "銅の剣", "price": 300 } },
@@ -71,7 +72,7 @@
 						{
 							"id": "Goods_Focus",
 							"event": "ItemFocused",
-							"memo": "説明を、選んでいる品のものに替える",
+							"memo": "説明を、選んでいる品のものに替える。画面を開いたときは起きないので、カーソルを置いた品の説明を、プログラムが表示する",
 							"actions": [ { "action": "RuntimeCall", "name": "ShowGoodsDetail", "memo": "選んでいる品の説明を表示する", "wait": false } ]
 						},
 						{

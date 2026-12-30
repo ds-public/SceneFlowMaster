@@ -69,7 +69,7 @@
 					"style": "Field",
 					"maxLength": 10,
 					"hint": "例: 1/8",
-					"data": { "key": "task.limit", "valueType": "Text", "sample": "1/8", "memo": "日付でなければ、保存を無効にする" }
+					"data": { "key": "task.limit", "valueType": "Text", "sample": "1/8", "memo": "月/日。日付でなければ、保存を無効にする" }
 				},
 				{
 					"id": "StateName",

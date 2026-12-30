@@ -14,7 +14,7 @@
 		],
 		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
 	},
-	"focus": { "initial": "TaskName", "wrap": false, "remember": true },
+	"focus": { "initial": "TaskName", "wrap": false, "remember": false },
 	"triggers": [],
 	"elements": [
 		{
@@ -200,7 +200,13 @@
 					"multiline": false,
 					"hint": "例: 1/8",
 					"value": "",
-					"data": { "key": "task.limit", "valueType": "Text", "sample": "1/8", "format": "{value}", "memo": "日付でなければ、保存を無効にする" },
+					"data": {
+						"key": "task.limit",
+						"valueType": "Text",
+						"sample": "1/8",
+						"format": "{value}",
+						"memo": "月/日。日付でなければ、保存を無効にする"
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },

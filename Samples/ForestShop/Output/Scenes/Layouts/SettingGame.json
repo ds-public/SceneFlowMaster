@@ -78,7 +78,13 @@
 			"group": "Speed",
 			"value": "Slow",
 			"selected": false,
-			"data": null,
+			"data": {
+				"key": "setting.messageSpeed",
+				"valueType": "Text",
+				"sample": null,
+				"format": "{value}",
+				"memo": "選ばれているボタンの value を保存する"
+			},
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [],
 			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -118,7 +124,13 @@
 			"group": "Speed",
 			"value": "Normal",
 			"selected": true,
-			"data": null,
+			"data": {
+				"key": "setting.messageSpeed",
+				"valueType": "Text",
+				"sample": null,
+				"format": "{value}",
+				"memo": "選ばれているボタンの value を保存する"
+			},
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [],
 			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -158,7 +170,13 @@
 			"group": "Speed",
 			"value": "Fast",
 			"selected": false,
-			"data": null,
+			"data": {
+				"key": "setting.messageSpeed",
+				"valueType": "Text",
+				"sample": null,
+				"format": "{value}",
+				"memo": "選ばれているボタンの value を保存する"
+			},
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [],
 			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
