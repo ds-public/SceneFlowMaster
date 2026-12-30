@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>はじめに - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html" aria-current="page">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>はじめに</h1>
+			<p>SceneFlowMaster は、ゲームやツールの画面仕様を作るツールです。画面の UI デザインと、画面から画面への遷移を編集し、AI にランタイムの画面を実装させるための<strong>指示書</strong>を出力します。</p>
+			<p>指示は文章ではなく、配置、動き、遷移のデータで伝えます。Unity などの特定のエンジンには依存しません。AI がコマンドで下書きを作り、人間が画面で仕上げることもできます。</p>
+			<figure>
+				<a href="images/flow.png"><img src="images/flow.png" alt="フロー編集の画面。左にシーンの一覧、中央にノードと線、右に選んだシーンの設定が並ぶ"></a>
+				<figcaption>フロー編集。見本の「森のお店」を開いたところ</figcaption>
+			</figure>
+			<p class="note">実際に動く画面のプログラムは作りません。出力した指示書を読む AI か人間が、使うエンジンに合わせて実装します。プレビューは、動きを確かめるためのものです。</p>
+			<h2 id="setup">導入</h2>
+			<p>必要なものは、Windows 11、Python 3.15 以上、インターネット接続です。</p>
+			<ol>
+				<li><a href="https://www.python.org/">Python</a> を導入し、PATH に登録します。</li>
+				<li>このツールのフォルダにある <code>setup.bat</code> をダブルクリックします。このフォルダの中だけに、必要なライブラリを導入します。</li>
+				<li>「準備が完了しました。」と表示されれば終わりです。</li>
+			</ol>
+			<p>フォルダを移動した場合と、Python を更新した場合は、<code>setup.bat</code> をもう一度実行してください。</p>
+			<h2 id="start">起動</h2>
+			<p><code>sfm-gui.bat</code> をダブルクリックし、プロジェクトを選びます。プロジェクトは、画面と遷移をまとめるフォルダです。フォルダか <code>*.sfm.json</code> を <code>sfm-gui.bat</code> へドラッグしても開けます。</p>
+			<figure>
+				<a href="images/start.png"><img src="images/start.png" alt="プロジェクトを選ぶ画面。最近開いたものの一覧と、作成や選択のボタンが並ぶ"></a>
+				<figcaption>プロジェクトを選ぶ画面</figcaption>
+			</figure>
+			<h3 id="sample">見本を開く</h3>
+			<p>「リストに無い既存のプロジェクトフォルダを選ぶ」を押し、<code>Samples</code> の中の <code>*.sfm.json</code> を選びます。変えて試す場合は、先に <code>Samples</code> フォルダごと別の場所へコピーしてください。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>見本</th><th>内容</th></tr>
+					</thead>
+					<tbody>
+						<tr><td><code>Samples/ForestShop</code></td><td>解像度固定のゲーム。キーボードとゲームパッドで、お店の品を選んで買う</td></tr>
+						<tr><td><code>Samples/TaskBoard</code></td><td>解像度可変のツール。マウスで、作業の一覧を編集する</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h3 id="new-project">新しく作る</h3>
+			<ol>
+				<li>「新規にプロジェクトを作成する」を押し、フォルダを作る場所を選びます。</li>
+				<li>名前と、画面の種類を決めます。</li>
+				<li>解像度と、位置を揃える単位を決め、「プロジェクト作成」を押します。後で変えられます。</li>
+			</ol>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>画面の種類</th><th>向いているもの</th><th>動作</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>解像度固定</td><td>ゲーム</td><td>画面の広さは変わらない。全体を拡大、縮小して表示する</td></tr>
+						<tr><td>解像度可変</td><td>ツール</td><td>ウィンドウに合わせて広さが変わる。UI の大きさは変えず、アンカーに従って並べ直す</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p>付属のフォントと、空のスクリーン <code>Title</code> が入った状態で開きます。</p>
+			<h2 id="scenes">シーンの種類</h2>
+			<p>画面のことを<strong>シーン</strong>と呼びます。次の 4 種類があります。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>種類</th><th>内容</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>スクリーン</td><td>単独で存在する画面。タイトル、設定など</td></tr>
+						<tr><td>レイアウト</td><td>スクリーンに重ねて表示する。複数のスクリーンで共有できる。操作の説明、タブの中身など</td></tr>
+						<tr><td>ダイアログ</td><td>開いている間、背後を操作できない。確認など</td></tr>
+						<tr><td>トースト</td><td>一定の時間で消える通知。操作は受け付けない</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h2 id="work">作業の流れ</h2>
+			<ol>
+				<li><a href="flow.html">シーンを作り、線でつなぎます</a>。</li>
+				<li><a href="assets.html">素材を取り込み、スタイルを決めます</a>。</li>
+				<li><a href="scene.html">画面ごとに、UI を配置します</a>。</li>
+				<li><a href="preview.html">プレビュー</a>で、動きと遷移を確かめます。</li>
+				<li>保存し、<a href="export.html">指示書を出力します</a>。</li>
+			</ol>
+			<p>最初の下書きを <a href="ai.html">AI に頼む</a>こともできます。</p>
+			<h2 id="files">プロジェクトのフォルダ</h2>
+			<pre><code>MyGame/
+├── MyGame.sfm.json      プロジェクトの管理ファイル
+├── Scenes/              シーン。種類ごとに分かれる
+├── Components/          再利用する部品
+├── Assets/              取り込んだ素材
+├── Output/              出力した指示書
+└── .SceneFlowMaster/    保存の履歴と、退避したデータ</code></pre>
+			<p>ほかに、スタイルや素材の一覧の JSON が入ります。JSON は直接書き換えず、画面かコマンドで変えてください。フォルダごと移しても、そのまま使えます。</p>
+			<p>配色や最近開いたプロジェクトなどの設定は、このツールのフォルダの <code>.system</code> に保存します。プロジェクトを除き、ツールのフォルダの外には情報を残しません。</p>
+		</main>
+	</div>
+</body>
+</html>

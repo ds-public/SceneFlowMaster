@@ -74,7 +74,7 @@ def state(player):
     focus = player.position
     return dict(screen=player.screen and player.screen.id, layouts=[shown.id for shown in player.base() if shown is not player.screen],
                 dialogs=[shown.id for shown in player.dialogs], toasts=[shown.id for shown in player.toasts],
-                history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.cursor() is not None,
+                history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
                 bgm=player.bgm, idle=player.idle, ended=player.ended)
 
 

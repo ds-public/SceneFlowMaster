@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>プレビューで確かめる - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html" aria-current="page">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>プレビューで確かめる</h1>
+			<p><kbd>F5</kbd> で最初のスクリーンから、<kbd>Shift</kbd> + <kbd>F5</kbd> で選んだシーンから始めます。保存していない変更も反映されます。</p>
+			<figure>
+				<a href="images/preview.png"><img src="images/preview.png" alt="プレビューのウィンドウ。左に画面、右に分岐の選択、今の状態などが並ぶ"></a>
+				<figcaption>プレビュー。見本のお店の画面</figcaption>
+			</figure>
+			<h2 id="input">操作する</h2>
+			<p>マウス、キーボード、ゲームパッドで操作できます。最初の割り当ては次のとおりで、<a href="assets.html#common">共通設定</a>で変えられます。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>入力</th><th>キーボード</th><th>ゲームパッド</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>移動</td><td>矢印キー、<kbd>W</kbd>、<kbd>A</kbd>、<kbd>S</kbd>、<kbd>D</kbd></td><td>十字キー、左スティック</td></tr>
+						<tr><td>決定</td><td><kbd>Enter</kbd>、<kbd>Space</kbd></td><td>下のボタン</td></tr>
+						<tr><td>キャンセル</td><td><kbd>Esc</kbd></td><td>右のボタン</td></tr>
+						<tr><td>前と次のタブ</td><td><kbd>Q</kbd>、<kbd>E</kbd></td><td>左と右の肩ボタン</td></tr>
+						<tr><td>メニュー</td><td><kbd>Tab</kbd></td><td>スタートボタン</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p>マウスから切り替えるとき、最初の移動か決定の入力は、カーソルを表示するだけです。次の入力から動きます。「タッチで操作」にすると、マウスをタッチの代わりに使えます。</p>
+			<h2 id="view">見え方を変える</h2>
+			<ul>
+				<li>「表示」は、全体か、1 倍から 4 倍です。ウィンドウに収まらない倍率は選べません。</li>
+				<li>「速さ」を遅くすると、動きの途中を確かめられます。「一時停止」もできます。</li>
+				<li>解像度可変では、画面の広さを数値で変えるか、ウィンドウに合わせられます。</li>
+			</ul>
+			<h2 id="program">プログラムの代わりをする</h2>
+			<p>実際のゲームではプログラムが決めることを、右側で代わりに選びます。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>場所</th><th>すること</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>分岐の選択</td><td>分岐に達すると、行き先のボタンが出る。押したほうへ進む</td></tr>
+						<tr><td>ランタイムの処理</td><td>保存などの処理は、すぐに終わったものとして進む。「処理の完了を、手動で知らせる」を付けると、待っている間を確かめられる</td></tr>
+						<tr><td>発生させる</td><td>読み込みの完了などの通知を選んで、起こす</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p>「実行した動作」の行を押すと、編集画面で、その動作のある部品を選びます。</p>
+		</main>
+	</div>
+</body>
+</html>

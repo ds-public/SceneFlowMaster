@@ -166,6 +166,28 @@ def test_switch_at_each_moment(tmp_path, fade, end, wanted):
     assert play(root, IDLE, click("Go"), IDLE)["time"] == end
 
 
+@pytest.mark.parametrize("fade, hidden", [({}, (150, 299, 320, 540)), (dict(overlapTween=True), (50, 200, 230, 440)), (dict(enabled=False), ())], ids=["順", "同時", "フェードなし"])
+def test_cursor_is_hidden_behind_fade(tmp_path, fade, hidden):
+    tweens = lambda phase: {phase: [fade_in(0.1)]}
+    part = lambda target, phase: screen(button("Go", [go(target)], tweens=tweens(phase)))
+    root = project(tmp_path, dict(A=part("B", "exit"), B=part("A", "enter")),
+                   fade=dict(dict(enabled=True, color="#FF000000", out=0.2, hold=0.05), overlapTween=False) | {"in": 0.2} | fade)
+    steps, now = [IDLE, key("Submit"), wait(0.05), key("Submit")], 0
+    times = sorted({20, 1000, *hidden})
+    for time in times:
+        steps.append(wait((time - now) / 1000))
+        now = time
+    result = simulating.run(saving.load(root), simulating.read(script(*steps)), tmp_path / "Out")["steps"]
+    shown = {time: step["cursor"] for time, step in zip(times, result[-len(times):])}
+    if not fade.get("overlapTween"):
+        # 退場の間は、まだ覆っていない
+        assert shown[20]
+    assert shown[1000] and result[-1]["screen"] == "B"
+    assert not any(shown[time] for time in hidden)
+    # 位置は残る
+    assert all(step["focus"] for step in result[-len(times):])
+
+
 def test_action_fade_overrides_project(tmp_path):
     root = project(tmp_path, dict(A=screen(button("Go", [go("B", fade=dict(enabled=True, hold=1))])), B=screen()), fade=dict(enabled=False, out=0.1) | {"in": 0.2})
     assert play(root, click("Go"), IDLE)["time"] == 1.3

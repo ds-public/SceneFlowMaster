@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>素材と見た目を揃える - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html" aria-current="page">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>素材と見た目を揃える</h1>
+			<p>素材、スタイル、共通設定は、上のタブで切り替えます。どれも、<kbd>Ctrl</kbd> + <kbd>Z</kbd> で元に戻せます。</p>
+			<h2 id="import">素材を取り込む</h2>
+			<ol>
+				<li>「素材」のタブで「取り込む…」を押すか、エクスプローラーからファイルをドラッグします。</li>
+				<li>種類と ID を確かめて、「取り込む」を押します。音は、SE か BGM を選びます。</li>
+			</ol>
+			<figure>
+				<a href="images/assets.png"><img src="images/assets.png" alt="素材の画面。左に一覧、中央に選んだ画像と 9 スライスの線、右に設定が並ぶ"></a>
+				<figcaption>素材。ボタンの枠の画像を選んだところ</figcaption>
+			</figure>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>種類</th><th>ファイル</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>画像</td><td>PNG</td></tr>
+						<tr><td>SE、BGM</td><td>WAV、Ogg</td></tr>
+						<tr><td>フォント</td><td>TTF、OTF</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<ul>
+				<li>取り込むと、プロジェクトの <code>Assets</code> に複製します。元のファイルを動かしても、影響しません。</li>
+				<li><strong>仮の素材</strong>の印は、本番のものではないことを、実装する側に伝えます。本番の素材が決まったら、「差し替え…」でファイルを替え、印を外します。</li>
+				<li>枠の画像は、<strong>9 スライス</strong>の線を決めると、大きさを変えても角の形が崩れません。画像の上の線をドラッグします。</li>
+				<li>使っている素材は消せません。「使っている場所…」で確かめられます。</li>
+			</ul>
+			<p class="note">取り込むフォントの使用条件は、ご自身で確かめてください。フォントのファイルは、指示書にも入ります。ライセンスの文書も、一緒に登録できます。</p>
+			<h2 id="styles">スタイルを決める</h2>
+			<p>ボタンや枠の見た目に名前を付けて、多くの部品で使い回します。スタイルを直すと、使っているすべての部品が変わります。</p>
+			<figure>
+				<a href="images/styles.png"><img src="images/styles.png" alt="スタイルの画面。中央に、通常や無効など 6 つの状態の見本が並ぶ"></a>
+				<figcaption>スタイル。「カーソルがある」の見た目を編集しているところ</figcaption>
+			</figure>
+			<ol>
+				<li>「加える」で、名前を付けて作ります。</li>
+				<li>中央の見本を押して、状態を選びます。最初に「通常」を決め、ほかの状態では、違う項目だけを変えます。</li>
+			</ol>
+			<h2 id="common">共通設定</h2>
+			<figure>
+				<a href="images/common.png"><img src="images/common.png" alt="共通設定の画面。左に解像度や画面の切り替えの設定、右に入力の割り当てが並ぶ"></a>
+				<figcaption>共通設定</figcaption>
+			</figure>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>分類</th><th>決めること</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>プロジェクト</td><td>表示名、説明、最初のスクリーン</td></tr>
+						<tr><td>解像度とスナップ</td><td>画面の種類と広さ、位置を揃える単位</td></tr>
+						<tr><td>既定のフォント</td><td>部品で指定しないときのフォントと大きさ</td></tr>
+						<tr><td>画面の切り替え</td><td>スクリーンが変わるときの、フェードの色と時間</td></tr>
+						<tr><td>共通の SE</td><td>カーソルの移動、決定、キャンセルなどの音</td></tr>
+						<tr><td>トースト</td><td>続けて出たときに、待たせる、替える、並べる</td></tr>
+						<tr><td>カーソル</td><td>マウスを重ねたときの動作と、カーソルの画像</td></tr>
+						<tr><td>入力の割り当て</td><td>決定やキャンセルなどに使う、キーとゲームパッドのボタン</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</main>
+	</div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>画面をデザインする - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html" aria-current="page">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>画面をデザインする</h1>
+			<p>フロー編集でノードをダブルクリックすると、シーン編集のタブが開きます。左から部品を加え、中央で動かし、右で値を決めます。</p>
+			<figure>
+				<a href="images/scene.png"><img src="images/scene.png" alt="シーン編集の画面。左に部品の一覧と階層、中央に画面、右に選んだ部品の設定、下に Tween の時間の軸が並ぶ"></a>
+				<figcaption>シーン編集。タイトルの文字を選んだところ</figcaption>
+			</figure>
+			<h2 id="place">部品を置く</h2>
+			<ol>
+				<li>「加える部品」から、画面の上へドラッグします。パネルかスクロール領域の上で放すと、その中に入ります。</li>
+				<li>ドラッグで動かします。八方のつまみで大きさを、上の丸で角度を変えます。</li>
+				<li>右の「基本」で、ID と説明を付けます。データで表せない条件は、説明に書いてください。指示書に入ります。</li>
+			</ol>
+			<p>動かす間は、グリッドと、ほかの部品の端や中央に吸い付きます。<kbd>Alt</kbd> を押している間は吸い付きません。</p>
+			<p>「階層」では、下にあるものほど手前に描きます。ドラッグで順と親を変えられます。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>部品</th><th>使う場面</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>ダミーイメージ</td><td>キャラクターや動画など、ゲームが別に表示する場所。表示する内容を説明に書く</td></tr>
+						<tr><td>リストビュー</td><td>同じ形の項目を並べる。1 項目分の形を「再利用する部品」として作り、見本の項目を入れる</td></tr>
+						<tr><td>タブボタン</td><td>レイアウトを指定すると、選んだときに切り替わる</td></tr>
+						<tr><td>スクロール領域</td><td>広い内容を、一部だけ見せる</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h2 id="anchor">アンカー</h2>
+			<p>アンカーは、親のどこを基準に置くかを決めます。解像度可変では、右端に付ける部品は右に、横に伸ばす部品は左右の両方に合わせます。画面の端をドラッグすると、広さを変えたときの並び方を確かめられます。</p>
+			<p>座標は、上を Y の正とします。Unity の RectTransform と同じ計算です。</p>
+			<h2 id="look">見た目</h2>
+			<p>「スタイル」を選ぶと、共通の見た目を使います。この部品だけ変えたい項目は、その場で上書きできます。「戻す」で、スタイルの値に戻ります。</p>
+			<p>「状態」を切り替えると、マウスを重ねたとき、カーソルがあるとき、無効のときなどの見た目を決められます。</p>
+			<h2 id="data">プログラムが表示する値</h2>
+			<p>所持金やアイテムの名前のように、プログラムが入れる値は、「ランタイムで表示する情報」に、項目の名前、型、見本の値を書きます。プレビューと画像では、見本の値を表示します。</p>
+			<h2 id="focus">カーソルの移動</h2>
+			<p>キーボードとゲームパッドでの移動先は、部品の位置から自動で決まります。上の「カーソルの移動」に切り替えると、矢印で確かめられます。</p>
+			<figure>
+				<a href="images/focus.png"><img src="images/focus.png" alt="ボタンの間に、カーソルの移動先を示す矢印が表示されている"></a>
+				<figcaption>指定した移動先は濃く、自動で決まる移動先は薄く示す</figcaption>
+			</figure>
+			<p>思ったとおりに動かない所は、部品の辺から移動先の部品へドラッグして指定します。何もない所で放すと、「移動しない」か「自動に戻す」を選べます。</p>
+			<h2 id="tween">登場と退場の動き</h2>
+			<ol>
+				<li>下の「Tween」で「登場」か「退場」を選びます。</li>
+				<li>動かす部品を選び、「加える」で、位置、不透明度などを選びます。何も選んでいなければ、シーン全体に付きます。</li>
+				<li>帯のドラッグで待ち時間を、端のドラッグで長さを変えます。「再生」で確かめます。</li>
+			</ol>
+			<p>よく使う動きは、「登録した Tween」に名前を付けて残せます。当てはめた後は、それぞれ別に変えられます。</p>
+			<h2 id="component">再利用する部品</h2>
+			<p>リストの項目や、同じ形の枠は、再利用する部品にまとめます。フロー編集の左下の「部品を作る」か、部品の右クリックのメニューから作ります。置いた場所ごとに変えたい項目だけを、公開します。</p>
+			<h2 id="keys">キーと操作</h2>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>操作</th><th>動作</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>矢印キー、<kbd>Shift</kbd> + 矢印キー</td><td>1 ピクセル、グリッド 1 つ分動かす</td></tr>
+						<tr><td><kbd>Shift</kbd> か <kbd>Ctrl</kbd> を押しながらクリック</td><td>選ぶものを加えるか、外す</td></tr>
+						<tr><td>何もない所からドラッグ</td><td>囲んだ部品をまとめて選ぶ</td></tr>
+						<tr><td>右クリック</td><td>重なった奥の部品を選ぶ。コピー、整列など</td></tr>
+						<tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd>、<kbd>Ctrl</kbd> + <kbd>X</kbd>、<kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>コピー、切り取り、貼り付け。ほかのシーンにも貼り付けられる</td></tr>
+						<tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>複製</td></tr>
+						<tr><td><kbd>Ctrl</kbd> + <kbd>A</kbd></td><td>すべて選ぶ</td></tr>
+						<tr><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td><td>ロック、ロックの解除</td></tr>
+						<tr><td><kbd>Esc</kbd></td><td>ドラッグの取り消し。親の部品を選ぶ</td></tr>
+						<tr><td>ホイール、中ボタンのドラッグ</td><td>拡大と縮小、移動</td></tr>
+						<tr><td><kbd>Shift</kbd> + <kbd>F5</kbd></td><td>このシーンからプレビュー</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</main>
+	</div>
+</body>
+</html>

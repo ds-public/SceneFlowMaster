@@ -23,6 +23,7 @@ from .common_page import CommonPage
 from .deploy_dialog import DeployDialog
 from .desk import Audition
 from .flow_page import FlowPage
+from .help import MANUAL, NOTES, AboutDialog, open_page
 from .preview import PreviewWindow
 from .record_dialogs import AutosaveDialog, HistoryDialog
 from .scene_dialogs import SuppressDialog
@@ -155,6 +156,11 @@ class Window(QMainWindow):
             entry.setCheckable(True)
             entry.setChecked(settings.theme() == name)
             group.addAction(entry)
+        menu = self.menuBar().addMenu("ヘルプ")
+        add(menu, "マニュアル", lambda: open_page(MANUAL), "F1", "使い方の説明を、ブラウザで開きます")
+        add(menu, "リリースノート", lambda: open_page(NOTES), None, "更新の履歴を、ブラウザで開きます")
+        menu.addSeparator()
+        add(menu, "このソフトウェアについて…", lambda: self.hold(AboutDialog(self).exec), None, "版と、ライセンスの文書を示します")
         for action in self.menuBar().actions():
             attach(action.menu())
 

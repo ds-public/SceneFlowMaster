@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>AI と作る - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html" aria-current="page">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>AI と作る</h1>
+			<p>コマンドを実行できる AI に、画面の下書きを作らせることができます。ツール自体に AI は入っていません。画面でできる編集は、すべてコマンドでもできます。</p>
+			<h2 id="ask">頼み方</h2>
+			<p>AI にこのツールのフォルダを開かせ、プロジェクトの場所と、作りたい画面を伝えます。</p>
+			<blockquote>「（プロジェクトの場所）」に、タイトル、設定、お店の画面の下書きを作ってください。解像度は 384×216 で固定、位置は 8×8 のグリッドに揃えてください。遷移は、分かる範囲だけで構いません。使い方は AGENTS.md と documents/08-AiGuide.md で調べてください。</blockquote>
+			<p>できたものは、画面で開いて直します。続きを頼むときは、決めたシーンを<a href="flow.html#lock">ロック</a>しておくと、AI は変えられません。ロックを外すのは、あなたが指示したときだけです。</p>
+			<h2 id="window">画面を開いたまま頼む</h2>
+			<ul>
+				<li>AI の作業中は、画面が暗くなり、「AI が作業中です」と経過時間を示します。終わると、変わったシーンを読み込んで、一覧を示します。</li>
+				<li>保存していない変更がある間に AI が始めようとすると、「保存して始める」「保存せずに始める」「始めさせない」から選べます。</li>
+				<li>待たずに戻すときは「強制解除」を押します。途中まで進んだ作業が残る場合があります。</li>
+			</ul>
+			<p>AI が保存した内容は、「編集」の「保存の履歴…」から、1 つずつ元に戻せます。</p>
+			<h2 id="commands">主なコマンド</h2>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>コマンド</th><th>内容</th></tr>
+					</thead>
+					<tbody>
+						<tr><td><code>capabilities</code></td><td>使えるコマンドと操作の一覧</td></tr>
+						<tr><td><code>info</code>、<code>list</code>、<code>get</code></td><td>プロジェクトの内容</td></tr>
+						<tr><td><code>create-project</code></td><td>プロジェクトを作る</td></tr>
+						<tr><td><code>apply</code></td><td>シーン、部品、遷移などを、まとめて変える</td></tr>
+						<tr><td><code>import</code></td><td>素材を取り込む</td></tr>
+						<tr><td><code>work begin</code>、<code>work end</code></td><td>作業の開始と終了を、画面に伝える</td></tr>
+						<tr><td><code>validate</code></td><td>誤りと警告を調べる</td></tr>
+						<tr><td><code>render</code>、<code>render-flow</code></td><td>シーンと遷移図の画像を作る</td></tr>
+						<tr><td><code>simulate</code></td><td>操作の手順を進めて、着く画面を確かめる</td></tr>
+						<tr><td><code>history</code>、<code>undo</code>、<code>redo</code></td><td>保存の履歴</td></tr>
+						<tr><td><code>deploy</code></td><td>指示書を出力する</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<pre><code>.\sfm.bat validate --project Samples\ForestShop</code></pre>
+			<p>すべてのコマンドは <code>.\sfm.bat help</code> で示します。詳しくは <a href="../documents/04-CliSpecification.md">CLI 仕様</a>と、<a href="../documents/08-AiGuide.md">AI 向けの制作手順</a>にあります。</p>
+		</main>
+	</div>
+</body>
+</html>

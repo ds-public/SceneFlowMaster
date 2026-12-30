@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>困ったとき - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html" aria-current="page">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>困ったとき</h1>
+			<h2 id="start">起動しない</h2>
+			<ul>
+				<li>最初に <code>setup.bat</code> を実行してください。フォルダを移した後と、Python を更新した後にも必要です。</li>
+				<li>Python が見つからない場合は、Python 3.15 以上を導入し、PATH に登録してください。</li>
+				<li>ライブラリを導入できない場合は、インターネット接続を確かめ、もう一度実行してください。</li>
+			</ul>
+			<h2 id="locked">部品を動かせない</h2>
+			<ul>
+				<li>部品か、その親か、シーンが<a href="flow.html#lock">ロック</a>されていないか確かめてください。</li>
+				<li>自動で並べるパネルの中の部品は、位置を変えられません。順は「階層」で変えます。</li>
+				<li>Tween を再生している間は、配置を変えられません。「配置に戻す」を押してください。</li>
+			</ul>
+			<h2 id="invisible">部品が見えない</h2>
+			<p>「最初から表示する」が外れている部品は、選んだときに枠だけを示します。「階層」で選んで確かめてください。不透明度と、手前の部品に隠れていないかも確かめてください。</p>
+			<h2 id="focus">カーソルが思った所へ動かない</h2>
+			<p>シーン編集の「カーソルの移動」で、<a href="scene.html#focus">移動先を指定</a>します。どこからも移れない部品には、警告が出ます。</p>
+			<h2 id="font">文字の大きさを自由に変えられない、文字が四角になる</h2>
+			<ul>
+				<li>ビットマップ系のフォントは、形を保つため、基準の大きさ（12 か 10）の整数倍だけを使えます。</li>
+				<li>フォントにない文字を使うと、警告が出ます。別のフォントを取り込むか、文を変えてください。</li>
+			</ul>
+			<h2 id="delete">消せない</h2>
+			<p>ほかで使っているシーン、素材、スタイルは消せません。「使っている場所…」で確かめ、先に外してください。</p>
+			<h2 id="deploy">指示書を出力できない</h2>
+			<p>エラーが残っています。下の「検証」の一覧で、エラーの行を押して直してください。</p>
+			<h2 id="external">「ほかのソフトウェアが、制作データを変えました」と出る</h2>
+			<p>「読み直す」を選ぶと、ファイルの内容を使います。画面の変更は退避し、次に開いたときに復旧できます。「上書きして保存」を選ぶと、画面の内容を使います。変わる前の内容は、保存の履歴に残ります。</p>
+			<h2 id="working">「AI が作業中です」のまま戻らない</h2>
+			<p>AI の操作が 5 分間ないと、自動で戻ります。待たずに戻すには「強制解除」を押し、「解除する」を選びます。</p>
+			<h2 id="recover">保存せずに終わってしまった</h2>
+			<p>保存していない変更は、1 分ごとに退避しています。次に開いたとき、復旧するかを尋ねます。後からでも、「ファイル」の「退避したデータ…」で復旧できます。</p>
+			<h2 id="undo">消したシーンを戻したい</h2>
+			<p><kbd>Ctrl</kbd> + <kbd>Z</kbd> で戻せます。プロジェクトを閉じた後は、「編集」の「保存の履歴…」で、前の保存に戻します。</p>
+			<h2 id="help">マニュアルが開かない</h2>
+			<p>このツールのフォルダの <code>Manual/index.html</code> を、ブラウザで直接開いてください。</p>
+		</main>
+	</div>
+</body>
+</html>

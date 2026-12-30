@@ -47,6 +47,8 @@ SceneFlowMaster は、ゲームやツールの画面仕様を作成するツー�
 - 最初に使う制作環境は Unity とする。座標は上を Y の正とする。
 - フォルダとファイルの構造は、SpriteMaster、EventSceneMaster などのほかのツール開発プロジェクトに揃える。決める前に、それぞれの `AGENTS.md` と `documents/` を確認する。
 - 直下のフォルダ名は、利用者向けを大文字始まり（`Manual`、`ReleaseNote`、`Samples`）、開発用と内部用を小文字（`documents`、`tools`、`ai_temporary`）にする。
+- 画面、操作、コマンドを変えたら、同じ作業の中で [マニュアル](Manual/index.html) と [リリースノート](ReleaseNote/index.html) も直す。見た目が変わったら、`ai_temporary/tools/make_manual.py` で画像を作り直す。リリースノートは、最も新しい版の見出しの直下に日付と内容を加える。時刻は書かず、同じ日付があれば、その一覧の先頭に加える。版は指示があったときだけ上げる。
+- 仕様書に節を加えたら、[受け入れ試験](documents/09-Acceptance.md) の対応表に、試験を加える。
 - 仕様書は `documents/` に `{2 桁の番号}-{名前}.md` で置き、`documents/README.md` の一覧に加える。
 - 削除してもソフトウェアの動作に問題がない開発用のフォルダとファイルは、`ai_temporary/` に置く。
 - レジストリや利用者のフォルダなど、ツールのフォルダの外には、ツールに関わる情報を残さない。すべての制作プロジェクトに共通の個人用の設定は、ルート直下の `.system/` に置き、Git で管理しない。

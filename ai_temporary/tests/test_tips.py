@@ -17,6 +17,7 @@ from scene_driver import Artist
 from scene_flow_master.application import composing, library
 from scene_flow_master.gui import desk, flow_page, problem_list, scene_page, start, tips
 from scene_flow_master.gui.deploy_dialog import DeployDialog
+from scene_flow_master.gui.help import AboutDialog
 from scene_flow_master.gui.import_dialog import ImportDialog
 from scene_flow_master.gui.input_panel import PressDialog
 from scene_flow_master.gui.record_dialogs import AutosaveDialog, HistoryDialog
@@ -131,7 +132,7 @@ def test_dialogs(shop, tmp_path):
     files = [str(path) for path in sorted((SAMPLES / "ForestShop/Assets").rglob("*")) if path.suffix in (".png", ".wav", ".ttf")]
     window.check_problems()
     made = [
-        DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
+        AboutDialog(window), DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
         NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
         SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window)]
     missing = []

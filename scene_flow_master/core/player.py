@@ -772,6 +772,11 @@ class Player:
             return self.hover()
         return None
 
+    def drawn_cursor(self):
+        """cursor のうち、実際に描くもの。フェードで覆っている間は、手前に残らないように隠す。"""
+        fade = self.fade()
+        return None if fade and fade[1] > 0 else self.cursor()
+
     # ---- 部品の操作
 
     def _interaction(self, node, event):
@@ -1283,7 +1288,7 @@ class Player:
 
     def items(self, painter):
         """今の画面を描く一覧。"""
-        views, cursor = self.views(), self.cursor()
+        views, cursor = self.views(), self.drawn_cursor()
         node = None
         if cursor:
             view = next((view for view in views[::-1] if view.stage.document.id == cursor[0]), None)

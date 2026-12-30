@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>指示書を出力する - SceneFlowMaster マニュアル</title>
+	<link rel="icon" href="../scene_flow_master/gui/scene_flow_master.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header>
+		<img src="../scene_flow_master/gui/scene_flow_master.png" alt="">
+		<strong>SceneFlowMaster</strong>
+		<span>マニュアル</span>
+	</header>
+	<div class="page">
+		<nav aria-label="目次">
+			<ul>
+				<li><a href="index.html">はじめに</a></li>
+				<li><a href="flow.html">画面の遷移を作る</a></li>
+				<li><a href="scene.html">画面をデザインする</a></li>
+				<li><a href="assets.html">素材と見た目を揃える</a></li>
+				<li><a href="preview.html">プレビューで確かめる</a></li>
+				<li><a href="export.html" aria-current="page">指示書を出力する</a></li>
+				<li><a href="ai.html">AI と作る</a></li>
+				<li><a href="trouble.html">困ったとき</a></li>
+				<li><a href="../ReleaseNote/index.html">リリースノート</a></li>
+			</ul>
+		</nav>
+		<main>
+			<h1>指示書を出力する</h1>
+			<p>「ファイル」の「指示書を出力…」（<kbd>Ctrl</kbd> + <kbd>E</kbd>）を選び、「出力する」を押します。プロジェクトの <code>Output</code> フォルダに書き出します。保存していない変更は、先に保存します。</p>
+			<figure>
+				<a href="images/deploy.png"><img src="images/deploy.png" alt="指示書を出力する画面。出力先、エラーと警告の数、使っている仮の素材を示す"></a>
+				<figcaption>出力する前に、検証の結果と、仮の素材を確かめる</figcaption>
+			</figure>
+			<h2 id="problems">エラーと警告</h2>
+			<p>編集のたびに検証し、フロー編集とシーン編集の下に示します。押すと、その場所へ移ります。</p>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>重さ</th><th>扱い</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>エラー</td><td>保存はできるが、指示書を出力できない。行き先のない分岐、見つからない素材など</td></tr>
+						<tr><td>警告</td><td>出力できる。動作のないボタン、画面の外に出た部品、入りきらない文、仮の素材など</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p>わざとそうしている警告は、選んで「抑制…」を押し、理由を書くと、出なくなります。</p>
+			<h2 id="files">出力されるもの</h2>
+			<div class="table">
+				<table>
+					<thead>
+						<tr><th>場所</th><th>内容</th></tr>
+					</thead>
+					<tbody>
+						<tr><td><code>README.md</code></td><td>実装する AI が最初に読む説明。計算式、動作の決まり、プログラムとつなぐ箇所の一覧</td></tr>
+						<tr><td><code>Project.json</code></td><td>共通設定</td></tr>
+						<tr><td><code>Flow.json</code></td><td>遷移の一覧</td></tr>
+						<tr><td><code>Scenes/</code>、<code>Components/</code></td><td>シーンと、再利用する部品</td></tr>
+						<tr><td><code>Styles.json</code>、<code>Assets.json</code>、<code>Assets/</code></td><td>スタイルと素材</td></tr>
+						<tr><td><code>Images/</code></td><td>シーンごとの画像と、遷移図</td></tr>
+						<tr><td><code>Schema/</code></td><td>JSON の形式の定義</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<ul>
+				<li>使っていない素材とスタイルは入りません。</li>
+				<li>同じ内容からは、いつも同じファイルができます。変えたら、もう一度出力してください。</li>
+				<li><code>Output</code> の中に、自分のファイルを置いたり、手で変えたりしないでください。次に出力するときに、置き換えてよいかを確認します。</li>
+			</ul>
+			<h2 id="implement">実装を頼む</h2>
+			<p><code>Output</code> フォルダを、ゲームのプロジェクトから読める場所に置き、AI に次のように頼みます。</p>
+			<blockquote>（指示書の場所）の README.md を読み、書かれているとおりに、この Unity のプロジェクトに画面を実装してください。使うのは uGUI です。README.md で決まっていないことは、推測で決めず、質問してください。</blockquote>
+			<p>分岐の条件、保存や購入の処理、表示する値は、プログラムの側で用意します。必要なものは、<code>README.md</code> の最後に一覧で示します。</p>
+			<h2 id="command">コマンドで出力する</h2>
+			<pre><code>.\sfm.bat deploy --verify --project （プロジェクトの場所）</code></pre>
+		</main>
+	</div>
+</body>
+</html>
