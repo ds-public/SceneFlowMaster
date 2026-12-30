@@ -141,7 +141,7 @@ def test_scene_list_and_preview(window):
     assert "試験" in window.windowTitle()
     window.open_scene("Title")
     page = window.tabs.currentWidget()
-    assert page.picture.picture.width() == 384 and window.selected() == "Title"
+    assert page.canvas.front.frame.width() == 384 and window.selected() == "Title"
     window.close_tab(1)
     assert window.tabs.count() == 1
     window.select("Confirm")

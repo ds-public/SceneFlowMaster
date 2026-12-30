@@ -1,0 +1,258 @@
+"""シーン編集を、利用者と同じ操作で動かす。一覧からのドラッグ、つまみ、入力欄、メニューだけを使う。"""
+
+from types import SimpleNamespace
+
+from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt
+from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from flow_driver import Hand
+from gui_sample import LEFT, NONE
+from scene_flow_master.application import composing
+from scene_flow_master.core.model import elements
+from scene_flow_master.gui.fields import Maybe, Several
+from scene_flow_master.gui.scene_canvas import MIME, palette_data
+from scene_flow_master.gui.scene_names import PARTS, TWEENS
+
+NO = Qt.MouseButton.NoButton
+SPOTS = {(low, high): name for name, (low, high, _) in composing.SPOTS.items()}
+
+
+class Artist(Hand):
+    """1 つのシーンか再利用する部品の画面を動かす。"""
+
+    def open(self, id, component=False):
+        self.sheet = self.window.open_component(id) if component else self.window.open_scene(id)
+        self.canvas = self.sheet.canvas
+        return self.sheet
+
+    @property
+    def panel(self):
+        return self.sheet.element_panel
+
+    def fill(self, form, **values):
+        for name, value in values.items():
+            field = form.fields[name.replace("__", "-")]
+            if isinstance(field, Maybe):
+                if field.box.isChecked() != (value is not None):
+                    field.box.click()
+                    field = form.fields[name]
+                field = field.inner
+            if isinstance(field, Several):
+                for index, number in enumerate(value):
+                    # 値を変えると、欄が作り直されることがある
+                    now = form.fields[name]
+                    (now.inner if isinstance(now, Maybe) else now).parts[index].setValue(float(number))
+            elif value is not None:
+                super().fill(SimpleNamespace(fields={name: field}), **{name: value})
+
+    # ---- キャンバス
+
+    def move(self, kind, spot, button=LEFT, buttons=LEFT, keys=NONE):
+        canvas = self.canvas
+        QApplication.sendEvent(canvas, QMouseEvent(kind, QPointF(spot), canvas.mapToGlobal(QPointF(spot)), button, buttons, keys))
+
+    def pull(self, start, end, keys=NONE, drop=True):
+        self.move(QEvent.Type.MouseButtonPress, start, keys=NONE)
+        for step in range(1, 5):
+            self.move(QEvent.Type.MouseMove, start + (end - start) * step / 4, NO, LEFT, keys)
+        if drop:
+            self.move(QEvent.Type.MouseButtonRelease, end, LEFT, NO, keys)
+
+    def tap(self, spot, keys=NONE):
+        self.move(QEvent.Type.MouseButtonPress, spot, keys=keys)
+        self.move(QEvent.Type.MouseButtonRelease, spot, LEFT, NO, keys)
+
+    def middle(self, id):
+        node = self.canvas.node(id)
+        return self.canvas.to_view(composing.layout.apply(node.matrix, [value / 2 for value in node.size]))
+
+    def grip(self, side):
+        return next(grip[2] for grip in self.canvas.grips() if grip[1] == side)
+
+    def drop(self, kind, spot, source=None):
+        """一覧から、キャンバスへドラッグする。"""
+        data = QMimeData()
+        data.setData(MIME, palette_data(kind, source))
+        spot = QPointF(spot)
+        for kind in (QDragEnterEvent, QDragMoveEvent):
+            QApplication.sendEvent(self.canvas, kind(spot.toPoint(), Qt.DropAction.CopyAction, data, LEFT, NONE))
+        QApplication.sendEvent(self.canvas, QDropEvent(spot, Qt.DropAction.CopyAction, data, LEFT, NONE))
+
+    def spot_in(self, parent):
+        """放すと、parent の子になるところ。"""
+        canvas = self.canvas
+        width, height = canvas.easel.area
+        for row in range(1, 60):
+            for column in range(1, 60):
+                point = column / 60 * width, row / 60 * height
+                found = composing.holder_at(canvas.easel.stage, point)
+                if (found and found.key) == parent:
+                    return canvas.to_view(point)
+        return None
+
+    # ---- 部品
+
+    def element(self, id):
+        return next(element for _, element in elements(self.sheet.document) if element["id"] == id)
+
+    def add(self, item, parent=None):
+        """部品を加え、内容を item に合わせる。"""
+        source = item.get("image") if item["type"] == "Image" else item.get("itemComponent") or item.get("component")
+        kinds = [self.sheet.palette_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(self.sheet.palette_list.count())]
+        assert item["type"] in kinds, PARTS[item["type"]]
+        spot, before = self.spot_in(parent), set(composing.names(self.sheet.document))
+        self.drop(item["type"], spot or QPointF(self.canvas.width() / 2, self.canvas.height() / 2), source)
+        made, = set(composing.names(self.sheet.document)) - before
+        assert self.canvas.chosen == [made]
+        if composing.place(self.sheet.document, made)[0] != parent:
+            # 親がほかの部品に隠れているときは、階層で動かす
+            self.sheet.tree.moved.emit([made], parent, None)
+        self.shape(made, item)
+        for child in item.get("children", ()):
+            self.add(child, item["id"])
+
+    def shape(self, made, item):
+        panel, id = self.panel, item["id"]
+        self.canvas.choose([made])
+        self.fill(panel, id=id)
+        assert self.canvas.chosen == [id] and panel.id == id
+        self.rect(item.get("rect", {}))
+        self.fill(panel, **{name: item[name] for name in ("name", "memo", "visible", "enabled", "opacity", "style", "focusable") if name in item})
+        for state, looks in item.get("styleOverrides", {}).items():
+            self.fill(panel, state=state)
+            self.fill(panel, **looks)
+        self.fill(panel, state="Normal")
+        text = item.get("text", {})
+        if "text.value" in panel.fields:
+            self.fill(panel, **{f"text.{name}": value for name, value in (dict(value="") | text).items()})
+        done = {"id", "type", "rect", "name", "memo", "visible", "enabled", "opacity", "style", "focusable", "styleOverrides", "text", "children", "data", "tweens", "options",
+                "sampleItems", "interactions", "navigation", "layout"}
+        # 範囲を広げてから、値を入れる
+        order = sorted(item.keys() - done, key=lambda name: ["max", "min", "step", "value"].index(name) if item["type"] in ("Slider", "ProgressBar") and name in ("max", "min", "step", "value") else 9)
+        if item.get("options"):
+            self.options(item["options"])
+        self.fill(panel, **{name: item[name] for name in order})
+        if item.get("sampleItems"):
+            self.samples(item["sampleItems"])
+        if data := item.get("data"):
+            self.fill(panel, data=True)
+            for name in ("key", "valueType", "format", "memo", "sample"):
+                if name in data:
+                    value = data[name]
+                    self.fill(panel, **{f"data.{name}": value if data["valueType"] in ("Boolean", "Image") or name != "sample" else str(value)})
+        self.tweens(id, item.get("tweens", {}))
+        for side, target in item.get("navigation", {}).items():
+            self.fill(panel, **{f"navigation.{side}": panel.shown_move(target)})
+
+    def rect(self, rect):
+        """アンカーを選んでから、位置と大きさを入れる。"""
+        panel = self.panel
+        wanted = dict(anchorMin=[0.5, 0.5], anchorMax=[0.5, 0.5], pivot=[0.5, 0.5], position=[0, 0], sizeDelta=[0, 0]) | rect
+        if "anchor" in panel.fields:
+            names = [SPOTS[wanted["anchorMin"][axis], wanted["anchorMax"][axis]] for axis in (0, 1)]
+            matched = all(float(composing.SPOTS[name][2]) == pivot for name, pivot in zip(names, wanted["pivot"]))
+            if panel.fields["with_pivot"].isChecked() != matched:
+                panel.fields["with_pivot"].click()
+            QTest.mouseClick(panel.fields["anchor"].buttons[tuple(names)], LEFT)
+            if not matched:
+                self.fill(panel, pivot=wanted["pivot"])
+        for axis, letter in enumerate("XY"):
+            if f"inset{letter}" in panel.fields:
+                self.fill(panel, **{f"inset{letter}": composing.insets(wanted, axis)})
+            elif f"axis{letter}" in panel.fields:
+                self.fill(panel, **{f"axis{letter}": (wanted["position"][axis], wanted["sizeDelta"][axis])})
+            else:
+                self.fill(panel, **{("width", "height")[axis]: wanted["sizeDelta"][axis]})
+        self.fill(panel, **{name: rect[name] for name in ("rotation", "scale") if name in rect})
+
+    def options(self, items):
+        for row, item in enumerate(items):
+            self.click(self.panel, "加える")
+            for column, name in enumerate(("id", "text")):
+                self.panel.fields["options"].item(row, column).setText(item.get(name, ""))
+
+    def samples(self, items):
+        for row, item in enumerate(items):
+            self.click(self.panel, "加える")
+            for column, name in enumerate((*self.panel.sample_names, None)):
+                self.cell(row, column, item.get("state", "Normal") if name is None else item["values"].get(name))
+
+    def cell(self, row, column, value):
+        table = self.panel.fields["sampleItems"]
+        if box := table.cellWidget(row, column):
+            box.setCurrentIndex(box.findData(value))
+            box.activated.emit(box.currentIndex())
+        else:
+            table.item(row, column).setText("" if value is None else str(value))
+
+    def tweens(self, id, wanted):
+        panel = self.sheet.tween_panel
+        for phase, items in wanted.items():
+            self.click(panel, dict(enter="登場", exit="退場")[phase])
+            for item in items:
+                self.canvas.choose([id] if id else [])
+                self.choose(panel.add_menu, TWEENS[item["property"]])
+                self.fill(panel.form, **{name: value for name, value in item.items() if name != "property"})
+                if "duration" not in item:
+                    assert panel.form.fields["duration"].known == composing.Decimal("0.15")
+        self.click(panel, "登場")
+
+    # ---- シーンの全体
+
+    def settings(self, data):
+        self.canvas.choose([])
+        panel = self.sheet.setting_panel
+        fields = SimpleNamespace(fields={name: widget for name, (widget, _) in panel.fields.items()})
+        self.fill(panel.common.form, **{name: data[name] for name in ("memo",) if name in data})
+        values = {name: data[name] for name in ("background", "order", "group", "focusable", "backdrop", "closeOnBackdrop", "duration") if name in data}
+        bgm = data.get("bgm", {})
+        values |= {name: bgm[name] for name in ("asset", "mode", "fade", "volume", "restart") if name in bgm} | data.get("focus", {}) | data.get("rect", {})
+        for name, value in values.items():
+            fields.fields = {key: widget for key, (widget, _) in panel.fields.items()}
+            self.fill(fields, **{name: value})
+        self.tweens(None, data.get("tweens", {}))
+
+    def paint(self, id, data):
+        """何もないシーンに、見本の部品と設定を作る。"""
+        self.open(id)
+        if composing.names(self.sheet.document):
+            # トーストには、最初から文字がある
+            QTest.keyClick(self.canvas, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+            QTest.keyClick(self.canvas, Qt.Key.Key_Delete)
+            assert not composing.names(self.sheet.document)
+        for item in data.get("elements", ()):
+            self.add(item)
+        self.settings(data)
+
+    def component(self, id, data):
+        """再利用する部品を作り、項目と操作を公開する。"""
+        self.window.tabs.setCurrentIndex(0)
+        self.answers.append(lambda dialog: dialog.line.setText(id))
+        self.click(self.page, "部品を作る")
+        self.sheet = self.window.tabs.currentWidget()
+        self.canvas = self.sheet.canvas
+        assert (self.sheet.id, self.sheet.component) == (id, True)
+        self.shape("Root", data["root"])
+        for item in data["root"].get("children", ()):
+            self.add(item, data["root"]["id"])
+        self.canvas.choose([])
+        panel = self.sheet.setting_panel
+        self.fill(panel.form, **{name: data[name] for name in ("name", "memo") if name in data})
+        for name, item in data.get("properties", {}).items():
+            self.publish(item["element"], f"項目　{item['path']}")
+            self.fill(panel.detail, id=name)
+            for key in ("valueType", "format"):
+                if key in item:
+                    self.fill(panel.detail, **{key: item[key]})
+        for name, item in data.get("events", {}).items():
+            from scene_flow_master.core.graph import EVENTS
+            self.publish(item["element"], f"操作　{EVENTS[item['event']]}")
+            self.fill(panel.detail, id=name)
+
+    def publish(self, element, text):
+        panel = self.sheet.setting_panel
+        panel.fill_menu()
+        menu = next(entry.menu() for entry in panel.menu.actions() if entry.text() == element)
+        next(entry for entry in menu.actions() if entry.text() == text).trigger()

@@ -38,11 +38,11 @@ def line(*widgets):
 
 
 class ScenePanel(QWidget):
-    """1 つのシーンの設定。desk は、編集の操作を受け付けるフロー編集の画面。"""
+    """1 つのシーンの設定。desk は、編集の操作を受け付ける画面。inside なら、シーン編集の中で使う。"""
 
-    def __init__(self, desk):
+    def __init__(self, desk, inside=False):
         super().__init__(objectName="group")
-        self.desk, self.scene, self.kind = desk, None, None
+        self.desk, self.scene, self.kind, self.inside = desk, None, None, inside
         self.layout_box = QVBoxLayout(self)
         self.layout_box.setContentsMargins(0, 0, 0, 0)
         self.body = QWidget(objectName="group")
@@ -72,7 +72,8 @@ class ScenePanel(QWidget):
         self.form.add("locked", "", Check("ロックする", False, self.lock, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
         self.first_button = button("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))
         column.addWidget(self.first_button)
-        column.addWidget(line(button("開く", "シーンの内容を、タブで開きます", lambda: self.desk.opened.emit(self.scene)),
+        opening = [] if self.inside else [button("開く", "シーンの内容を、タブで開きます", lambda: self.desk.opened.emit(self.scene))]
+        column.addWidget(line(*opening,
                               button("ID を変える", "ID を変え、参照している箇所もすべて直します", lambda: self.desk.rename_scene(self.scene)),
                               button("複製", "同じ内容の、新しいシーンを作ります", lambda: self.desk.duplicate_scene(self.scene)),
                               button("消す", "このシーンを消します。ほかから参照されていると、消せません", lambda: self.desk.delete_scene(self.scene))))
@@ -246,7 +247,8 @@ class ScenePanel(QWidget):
         self.start_menu = QMenu(self)
         self.start_menu.aboutToShow.connect(self.fill_starts)
         self.start_button.setMenu(self.start_menu)
-        column.addWidget(line(self.start_button, button("部品を加える", "ボタンなど、動作の起点になる部品を、仮の位置に加えます", lambda: self.desk.add_part(self.scene))))
+        adding = [] if self.inside else [button("部品を加える", "ボタンなど、動作の起点になる部品を、仮の位置に加えます", lambda: self.desk.add_part(self.scene))]
+        column.addWidget(line(self.start_button, *adding))
 
     def _load_starts(self):
         from .flow_view import port_key
@@ -279,15 +281,16 @@ class ScenePanel(QWidget):
 
 
 class StartPanel(QWidget):
-    """1 つのきっかけと、その動作の並び。"""
+    """1 つのきっかけと、その動作の並び。inside なら、部品のプロパティの中で使う。"""
 
-    def __init__(self, desk):
+    def __init__(self, desk, inside=False):
         super().__init__(objectName="group")
         self.desk, self.scene, self.port, self.screen, self.key = desk, None, None, None, None
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         self.title = head("")
-        column.addWidget(line(self.title, button("シーンの設定へ", "このきっかけのあるシーンの設定に戻ります", lambda: self.desk.pick_node(self.scene))))
+        if not inside:
+            column.addWidget(line(self.title, button("シーンの設定へ", "このきっかけのあるシーンの設定に戻ります", lambda: self.desk.pick_node(self.scene))))
         self.note = plain(objectName="weak")
         column.addWidget(self.note)
         self.form = Form()

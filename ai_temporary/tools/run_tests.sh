@@ -11,7 +11,8 @@ for file in ai_temporary/tests/test_*.py; do
 		test_deploy) whole=2 ;;
 		test_preview) whole=3 ;;
 		test_window | test_session) whole=2 ;;
-		test_flow_page) whole=3 ;;
+		test_flow_page | test_scene_page) whole=3 ;;
+		test_flow_samples | test_scene_samples) whole=2 ;;
 		*) whole=1 ;;
 	esac
 	part=1

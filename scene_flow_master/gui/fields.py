@@ -8,7 +8,7 @@ from decimal import Decimal
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QWidget)
+    QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QWidget)
 
 from .qt_dialogs import untouched
 
@@ -140,19 +140,89 @@ class Real(_Field, QDoubleSpinBox):
         event.ignore()
 
 
+class Several(QWidget):
+    """横に並べた、いくつかの数値。changed には、すべての値の一覧を渡す。marks は、欄ごとの短い見出し。"""
+
+    def __init__(self, marks, values, changed, low=-100000, high=100000, step=1, tip="", tips=(), digits=3):
+        super().__init__(objectName="group")
+        self.changed = changed
+        # 4 つなら、2 つずつ 2 段に並べる
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(3)
+        self.parts = []
+        for index, (mark, value) in enumerate(zip(marks, values)):
+            row, column = divmod(index, 2 if len(marks) == 4 else len(marks))
+            if mark:
+                grid.addWidget(QLabel(mark), row, column * 2)
+            part = Real(low, high, value, lambda value, index=index: self.store(index, value), step, tips[index] if tips else tip)
+            part.setDecimals(digits)
+            part.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+            part.setMinimumWidth(40)
+            self.parts.append(part)
+            grid.addWidget(part, row, column * 2 + 1)
+            grid.setColumnStretch(column * 2 + 1, 1)
+
+    @property
+    def known(self):
+        return [part.known for part in self.parts]
+
+    def store(self, index, value):
+        return self.changed([value if number == index else part.known for number, part in enumerate(self.parts)])
+
+    def load(self, values):
+        for part, value in zip(self.parts, values):
+            part.load(value)
+
+    def commit(self):
+        for part in self.parts:
+            part.commit()
+
+
+class Maybe(QWidget):
+    """指定しなければ既定を使う値。印を付けると、make(値, changed) で作った欄で入力する。"""
+
+    def __init__(self, value, changed, make, first, text="指定する", tip=""):
+        super().__init__(objectName="group")
+        self.changed, self.first = changed, first
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        self.box = Check(text, value is not None, self.switch, tip or "外すと、既定の値を使います")
+        self.inner = make(first if value is None else value, changed)
+        line.addWidget(self.box)
+        line.addWidget(self.inner, 1)
+        self.load(value)
+
+    @property
+    def known(self):
+        return self.inner.known if self.box.isChecked() else None
+
+    def switch(self, on):
+        return self.changed(self.inner.known if on else None)
+
+    def load(self, value):
+        self.box.load(value is not None)
+        self.inner.setEnabled(value is not None)
+        self.inner.load(self.first if value is None else value)
+
+    def commit(self):
+        self.inner.commit()
+
+
 class Tint(_Field, QPushButton):
     """#AARRGGBB の色。押すと、色を選ぶ画面を開く。"""
 
     def __init__(self, value, changed, tip="", choose=None):
         super().__init__(toolTip=tip)
-        self.choose, self.now = choose or self.ask, value
+        # loose なら、今と同じ色を選んだときも知らせる
+        self.choose, self.now, self.loose = choose or self.ask, value, False
         self.begin(value, changed)
         self.clicked.connect(self.pick)
 
     def put(self, value):
         self.now = value
         shown = QColor(value)
-        words = "#000000" if shown.lightness() > 140 or shown.alpha() < 100 else "#FFFFFF"
+        words = "#000000" if shown.lightness() > 140 else "#FFFFFF"
         self.setText(value)
         self.setStyleSheet(f"background: {shown.name()}; color: {words};")
 
@@ -168,8 +238,11 @@ class Tint(_Field, QPushButton):
 
     def pick(self):
         if found := self.choose():
-            self.now = found
-            self.commit()
+            before = self.known
+            if found != before or self.loose:
+                self.known = found
+                if self.changed(found) is False:
+                    self.known = before
             self.put(self.known)
 
 

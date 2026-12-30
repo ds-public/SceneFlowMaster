@@ -2,86 +2,32 @@
 
 手順の参考: TileMapMaster tile_map_master/gui/window.py
 コミット: 9c6f68b
-シーン編集は、ここにタブとして加える。今は、シーンの画像だけを示す。
+シーン編集は、ここにタブとして加える。
 """
 
 import traceback
 
 from PySide6.QtCore import QByteArray, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QPixmap
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabBar, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import VERSION
 from ..adapters import autosaves, handover, settings
 from ..application import viewing
-from ..application.rendering import Scenery
 from ..application.session import Session
 from ..core.problem import Problem, Problems
 from . import start, theme
-from .compositor import converted
 from .flow_page import FlowPage
 from .preview import PreviewWindow
+from .scene_page import ScenePage
 from .tips import SWITCH, Tips, attach
-from .widgets import plain
+from .widgets import LABELS, plain
 from .work_lock import WorkLock
 
-NOTE = "シーン編集は、まだできません。画像だけを示しています。"
 UNSAVED = "画面に保存していない変更があるため、作業を始められません。利用者に、保存するよう伝えてください。"
 # 自動で退避する間隔（ミリ秒）
 AUTOSAVE = 60000
-
-
-class Picture(QLabel):
-    """枠に収まる大きさで、絵を示す。"""
-
-    def __init__(self):
-        super().__init__(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True, textFormat=Qt.TextFormat.PlainText)
-        self.setMinimumSize(200, 120)
-        self.picture = None
-
-    def show_picture(self, picture, text=""):
-        self.picture = picture
-        self.setText(text)
-        self.fit()
-
-    def fit(self):
-        if self.picture is None:
-            return
-        ratio, room = self.devicePixelRatioF(), self.contentsRect().size()
-        wide, high = self.picture.width(), self.picture.height()
-        scale = min(room.width() * ratio / wide, room.height() * ratio / high)
-        # 小さい画面は、画素がそのまま見えるように整数倍で広げる
-        scale = max(1, int(scale)) if scale >= 1 else scale
-        way = Qt.TransformationMode.FastTransformation if scale >= 1 else Qt.TransformationMode.SmoothTransformation
-        found = self.picture.scaled(max(1, round(wide * scale)), max(1, round(high * scale)), mode=way)
-        found.setDevicePixelRatio(ratio)
-        self.setPixmap(QPixmap.fromImage(found))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.fit()
-
-
-class ScenePage(QWidget):
-    """1 つのシーンの画像。シーン編集ができるまでの、仮の画面。"""
-
-    def __init__(self, id):
-        super().__init__()
-        self.id = id
-        column = QVBoxLayout(self)
-        self.picture, self.memo = Picture(), plain()
-        column.addWidget(self.picture, 1)
-        column.addWidget(self.memo)
-        column.addWidget(plain(NOTE, objectName="weak"))
-
-    def show_scene(self, project):
-        document = project.model.scenes[self.id]
-        self.memo.setText(document.data["memo"])
-        try:
-            self.picture.show_picture(converted(Scenery(project, self.id).image()))
-        except (Problem, Problems) as exc:
-            self.picture.show_picture(None, start.message(exc))
 
 
 class Window(QMainWindow):
@@ -96,6 +42,8 @@ class Window(QMainWindow):
         self.request = self.box = None
         # プレビューに渡した内容
         self.played = None
+        # 最後に調べた、エラー、警告、抑制した数
+        self.problems = [], [], 0
         self.checker = QTimer(self, singleShot=True, interval=250)
         self.checker.timeout.connect(self.check_problems)
         self.saver = QTimer(self, interval=AUTOSAVE)
@@ -144,6 +92,7 @@ class Window(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.flow = FlowPage(self)
         self.flow.opened.connect(lambda id: self.guard(lambda: self.open_scene(id)))
+        self.flow.component_opened.connect(lambda id: self.guard(lambda: self.open_component(id)))
         self.flow.preview_wanted.connect(lambda id: self.guard(lambda: self.play(id)))
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
@@ -203,6 +152,8 @@ class Window(QMainWindow):
         self.setStyleSheet(theme.style())
         self.preview.setStyleSheet(theme.style())
         self.flow.recolor()
+        for page in self.pages():
+            page.recolor()
 
     def set_tips(self, on):
         settings.save(tips=on)
@@ -358,8 +309,11 @@ class Window(QMainWindow):
         """編集した内容を、画面に反映する。"""
         self.flow.refresh()
         for index in range(self.tabs.count() - 1, 0, -1):
-            if self.tabs.widget(index).id not in self.project.model.scenes:
+            page = self.tabs.widget(index)
+            if not page.exists:
                 self.drop_tab(index)
+            elif self.tabs.tabText(index) != page.id:
+                self.tabs.setTabText(index, page.id)
         self.show_tab()
         self.show_state()
         self.checker.start()
@@ -440,11 +394,14 @@ class Window(QMainWindow):
     def check_problems(self):
         if self.session and not self.work_lock.suspended:
             errors, warnings, counts = self.session.validate()
-            self.flow.show_problems(errors, warnings, counts["suppressedCount"])
+            self.problems = errors, warnings, counts["suppressedCount"]
+            self.flow.show_problems(*self.problems)
+            for page in self.pages():
+                page.show_problems(*self.problems)
 
     def autosave(self):
         """退避できなくても、編集は続けられる。"""
-        if self.session and not self.asking and not self.flow.view.drag:
+        if self.session and not self.asking and not self.dragging():
             try:
                 if self.session.autosave():
                     self.statusBar().showMessage("保存していない変更を、復旧用に退避しました", 2000)
@@ -483,6 +440,10 @@ class Window(QMainWindow):
         """AI の作業が終わり、操作できるようになった。変わったシーンだけを読み直す。"""
         self.reload(title, True)
 
+    def dragging(self):
+        """キャンバスでのドラッグの途中か。"""
+        return bool(self.flow.view.drag) or any(page.dragging for page in self.pages())
+
     def busy(self):
         return self.asking or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None
 
@@ -506,7 +467,7 @@ class Window(QMainWindow):
                 return
         except (OSError, Problem):
             return  # 書き換えの途中で読めなかった場合は、次の機会に確かめる
-        if self.busy() or QApplication.mouseButtons() != Qt.MouseButton.NoButton:
+        if self.busy() or self.dragging() or QApplication.mouseButtons() != Qt.MouseButton.NoButton:
             return
         self.request = waits
         # 同じタイマーは、処理を終えるまで次の回を知らせないので、確認の表示は切り離す
@@ -605,10 +566,13 @@ class Window(QMainWindow):
         self.flow.refresh()
         self.checker.start()
 
+    def pages(self):
+        return [self.tabs.widget(index) for index in range(1, self.tabs.count())]
+
     def selected(self):
         """選んでいるシーン。シーンのタブを開いていれば、そのシーンとする。"""
         page = self.tabs.currentWidget()
-        return page.id if isinstance(page, ScenePage) else self.flow.selected()
+        return page.id if isinstance(page, ScenePage) and not page.component else self.flow.selected()
 
     def select(self, id):
         self.tabs.setCurrentIndex(0)
@@ -627,16 +591,30 @@ class Window(QMainWindow):
 
     def open_scene(self, id):
         """シーンのタブを開く。"""
-        for index in range(1, self.tabs.count()):
-            if self.tabs.widget(index).id == id:
-                self.tabs.setCurrentIndex(index)
-                return
-        self.tabs.setCurrentIndex(self.tabs.addTab(ScenePage(id), id))
+        return self._open(id, False)
+
+    def open_component(self, id):
+        """再利用する部品のタブを開く。"""
+        return self._open(id, True)
+
+    def _open(self, id, component):
+        self.settle_fields()
+        for page in self.pages():
+            if (page.id, page.component) == (id, component):
+                self.tabs.setCurrentWidget(page)
+                return page
+        page = ScenePage(self, id, component)
+        index = self.tabs.addTab(page, id)
+        self.tabs.setTabToolTip(index, "再利用する部品" if component else LABELS[self.project.model.scenes[id].kind])
+        page.show_problems(*self.problems)
+        self.tabs.setCurrentIndex(index)
+        return page
 
     def show_tab(self):
+        """開いているタブだけを、今の内容に合わせる。"""
         page = self.tabs.currentWidget()
-        if isinstance(page, ScenePage) and page.id in self.project.model.scenes:
-            page.show_scene(self.project)
+        if isinstance(page, ScenePage) and page.exists:
+            page.refresh()
 
     def close_tab(self, index):
         if index > 0:

@@ -24,8 +24,9 @@ NOTE_SIZE = 240, 80
 
 
 class FlowPage(QWidget):
-    # 開くシーン
+    # 開くシーンと、再利用する部品
     opened = Signal(str)
+    component_opened = Signal(str)
     preview_wanted = Signal(str)
 
     def __init__(self, host):
@@ -97,6 +98,22 @@ class FlowPage(QWidget):
         self.list.itemClicked.connect(lambda *_: self.pick_listed())
         self.list.itemActivated.connect(lambda item: self.opened.emit(item.data(ROLE)))
         column.addWidget(self.list, 1)
+        whole = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
+        whole.addWidget(box)
+        whole.addWidget(self._build_components())
+        whole.setStretchFactor(0, 1)
+        whole.setSizes([500, 170])
+        return whole
+
+    def _build_components(self):
+        box, column = panel("再利用する部品")
+        self.components = QListWidget(toolTip="ダブルクリックすると、部品を開きます。右クリックで、複製などができます")
+        self.components.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.components.itemActivated.connect(lambda item: self.component_opened.emit(item.data(ROLE)))
+        self.components.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.components.customContextMenuRequested.connect(self.show_component_menu)
+        column.addWidget(self.components, 1)
+        column.addWidget(button("部品を作る", "空のパネルだけの、新しい再利用する部品を作ります", self.new_component))
         return box
 
     # ---- 内容
@@ -188,6 +205,14 @@ class FlowPage(QWidget):
             self.list.addItem(item)
         self._list_current(before)
         self.list.blockSignals(False)
+        row = self.components.currentRow()
+        self.components.clear()
+        for id, document in sorted(model.components.items()):
+            item = QListWidgetItem(scene_label(document))
+            item.setData(ROLE, id)
+            item.setToolTip(item.text())
+            self.components.addItem(item)
+        self.components.setCurrentRow(min(row, self.components.count() - 1))
         self.filter(self.search.text())
 
     def _list_current(self, id):
@@ -367,6 +392,45 @@ class FlowPage(QWidget):
         first = self.project.model.project.data["startScreen"] == id
         items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
         self.apply([*items, dict(op="DeleteScene", id=id)], f"{id} を消す", confirm=True)
+
+    # ---- 再利用する部品
+
+    def show_component_menu(self, spot):
+        item = self.components.itemAt(spot)
+        if item is None:
+            return
+        id, menu = item.data(ROLE), QMenu(self)
+        for text, tip, action in (("開く", "部品の内容を、タブで開きます", self.component_opened.emit), ("ID を変える…", "使っている箇所も、すべて直します", self.rename_component),
+                                  ("複製…", "同じ内容の、新しい部品を作ります", self.duplicate_component), ("消す", "この部品を消します。使われていると、消せません", self.delete_component)):
+            entry = menu.addAction(text)
+            entry.setToolTip(tip)
+            entry.triggered.connect(lambda _, action=action: action(id))
+        attach(menu)
+        self.host.hold(lambda: menu.exec(self.components.viewport().mapToGlobal(spot)))
+        menu.deleteLater()
+
+    def new_component(self):
+        known = self.project.model.components
+        dialog = NameDialog(self, "再利用する部品を作る", "再利用する部品", flowing.counted("Component", known), known)
+        if self.run(dialog):
+            area = self.project.model.project.data["resolution"]["size"]
+            root = dict(id="Root", type="Panel", rect=dict(sizeDelta=[max(8, round(area[0] * 0.3 / 8) * 8), max(8, round(area[1] * 0.12 / 8) * 8)]))
+            if self.apply([dict(op="CreateComponent", id=dialog.result_id, values=dict(root=root))], f"再利用する部品 {dialog.result_id} を作る"):
+                self.component_opened.emit(dialog.result_id)
+
+    def rename_component(self, id):
+        dialog = NameDialog(self, "再利用する部品の ID を変える", "再利用する部品", id, self.project.model.components.keys() - {id}, "使っている箇所も、すべて直します。")
+        if self.run(dialog) and dialog.result_id != id:
+            self.apply([dict(op="RenameComponent", id=id, to=dialog.result_id)], f"{id} の ID を変える")
+
+    def duplicate_component(self, id):
+        known = self.project.model.components
+        dialog = NameDialog(self, "再利用する部品を複製する", "再利用する部品", flowing.numbered(id, {name.casefold() for name in known}), known)
+        if self.run(dialog):
+            self.apply([dict(op="DuplicateComponent", id=id, to=dialog.result_id)], f"{id} を複製する")
+
+    def delete_component(self, id):
+        self.apply([dict(op="DeleteComponent", id=id)], f"{id} を消す", confirm=True)
 
     def delete_chosen(self):
         """Delete キー。線、注釈、ノードの順に、選んでいるものを消す。"""

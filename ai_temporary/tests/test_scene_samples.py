@@ -1,0 +1,77 @@
+"""M8 の完了条件。素材とスタイルだけがある状態から、画面の操作だけで見本を作り直し、元のデータと比べる。"""
+
+import json
+import os
+from pathlib import Path
+import shutil
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("pytestqt")
+
+import test_flow_samples as flow_samples
+from gui_sample import Clock, Pad, Silent
+from scene_driver import Artist
+from scene_flow_master.gui import preview
+from scene_flow_master.gui import window as window_module
+from scene_flow_master.gui.window import Window
+
+SAMPLES = Path(__file__).resolve().parents[2] / "Samples"
+
+
+def differences(made, wanted, place):
+    """違う項目の場所と、両方の値。"""
+    if isinstance(made, dict) and isinstance(wanted, dict):
+        for key in {**made, **wanted}:
+            yield from differences(made.get(key), wanted.get(key), f"{place}/{key}")
+    elif isinstance(made, list) and isinstance(wanted, list) and len(made) == len(wanted):
+        for index, (a, b) in enumerate(zip(made, wanted)):
+            yield from differences(a, b, f"{place}/{index}")
+    elif made != wanted:
+        yield f"{place}: {made} / {wanted}"
+
+
+def plain(data, arranged=False):
+    """自動で整列する親の子は、アンカー、ピボット、位置を使わないため、比べない。"""
+    for item in data.get("elements") or data.get("children") or [data["root"]] if "root" in data or "elements" in data or "children" in data else ():
+        if arranged:
+            item["rect"] = {name: value for name, value in item["rect"].items() if name == "sizeDelta"}
+        plain(item, item.get("arrange", "None") != "None")
+    return data
+
+
+@pytest.mark.parametrize("name", ["ForestShop", "TaskBoard"])
+def test_same_sample(name, qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(window_module, "PreviewWindow", lambda parent: preview.PreviewWindow(parent, audio=Silent, clock=Clock(), pad=Pad()))
+    root = flow_samples.empty(name, tmp_path / name)
+    components = {path.stem: json.loads(path.read_bytes()) for path in sorted((SAMPLES / name / "Components").glob("*.json"))}
+    shutil.rmtree(root / "Components")
+    wanted = {path: data | dict(id=Path(path).stem) for path, data in flow_samples.scenes(SAMPLES / name).items()}
+    window = Window()
+    qtbot.addWidget(window)
+    monkeypatch.setattr(window, "ask", lambda *args: pytest.fail(str(args)))
+    window.resize(1600, 1000)
+    window.show()
+    window.open_project(root)
+    window.flow.painter.stop()
+    hand = Artist(window, monkeypatch)
+    for id, data in components.items():
+        hand.component(id, data)
+    window.tabs.setCurrentIndex(0)
+    for data in wanted.values():
+        hand.scene(data["type"], data["id"], data.get("name", ""))
+    for data in wanted.values():
+        hand.paint(data["id"], data)
+    window.tabs.setCurrentIndex(0)
+    # 部品はすでにあるので、動作の組み立てだけを行う
+    monkeypatch.setattr(hand, "part", lambda *args: None)
+    flow_samples.make(hand, wanted, False)
+    first = json.loads((SAMPLES / name / f"{name}.sfm.json").read_bytes())["startScreen"]
+    window.flow.select(first)
+    if window.flow.inspector.scene_panel.first_button.isEnabled():
+        hand.click(window.flow.inspector.scene_panel, "最初のスクリーンにする")
+    assert window.save()
+    paths = [*wanted, *(f"Components/{id}.json" for id in components), f"{name}.sfm.json"]
+    gaps = [gap for path in paths for gap in differences(plain(json.loads((root / path).read_bytes())), plain(json.loads((SAMPLES / name / path).read_bytes())), path)]
+    assert not gaps, "\n".join(gaps)

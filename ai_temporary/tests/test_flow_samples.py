@@ -50,8 +50,8 @@ def flow(data):
     return found | {item["id"]: [item.get("interactions"), item.get("layout")] for item in parts(data.get("elements", ()))}
 
 
-def make(hand, wanted):
-    for data in wanted.values():
+def make(hand, wanted, create=True):
+    for data in wanted.values() if create else ():
         hand.scene(data["type"], data["id"], data.get("name", ""))
     for data in wanted.values():
         if data.get("results"):
