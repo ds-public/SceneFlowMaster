@@ -6,6 +6,7 @@
 """
 
 import json
+import re
 
 from ..system_folder import system_folder
 from .files import replace
@@ -74,6 +75,18 @@ def same_branch():
 def manual_calls():
     """RuntimeCall を、手動で完了させるか。"""
     return load().get("previewManualCalls") is True
+
+
+def style_part(known):
+    """スタイルの見本にする部品の種類。"""
+    found = load().get("stylePart")
+    return found if found in known else known[0]
+
+
+def style_back():
+    """スタイルの見本の、背景の色。透明なら、市松模様とする。"""
+    found = load().get("styleBackground")
+    return found if isinstance(found, str) and re.fullmatch("#[0-9A-F]{8}", found) else "#FF2A3038"
 
 
 def recent():

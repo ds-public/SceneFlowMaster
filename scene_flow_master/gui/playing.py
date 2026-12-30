@@ -1,6 +1,6 @@
 """プレビューの 1 回分の再生。進行は core/player.py が行い、ここでは音、描画、人間の答えとつなぐ。"""
 
-from ..adapters import images
+from ..adapters import images, sounds
 from ..core.player import Player
 from ..core.problem import Problem, Problems
 from .compositor import Compositor
@@ -16,7 +16,7 @@ class Playback:
         self.painter = images.painter(project)
         self.compositor = Compositor(self.painter.smooth)
         assets = project.model.assets.data["assets"]
-        self.paths = {name: str(project.root / item["path"]) for name, item in assets.items() if item["kind"] in ("Bgm", "Se")}
+        self.paths = {name: sounds.place(project, item["path"]) for name, item in assets.items() if item["kind"] in ("Bgm", "Se")}
 
         def begin():
             self.player = Player(project.model, area, scene, screen, manual_calls)

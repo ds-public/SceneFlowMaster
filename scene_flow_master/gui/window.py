@@ -2,7 +2,7 @@
 
 手順の参考: TileMapMaster tile_map_master/gui/window.py
 コミット: 9c6f68b
-シーン編集は、ここにタブとして加える。
+最初の 4 つのタブは、常に示す。シーン編集のタブは、その右に加える。
 """
 
 import traceback
@@ -13,14 +13,21 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabBar, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import VERSION
-from ..adapters import autosaves, handover, settings
-from ..application import viewing
+from ..adapters import autosaves, handover, settings, sounds
+from ..application import library, queries, saving, viewing
 from ..application.session import Session
 from ..core.problem import Problem, Problems
 from . import start, theme
+from .asset_page import AssetPage
+from .common_page import CommonPage
+from .deploy_dialog import DeployDialog
+from .desk import Audition
 from .flow_page import FlowPage
 from .preview import PreviewWindow
+from .record_dialogs import AutosaveDialog, HistoryDialog
+from .scene_dialogs import SuppressDialog
 from .scene_page import ScenePage
+from .style_page import StylePage
 from .tips import SWITCH, Tips, attach
 from .widgets import LABELS, plain
 from .work_lock import WorkLock
@@ -42,8 +49,9 @@ class Window(QMainWindow):
         self.request = self.box = None
         # プレビューに渡した内容
         self.played = None
-        # 最後に調べた、エラー、警告、抑制した数
-        self.problems = [], [], 0
+        # 最後に調べた、エラー、警告、抑制した警告
+        self.problems = [], [], []
+        self.audition = Audition(self)
         self.checker = QTimer(self, singleShot=True, interval=250)
         self.checker.timeout.connect(self.check_problems)
         self.saver = QTimer(self, interval=AUTOSAVE)
@@ -96,8 +104,14 @@ class Window(QMainWindow):
         self.flow.preview_wanted.connect(lambda id: self.guard(lambda: self.play(id)))
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
-        for side in (QTabBar.ButtonPosition.LeftSide, QTabBar.ButtonPosition.RightSide):
-            self.tabs.tabBar().setTabButton(0, side, None)
+        self.assets, self.styles, self.common = AssetPage(self), StylePage(self), CommonPage(self)
+        for page, name, tip in ((self.assets, "素材", "画像、音、フォントの取り込みと、確認"), (self.styles, "スタイル", "状態ごとの見た目と、登録した Tween の編集"),
+                                (self.common, "共通設定", "解像度、フェード、共通の SE、カーソル、入力の割り当てなどの設定")):
+            self.tabs.setTabToolTip(self.tabs.addTab(page, name), tip)
+        self.tabs.setTabToolTip(0, "シーンのノードと、遷移の編集")
+        for index in range(self.tabs.count()):
+            for side in (QTabBar.ButtonPosition.LeftSide, QTabBar.ButtonPosition.RightSide):
+                self.tabs.tabBar().setTabButton(index, side, None)
         self.tabs.currentChanged.connect(lambda _: self.show_tab())
         layout.addWidget(self.tabs, 1)
         self.place_label = QLabel()
@@ -119,11 +133,15 @@ class Window(QMainWindow):
         add(menu, "プロジェクトを開く…", self.choose_project, "Ctrl+O", "プロジェクトを選ぶ画面を開きます。新しく作ることもできます")
         self.save_action = add(menu, "保存", self.save, "Ctrl+S", "変更したシーンと設定を、まとめて保存します")
         menu.addSeparator()
+        self.deploy_action = add(menu, "指示書を出力…", self.deploy, "Ctrl+E", "ランタイムの画面の実装を指示するデータを、Output フォルダに書き出します")
+        self.autosave_action = add(menu, "退避したデータ…", self.show_autosaves, None, "保存せずに終わった変更を、復旧するか、捨てます")
+        menu.addSeparator()
         add(menu, "終了", self.close, None, "このツールを終えます")
         menu = self.menuBar().addMenu("編集")
         self.undo_action = add(menu, "元に戻す", self.undo, "Ctrl+Z", "直前の操作を取り消します。保存した後の操作も取り消せます")
         self.redo_action = add(menu, "やり直し", self.redo, "Ctrl+Y", "取り消した操作を、もう一度行います")
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
+        self.history_action = add(menu, "保存の履歴…", self.show_history, None, "保存した一覧を示し、前の保存に戻せます。シーンや素材の削除も戻せます")
         menu.addSeparator()
         add(menu, "シーンを探す", self.find_scene, "Ctrl+F", "シーンの一覧を、ID か表示名で絞り込みます")
         menu = self.menuBar().addMenu("プレビュー")
@@ -131,8 +149,9 @@ class Window(QMainWindow):
         self.scene_action = add(menu, "選んだシーンから", self.preview_scene, "Shift+F5", "選んでいるシーンから再生します")
         menu = self.menuBar().addMenu("表示")
         group = QActionGroup(self)
-        for text, name in (("Windows の設定に合わせる", None), ("明るい配色", theme.LIGHT), ("暗い配色", theme.DARK)):
-            entry = add(menu, text, lambda name=name: self.set_theme(name))
+        for text, name, tip in (("Windows の設定に合わせる", None, "Windows の設定が変わると、このツールの配色も変わります"),
+                                ("明るい配色", theme.LIGHT, "いつも明るい配色にします"), ("暗い配色", theme.DARK, "いつも暗い配色にします")):
+            entry = add(menu, text, lambda name=name: self.set_theme(name), None, tip)
             entry.setCheckable(True)
             entry.setChecked(settings.theme() == name)
             group.addAction(entry)
@@ -151,8 +170,7 @@ class Window(QMainWindow):
         theme.restore()
         self.setStyleSheet(theme.style())
         self.preview.setStyleSheet(theme.style())
-        self.flow.recolor()
-        for page in self.pages():
+        for page in (self.flow, self.assets, self.styles, self.common, *self.pages()):
             page.recolor()
 
     def set_tips(self, on):
@@ -231,9 +249,12 @@ class Window(QMainWindow):
         self.session, self.stamp, self.behind, self.played = Session(project), stamp, False, None
         self.inform("")
         settings.remember(root)
-        while self.tabs.count() > 1:
-            self.drop_tab(1)
-        self.flow.reset()
+        for page in self.pages():
+            self.drop_tab(self.tabs.indexOf(page))
+        self.tabs.setCurrentIndex(0)
+        for page in (self.flow, self.assets, self.styles, self.common):
+            page.reset()
+        sounds.clean(root)
         self.show_project()
         self.work_lock.join(root)
         self.watch.start()
@@ -252,7 +273,10 @@ class Window(QMainWindow):
         self.saver.stop()
         self.checker.stop()
         self.preview.close()
+        self.audition.stop()
         self.work_lock.leave()
+        if self.session:
+            sounds.clean(self.session.root)
         settings.save(window=bytes(self.saveGeometry().toBase64()).decode())
         super().closeEvent(event)
 
@@ -282,15 +306,19 @@ class Window(QMainWindow):
 
     def edit(self, items, label, merge=None, confirm=False):
         """操作列を、元に戻せる 1 つの操作として加える。できなければ、理由を示して False を返す。"""
+        def run(confirm=confirm):
+            return self.session.edit(items, label, merge, confirm)
+        return self.attempt(run, lambda: run(True))
+
+    def attempt(self, run, confirmed=None):
+        """編集を行う。confirmed は、確認が必要な影響を、人間が認めたときに行う処理。"""
         if self.session is None or self.work_lock.suspended:
             return False
         try:
-            self.session.edit(items, label, merge, confirm)
+            run()
         except Problems as exc:
-            if all(item.code == "CONFIRMATION_REQUIRED" for item in exc.items):
-                if self.ask("確認", start.message(exc), ["続ける", "やめる"]) == 0:
-                    return self.edit(items, label, merge, True)
-                return False
+            if confirmed and all(item.code == "CONFIRMATION_REQUIRED" for item in exc.items):
+                return self.ask("確認", start.message(exc), ["続ける", "やめる"]) == 0 and self.attempt(confirmed)
             self.ask("できませんでした", start.message(exc), ["閉じる"])
             return False
         except (Problem, OSError) as exc:
@@ -308,8 +336,8 @@ class Window(QMainWindow):
     def changed(self):
         """編集した内容を、画面に反映する。"""
         self.flow.refresh()
-        for index in range(self.tabs.count() - 1, 0, -1):
-            page = self.tabs.widget(index)
+        for page in self.pages():
+            index = self.tabs.indexOf(page)
             if not page.exists:
                 self.drop_tab(index)
             elif self.tabs.tabText(index) != page.id:
@@ -386,6 +414,8 @@ class Window(QMainWindow):
             size = "{} × {}（{}）".format(*data["resolution"]["size"], "固定" if data["resolution"]["mode"] == "Fixed" else "可変")
             self.place_label.setText(f"{project.root}　解像度 {size}")
         usable = bool(project and project.model.scenes)
+        for action in (self.deploy_action, self.autosave_action, self.history_action):
+            action.setEnabled(project is not None)
         self.start_action.setEnabled(usable)
         self.scene_action.setEnabled(usable)
 
@@ -393,11 +423,31 @@ class Window(QMainWindow):
 
     def check_problems(self):
         if self.session and not self.work_lock.suspended:
-            errors, warnings, counts = self.session.validate()
-            self.problems = errors, warnings, counts["suppressedCount"]
+            self.problems = self.diagnose()
             self.flow.show_problems(*self.problems)
             for page in self.pages():
                 page.show_problems(*self.problems)
+
+    def diagnose(self):
+        """(エラー, 警告, 抑制した警告)。"""
+        return queries.diagnose(self.project)
+
+    def suppress(self, problem):
+        """警告を、理由を書いて抑制する。"""
+        dialog = SuppressDialog(self, problem.message, problem.place.get("element"))
+        if self.hold(dialog.exec):
+            whole, reason = dialog.answer
+            self.edit([library.suppress(self.project.model, problem, reason, whole)], "警告を抑制する")
+        dialog.deleteLater()
+
+    def drop_suppression(self, scene, index):
+        self.edit([library.change_suppression(self.project.model, scene, index)], "警告の抑制をやめる")
+
+    def change_reason(self, scene, index, entry):
+        dialog = SuppressDialog(self, entry["code"], entry.get("element"), entry["reason"])
+        if self.hold(dialog.exec):
+            self.edit([library.change_suppression(self.project.model, scene, index, dialog.answer[1])], "抑制の理由を変える")
+        dialog.deleteLater()
 
     def autosave(self):
         """退避できなくても、編集は続けられる。"""
@@ -430,11 +480,61 @@ class Window(QMainWindow):
             for item in items:
                 autosaves.discard(root, item["id"])
 
+    # ---- 履歴、復旧、指示書
+
+    def show_dialog(self, make):
+        self.settle_fields()
+        self.audition.stop()
+        dialog = make(self)
+        self.hold(dialog.exec)
+        dialog.deleteLater()
+
+    def show_history(self):
+        self.show_dialog(HistoryDialog)
+
+    def show_autosaves(self):
+        self.show_dialog(AutosaveDialog)
+
+    def deploy(self):
+        self.show_dialog(DeployDialog)
+
+    def step_history(self, undo, confirm=False):
+        """保存の履歴を 1 つ戻すか、やり直し、画面の内容も合わせる。"""
+        warnings = []
+        try:
+            saving.step(self.session.root, undo, warnings, confirm=confirm)
+        except (Problem, Problems, OSError) as exc:
+            if not confirm and all(getattr(item, "code", "") == "CONFIRMATION_REQUIRED" for item in getattr(exc, "items", [exc])):
+                return self.ask("確認", start.message(exc), ["続ける", "やめる"]) == 0 and self.step_history(undo, True)
+            self.ask("できませんでした", start.message(exc), ["閉じる"])
+            return False
+        self.reload("前の保存に戻しました" if undo else "保存をやり直しました")
+        return True
+
+    def restore_autosave(self, token):
+        """退避したデータを、保存していない変更として開く。"""
+        done = self.attempt(lambda: self.session.restore(token))
+        if done:
+            self.inform("")
+        return done
+
+    def discard_autosave(self, token):
+        if self.ask("確認", "選んだ退避を捨てます。元に戻せません。", ["捨てる", "やめる"]) != 0:
+            return False
+        autosaves.discard(self.session.root, token)
+        return True
+
+    def settle_stamp(self):
+        """この画面が書き込んだ後に、外の変更とみなさないようにする。"""
+        if not self.session.dirty and viewing.stamp(self.session.root) != self.stamp:
+            self.check_outside()
+
     # ---- AI の作業
 
     def paused(self):
         """AI の作業が始まり、操作を止める。"""
         self.preview.close()
+        self.audition.stop()
 
     def resumed(self, title):
         """AI の作業が終わり、操作できるようになった。変わったシーンだけを読み直す。"""
@@ -567,7 +667,8 @@ class Window(QMainWindow):
         self.checker.start()
 
     def pages(self):
-        return [self.tabs.widget(index) for index in range(1, self.tabs.count())]
+        """開いている、シーンと再利用する部品のタブ。"""
+        return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), ScenePage)]
 
     def selected(self):
         """選んでいるシーン。シーンのタブを開いていれば、そのシーンとする。"""
@@ -613,11 +714,39 @@ class Window(QMainWindow):
     def show_tab(self):
         """開いているタブだけを、今の内容に合わせる。"""
         page = self.tabs.currentWidget()
-        if isinstance(page, ScenePage) and page.exists:
+        if page is not self.flow and getattr(page, "exists", True):
             page.refresh()
 
+    def go(self, place):
+        """データの場所を、編集画面で示す。"""
+        file, path = place.get("file", ""), place.get("path", "")
+        group, _, rest = path.partition(".")
+        id = rest.partition(".")[0].partition("[")[0]
+        if scene := place.get("scene"):
+            if place.get("element"):
+                self.open_scene(scene).locate(place["element"])
+            else:
+                self.select(scene)
+        elif file.startswith("Components/"):
+            page = self.open_component(file.removeprefix("Components/").removesuffix(".json"))
+            if place.get("element"):
+                page.locate(place["element"])
+        elif file == "Assets.json":
+            self.tabs.setCurrentWidget(self.assets)
+            self.assets.select(id)
+        elif file == "Styles.json":
+            self.tabs.setCurrentWidget(self.styles)
+            self.styles.select(*((None, id) if group == "tweenPresets" else (id,)))
+        elif file == self.project.model.project.file:
+            self.tabs.setCurrentWidget(self.common)
+            self.common.show_place(path)
+
+    def later(self, run):
+        """ドラッグの処理を終えてから行う。"""
+        QTimer.singleShot(0, self, lambda: self.guard(run))
+
     def close_tab(self, index):
-        if index > 0:
+        if isinstance(self.tabs.widget(index), ScenePage):
             self.drop_tab(index)
 
     def drop_tab(self, index):

@@ -39,6 +39,8 @@ class Artist(Hand):
                     field.box.click()
                     field = form.fields[name]
                 field = field.inner
+                if value is None:
+                    continue
             if isinstance(field, Several):
                 for index, number in enumerate(value):
                     # 値を変えると、欄が作り直されることがある

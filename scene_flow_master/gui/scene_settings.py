@@ -252,12 +252,15 @@ class ComponentPanel(QWidget):
             for path, kind in composing.paths_of(model, element):
                 entry = menu.addAction(f"項目　{path}")
                 entry.setEnabled((element["id"], path) not in taken)
+                entry.setToolTip("この部品を置いた側から、値を変えられるようにします" if entry.isEnabled() else "すでに公開しています")
                 entry.triggered.connect(lambda _, element=element["id"], path=path, kind=kind: self.publish("properties", element, path, kind))
             for event in composing.events_of(model, element):
                 if event != "Focused":
                     entry = menu.addAction(f"操作　{graph.EVENTS.get(event, event)}")
                     entry.setEnabled((element["id"], event) not in taken)
+                    entry.setToolTip("この部品を置いた側で、動作を決められるようにします" if entry.isEnabled() else "すでに公開しています")
                     entry.triggered.connect(lambda _, element=element["id"], event=event: self.publish("events", element, event))
+            attach(menu)
 
     def publish(self, group, element, path, kind=None):
         document = self.desk.document

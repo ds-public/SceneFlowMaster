@@ -7,11 +7,12 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from ..application import flowing
+from ..application import flowing, library
 from ..application.rendering import Scenery
 from ..core.problem import Problem, Problems
 from . import theme
 from .compositor import converted
+from .desk import show_places
 from .flow_inspector import Inspector, button
 from .flow_view import EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
@@ -21,6 +22,8 @@ from .widgets import LABELS, panel, scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 NOTE_SIZE = 240, 80
+SCENE_TIPS = dict(Screen="単独で存在する画面を加えます", Layout="スクリーンに重ねて表示する画面を加えます。複数のスクリーンで共有できます",
+                  Dialog="ほかの操作を止めて答えを求める画面を加えます", Toast="一定の時間で消える知らせを加えます")
 
 
 class FlowPage(QWidget):
@@ -41,7 +44,7 @@ class FlowPage(QWidget):
         column.addLayout(self._build_tools())
         self.view = FlowView()
         self.inspector = Inspector(self)
-        self.problems = ProblemList()
+        self.problems = ProblemList(self.host)
         self.problems.located.connect(self.locate_problem)
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         middle.addWidget(self.view)
@@ -71,7 +74,10 @@ class FlowPage(QWidget):
         self.add_button = QPushButton("シーンを加える", toolTip="新しいシーンを、表示の中央に加えます")
         menu = QMenu(self)
         for kind, label in LABELS.items():
-            menu.addAction(label).triggered.connect(lambda _, kind=kind: self.new_scene(kind))
+            entry = menu.addAction(label)
+            entry.setToolTip(SCENE_TIPS[kind])
+            entry.triggered.connect(lambda _, kind=kind: self.new_scene(kind))
+        attach(menu)
         self.add_button.setMenu(menu)
         line.addWidget(self.add_button)
         line.addWidget(button("注釈を加える", "フロー編集にだけ示すメモを、表示の中央に加えます", self.new_note))
@@ -325,6 +331,9 @@ class FlowPage(QWidget):
         entry.setEnabled(False)
         menu.addSeparator()
         made = [menu.addAction(text) for text in options]
+        for entry in made:
+            entry.setToolTip("これを選んで、続けます")
+        attach(menu)
         found = self.host.hold(lambda: menu.exec(QCursor.pos()))
         menu.deleteLater()
         return made.index(found) if found in made else None
@@ -400,7 +409,9 @@ class FlowPage(QWidget):
         if item is None:
             return
         id, menu = item.data(ROLE), QMenu(self)
-        for text, tip, action in (("開く", "部品の内容を、タブで開きます", self.component_opened.emit), ("ID を変える…", "使っている箇所も、すべて直します", self.rename_component),
+        for text, tip, action in (("開く", "部品の内容を、タブで開きます", self.component_opened.emit),
+                                  ("使っている場所…", "この部品を置いている場所の一覧を示します", lambda id: show_places(self.host, "component", id)),
+                                  ("ID を変える…", "使っている箇所も、すべて直します", self.rename_component),
                                   ("複製…", "同じ内容の、新しい部品を作ります", self.duplicate_component), ("消す", "この部品を消します。使われていると、消せません", self.delete_component)):
             entry = menu.addAction(text)
             entry.setToolTip(tip)
@@ -565,6 +576,7 @@ class FlowPage(QWidget):
                 add("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
             if kind != "Toast":
                 add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
+            add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
             add("消す", "選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
@@ -597,12 +609,15 @@ class FlowPage(QWidget):
                     count[index] += 1
                     messages.setdefault(scene, []).append(problem.message)
         self.view.set_marks({id: tuple(count) for id, count in marks.items()}, messages)
-        self.problems.show_problems(errors, warnings, hidden)
+        self.problems.show_problems(errors, warnings, library.suppressions(self.project.model, hidden))
 
     def locate_problem(self, problem):
         """問題のある箇所を選ぶ。部品の問題は、その部品の端子があれば選ぶ。"""
         scene, element = problem.place.get("scene"), problem.place.get("element")
-        if scene is None or not self.select(scene):
+        if scene is None:
+            self.host.go(problem.place)
+            return
+        if not self.select(scene):
             return
         ports = self.view.node_items[scene].shape_data.ports
         path = problem.place.get("path", "")

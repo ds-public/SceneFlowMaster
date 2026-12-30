@@ -15,7 +15,12 @@ from .widgets import LABELS, plain, scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行します", Timer="登場が終わってから、指定した時間が過ぎたときに実行します",
-                  Input="部品が使わなかった入力があったときに実行します", RuntimeEvent="読み込みの完了などを、ランタイムが知らせたときに実行します")
+                  Input="部品が使わなかった入力があったときに実行します", RuntimeEvent="読み込みの完了などを、ランタイムが知らせたときに実行します",
+                  Click="押して離したときに実行します", LongPress="決めた時間だけ、押し続けたときに実行します", Selected="このタブに切り替わったときに実行します",
+                  ValueChanged="利用者が値を変えたときに実行します", Submit="入力を決定したときに実行します", ItemFocused="カーソルが、別の項目へ移ったときに実行します",
+                  ItemSubmit="項目を押したか、決定したときに実行します", Focused="カーソルが、この部品へ移ったときに実行します")
+# 再利用する部品が公開した操作
+OWN_EVENT = "再利用する部品が公開している操作が、行われたときに実行します"
 HINT = ("ノードか端子を選ぶと、ここで内容を編集できます。\n\n"
         "・端子の右端の丸から、ノードへドラッグ: 遷移を加える\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
         "・線を選んで Delete: 遷移を消す\n・レイアウトを、スクリーンに重ねて放す: 使うレイアウトに加える\n"
@@ -146,9 +151,12 @@ class ScenePanel(QWidget):
         used = {item["layout"] for item in self.document.data["layouts"]}
         for id, item in sorted(self.desk.project.model.scenes.items()):
             if item.kind == "Layout" and id not in used:
-                self.layout_menu.addAction(scene_label(item)).triggered.connect(lambda _, id=id: self.desk.add_layout(self.scene, id))
+                entry = self.layout_menu.addAction(scene_label(item))
+                entry.setToolTip("このスクリーンで使うレイアウトに加えます")
+                entry.triggered.connect(lambda _, id=id: self.desk.add_layout(self.scene, id))
         if self.layout_menu.isEmpty():
             self.layout_menu.addAction("加えられるレイアウトがありません").setEnabled(False)
+        attach(self.layout_menu)
 
     def initial_changed(self, item):
         on = item.checkState() == Qt.CheckState.Checked
@@ -275,8 +283,10 @@ class ScenePanel(QWidget):
             if names:
                 menu = self.start_menu.addMenu(element["id"] + (f"　{element['name']}" if element["name"] else ""))
                 for event in names:
-                    menu.addAction(graph.EVENTS.get(event, event)).triggered.connect(
-                        lambda _, id=element["id"], event=event: self.desk.add_start(self.scene, id, event))
+                    entry = menu.addAction(graph.EVENTS.get(event, event))
+                    entry.setToolTip(EVENT_TIPS.get(event, OWN_EVENT))
+                    entry.triggered.connect(lambda _, id=element["id"], event=event: self.desk.add_start(self.scene, id, event))
+                attach(menu)
         attach(self.start_menu)
 
 

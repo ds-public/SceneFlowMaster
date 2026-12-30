@@ -24,6 +24,8 @@ from .tips import attach
 ROW, TOP, NAMES = 22, 24, 190
 WHOLE = "シーン全体"
 EDGE = 6
+ADDING = dict(position="配置した位置からの差で動かします", rotation="配置した角度からの差で回します", scale="大きさの倍率を変えます", opacity="不透明度を変えます",
+              color="部品に掛ける色を変えます")
 
 
 class PresetDialog(Asking):
@@ -201,6 +203,7 @@ class TweenPanel(QWidget):
 
     def __init__(self, desk):
         super().__init__(objectName="panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.desk, self.phase, self.chosen, self.key = desk, "enter", None, None
         column = QVBoxLayout(self)
         column.setContentsMargins(6, 4, 6, 4)
@@ -266,9 +269,33 @@ class TweenPanel(QWidget):
             found += [(element["id"], index, tween) for index, tween in enumerate(element["tweens"][self.phase])]
         return found
 
+    def titles(self):
+        return {None: WHOLE} | {element["id"]: element["id"] for _, element in elements(self.document)}
+
+    def subject(self):
+        """欄を作り直す目安にする、編集の対象。"""
+        return self.document.id
+
+    def source(self, id):
+        """登場と退場の Tween。"""
+        return composing.tweens_of(self.document, id)
+
+    def focus_on(self, id):
+        """帯を選んだときに、その部品も選ぶ。"""
+        self.desk.canvas.choose([] if id is None else [id])
+
+    def target_of_add(self):
+        """(加える部品, 示す名前か、加えられない理由, 加えられるか)。"""
+        chosen = self.desk.canvas.chosen
+        if len(chosen) > 1:
+            return None, "部品を 1 つだけ選んでください", False
+        id = chosen[0] if chosen else None
+        if id is None and self.document.kind == "Component":
+            return None, "部品を選んでください", False
+        return id, f"{id or WHOLE} に加える", True
+
     def refresh(self):
-        titles = {None: WHOLE} | {element["id"]: element["id"] for _, element in elements(self.document)}
-        rows = self.rows()
+        titles, rows = self.titles(), self.rows()
         self.timeline.cancel()
         self.timeline.show_rows(rows, titles)
         if self.chosen not in [(id, number) for id, number, _ in rows]:
@@ -280,7 +307,7 @@ class TweenPanel(QWidget):
         self.show_form()
 
     def tween(self, key):
-        return composing.tweens_of(self.document, key[0])[self.phase][key[1]]
+        return self.source(key[0])[self.phase][key[1]]
 
     def show_phase(self, phase):
         self.phase, self.chosen = phase, None
@@ -291,10 +318,7 @@ class TweenPanel(QWidget):
 
     def pick(self, key):
         self.chosen = self.timeline.chosen = key
-        if key[0] is not None:
-            self.desk.canvas.choose([key[0]])
-        else:
-            self.desk.canvas.choose([])
+        self.focus_on(key[0])
         self.delete_button.setEnabled(True)
         self.show_form()
         self.timeline.update()
@@ -304,7 +328,7 @@ class TweenPanel(QWidget):
     def show_form(self):
         tween = self.chosen and self.tween(self.chosen)
         name = tween and tween["property"]
-        key = self.document.id, self.phase, self.chosen, name
+        key = self.subject(), self.phase, self.chosen, name
         if key != self.key:
             self.key = key
             old, self.form = self.form, Form()
@@ -337,7 +361,7 @@ class TweenPanel(QWidget):
         form.add("ease", "動き方", Choice([(ease, ease_name(ease)) for ease in eases], "Linear", lambda value: self.set("ease", value), "時間に対する、変わり方です"))
 
     def items(self, id):
-        return copy.deepcopy(composing.tweens_of(self.document, id)[self.phase])
+        return copy.deepcopy(self.source(id)[self.phase])
 
     def store(self, id, items, label, merge=None):
         return self.desk.apply([composing.set_tweens(self.document, id, self.phase, items)], label, merge=merge)
@@ -361,21 +385,19 @@ class TweenPanel(QWidget):
 
     def fill_add(self):
         self.add_menu.clear()
-        chosen = self.desk.canvas.chosen
-        if len(chosen) > 1:
-            self.add_menu.addAction("部品を 1 つだけ選んでください").setEnabled(False)
+        id, words, usable = self.target_of_add()
+        if words:
+            self.add_menu.addAction(words).setEnabled(False)
+            self.add_menu.addSeparator()
+        if not usable:
             return
-        id = chosen[0] if chosen else None
-        if id is None and self.document.kind == "Component":
-            self.add_menu.addAction("部品を選んでください").setEnabled(False)
-            return
-        self.add_menu.addAction(f"{id or WHOLE} に加える").setEnabled(False)
-        self.add_menu.addSeparator()
-        used = {tween["property"] for tween in composing.tweens_of(self.document, id)[self.phase]}
+        used = {tween["property"] for tween in self.source(id)[self.phase]}
         for name, label in TWEENS.items():
             entry = self.add_menu.addAction(label)
             entry.setEnabled(name not in used)
+            entry.setToolTip(ADDING[name] if entry.isEnabled() else "すでに加えています")
             entry.triggered.connect(lambda _, name=name: self.add(id, name))
+        attach(self.add_menu)
 
     def add(self, id, name):
         items = self.items(id)

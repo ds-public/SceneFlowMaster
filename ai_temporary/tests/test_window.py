@@ -142,8 +142,8 @@ def test_scene_list_and_preview(window):
     window.open_scene("Title")
     page = window.tabs.currentWidget()
     assert page.canvas.front.frame.width() == 384 and window.selected() == "Title"
-    window.close_tab(1)
-    assert window.tabs.count() == 1
+    window.close_tab(4)
+    assert window.tabs.count() == 4
     window.select("Confirm")
     window.preview_scene()
     assert window.preview.isVisible() and window.preview.starts.currentData() == "Confirm" and window.preview.behind.isVisible()

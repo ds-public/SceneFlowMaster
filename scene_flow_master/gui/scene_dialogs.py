@@ -1,6 +1,6 @@
 """シーン、部品、注釈を加えるときと、ID を変えるときの、小さな入力の画面。"""
 
-from PySide6.QtWidgets import QComboBox, QDialogButtonBox, QFormLayout, QLineEdit, QPlainTextEdit
+from PySide6.QtWidgets import QComboBox, QDialogButtonBox, QFormLayout, QLineEdit, QPlainTextEdit, QRadioButton
 
 from ..application import flowing
 from ..core.ids import check_id
@@ -165,3 +165,32 @@ class NoteDialog(Asking):
     @property
     def answer(self):
         return self.text.toPlainText()
+
+
+class SuppressDialog(Asking):
+    """警告を抑制する範囲と理由。text があれば、理由だけを変える。"""
+
+    def __init__(self, parent, message, element=None, text=None):
+        super().__init__(parent, "警告の抑制" if text is None else "抑制の理由を変える", "決定")
+        self.form.addRow(plain(message))
+        self.part = QRadioButton(f"この部品だけ（{element}）", toolTip="同じ警告が、ほかの部品で出たときは示します")
+        self.whole = QRadioButton("このシーン全体", toolTip="同じ種類の警告を、このシーンのすべての部品で示しません")
+        (self.part if element else self.whole).setChecked(True)
+        if text is None and element:
+            self.form.addRow("範囲", self.part)
+            self.form.addRow("", self.whole)
+        self.reason = QPlainTextEdit(text or "", toolTip="意図した状態であることの理由です。後で見直せるように、制作データに残します。指示書には出力しません", tabChangesFocus=True)
+        self.reason.setFixedHeight(80)
+        self.reason.textChanged.connect(self.check)
+        self.form.addRow("理由", self.reason)
+        self.close_form()
+        self.reason.setFocus()
+
+    def problem(self):
+        text = self.reason.toPlainText()
+        return "理由を入力してください" if not text.strip() else "1,000 文字までにしてください" if len(text) > 1000 else ""
+
+    @property
+    def answer(self):
+        """(シーン全体か, 理由)。"""
+        return self.whole.isChecked(), self.reason.toPlainText().strip()

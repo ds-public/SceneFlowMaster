@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTabWidget, QVBoxLayout,
     QWidget)
 
-from ..application import composing, flowing, rendering
+from ..application import composing, flowing, library, rendering
 from ..application.easel import Easel
 from ..core import graph
 from ..core.model import elements
@@ -43,7 +43,7 @@ class ScenePage(QWidget):
         # 背後のスクリーン、一緒に示すレイアウト、広さ。シーンのデータには残さない
         self.screen, self.layouts, self.area = None, None, None
         self.moment = self.start = None
-        self.errors, self.warnings, self.hidden = [], [], 0
+        self.errors, self.warnings, self.hidden = [], [], []
         self.pastes = 0
         self.canvas = SceneCanvas(self.make_easel)
         self.build()
@@ -69,7 +69,7 @@ class ScenePage(QWidget):
             inner.addWidget(widget)
             left.addWidget(box)
         left.setSizes([230, 400])
-        self.tween_panel, self.problems = TweenPanel(self), ProblemList()
+        self.tween_panel, self.problems = TweenPanel(self), ProblemList(self.host)
         self.problems.located.connect(self.locate_problem)
         self.below = QTabWidget()
         self.below.addTab(self.tween_panel, "Tween")
@@ -292,6 +292,7 @@ class ScenePage(QWidget):
             item = self.project.model.scenes.get(use["layout"])
             if item is not None and item.id != self.id:
                 entry = self.layout_menu.addAction(scene_label(item))
+                entry.setToolTip("編集画面に示すかを切り替えます。データは変わりません")
                 entry.setCheckable(True)
                 entry.setChecked(item.id in shown)
                 entry.triggered.connect(lambda on, id=item.id: self.show_layout(id, on))
@@ -356,7 +357,8 @@ class ScenePage(QWidget):
         self.canvas.marked = {item.place["element"]: "warning" for item in warnings if item.place.get("element")} | {
             item.place["element"]: "error" for item in errors if item.place.get("element")}
         self.canvas.update()
-        self.problems.show_problems(errors, warnings, 0)
+        entries = [] if self.component else [entry for entry in library.suppressions(self.project.model, self.hidden) if entry[0] == self.id]
+        self.problems.show_problems(errors, warnings, entries)
         self.below.setTabText(1, f"検証（エラー {len(errors)}、警告 {len(warnings)}）" if errors or warnings else "検証")
 
     def locate_problem(self, problem):
@@ -683,7 +685,9 @@ class ScenePage(QWidget):
             if len(under) > 1:
                 inner = menu.addMenu("ここにある部品を選ぶ")
                 for id in under:
-                    inner.addAction(id).triggered.connect(lambda _, id=id: self.canvas.choose([id]))
+                    entry = inner.addAction(id)
+                    entry.setToolTip("重なっている部品のうち、これを選びます")
+                    entry.triggered.connect(lambda _, id=id: self.canvas.choose([id]))
                 menu.addSeparator()
         some = bool(self.usable())
         add("切り取り\tCtrl+X", "選んだ部品を、写してから消します", self.cut, some)

@@ -16,7 +16,7 @@ from ..core.looks import look
 from ..core.model import elements
 from .anchor_picker import AnchorPicker
 from .fields import Check, Choice, Form, Line, Memo, Real, Several, Tint, head
-from .flow_inspector import StartPanel, button, line
+from .flow_inspector import EVENT_TIPS, OWN_EVENT, StartPanel, button, line
 from .scene_names import FIELDS, LOOKS, PARTS, SIDES, STATES, TEXT, VALUES
 from .schema_fields import choices, field, number, put
 from .tips import attach
@@ -78,7 +78,7 @@ class Table(QTableWidget):
             for column, value in enumerate(values):
                 if isinstance(value, tuple):
                     # (選択肢, 今の値)
-                    box = QComboBox()
+                    box = QComboBox(toolTip=self.toolTip())
                     for item, label in value[0]:
                         box.addItem(label, item)
                     if (at := box.findData(value[1])) < 0:
@@ -682,9 +682,12 @@ class ElementPanel(QWidget):
     def fill_starts(self):
         self.start_menu.clear()
         for event in flowing.events(self.desk.project, self.document.id, self.id):
-            self.start_menu.addAction(graph.EVENTS.get(event, event)).triggered.connect(lambda _, event=event: self.add_start(event))
+            entry = self.start_menu.addAction(graph.EVENTS.get(event, event))
+            entry.setToolTip(EVENT_TIPS.get(event, OWN_EVENT))
+            entry.triggered.connect(lambda _, event=event: self.add_start(event))
         if self.start_menu.isEmpty():
             self.start_menu.addAction("加えられる操作がありません").setEnabled(False)
+        attach(self.start_menu)
 
     def add_start(self, event):
         items, _ = flowing.add_start(self.desk.project, self.document.id, self.id, event)

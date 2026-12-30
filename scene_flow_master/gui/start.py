@@ -105,8 +105,8 @@ class NewProject(Dialog):
         self.setWindowTitle("新規にプロジェクトを作成する")
         self.resize(600, 0)
         layout = QFormLayout(self)
-        self.name = QLineEdit(maxLength=NAME_LENGTH, placeholderText="日本語も使えます")
-        self.folder = QLineEdit(maxLength=NAME_LENGTH, placeholderText="半角英数字、ハイフン、アンダースコア")
+        self.name = QLineEdit(maxLength=NAME_LENGTH, placeholderText="日本語も使えます", toolTip="一覧と、ウィンドウの題名に示す名前です。後で変えられます")
+        self.folder = QLineEdit(maxLength=NAME_LENGTH, placeholderText="半角英数字、ハイフン、アンダースコア", toolTip="作成先に作るフォルダの名前です。ファイルの名前にも使います")
         self.target = plain()
         self.fixed, self.variable = QRadioButton("解像度固定（ゲーム向け）"), QRadioButton("解像度可変（ツール向け）")
         self.fixed.setToolTip("画面の広さは変わりません。モニターには、拡大して表示します")
@@ -114,11 +114,16 @@ class NewProject(Dialog):
         self.sizes = QComboBox(toolTip="仮想画面の広さです。文字と部品の大きさの基準になります")
         self.width_box, self.height_box = Number(1, MOST, 1600), Number(1, MOST, 900)
         self.low_width, self.low_height = Number(1, MOST, 1), Number(1, MOST, 1)
+        for box, tip in ((self.width_box, "仮想画面の幅です"), (self.height_box, "仮想画面の高さです"), (self.low_width, "これより狭い幅は、考えないことにします"),
+                         (self.low_height, "これより低い高さは、考えないことにします")):
+            box.setToolTip(tip)
         self.size_row = row(self.width_box, QLabel("×"), self.height_box)
         self.low_row = row(self.low_width, QLabel("×"), self.low_height)
         self.low_row.setToolTip("これより狭いウィンドウは、考えないことにします")
         self.pixel, self.grid = QRadioButton("1 ピクセル"), QRadioButton("グリッド")
         self.grid_width, self.grid_height = Number(1, 512, 8), Number(1, 512, 8)
+        self.grid_width.setToolTip("グリッドの幅です。「グリッド」を選ぶと使えます")
+        self.grid_height.setToolTip("グリッドの高さです。「グリッド」を選ぶと使えます")
         snaps = QButtonGroup(self)
         for button in (self.pixel, self.grid):
             snaps.addButton(button)
@@ -248,7 +253,7 @@ class Start(Dialog):
         self.path, self.opened = None, opened
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("プロジェクトを選んでください。プロジェクトは、画面と遷移をまとめるフォルダです。", wordWrap=True))
-        self.rows = QListWidget()
+        self.rows = QListWidget(toolTip="最近開いたプロジェクトです。ダブルクリックで開きます")
         self.rows.setItemDelegate(Row(self.rows))
         self.rows.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.rows.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -331,13 +336,15 @@ class Start(Dialog):
         menu = QMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         name, usable = row.data(PATH), bool(row.flags())
-        for draw, text, action, enabled in (
-                (menu_icons.folder, f"{filer()}で表示", self.reveal, usable),
-                (menu_icons.trash, "リストからプロジェクトを削除", self.remove, True)):
+        for draw, text, action, enabled, tip in (
+                (menu_icons.folder, f"{filer()}で表示", self.reveal, usable, "プロジェクトのフォルダを開きます"),
+                (menu_icons.trash, "リストからプロジェクトを削除", self.remove, True, "この一覧から除くだけで、フォルダは消しません")):
             entry = menu.addAction(menu_icons.menu_icon(draw, theme.code("text")), text)
             entry.setEnabled(enabled)
+            entry.setToolTip(tip)
             # メニューを閉じてから動かす。一覧を作り直すと、押したボタンも消えるため。
             entry.triggered.connect(lambda _, run=action: QTimer.singleShot(0, self, lambda: run(name)))
+        attach(menu)
         return menu
 
     def reveal(self, name):

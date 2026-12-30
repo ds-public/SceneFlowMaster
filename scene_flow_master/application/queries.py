@@ -140,13 +140,19 @@ def _short(value):
     return int(value) if value == int(value) else value
 
 
+def diagnose(project):
+    """(エラー, 警告, 抑制した警告) を返す。"""
+    errors, warnings, suppressed = validate_model(project.model, visual(project))
+    errors += asset_files.check(project)
+    warnings += [Problem("UNKNOWN_FILE", "仕様にないファイルです。使いません。", file=file) for file in project.unknown]
+    return errors, warnings, suppressed
+
+
 def validate(project, scene=None):
     """(エラー, 警告, 件数など) を返す。"""
     if scene is not None and scene not in project.model.scenes:
         raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
-    errors, warnings, suppressed = validate_model(project.model, visual(project))
-    errors += asset_files.check(project)
-    warnings += [Problem("UNKNOWN_FILE", "仕様にないファイルです。使いません。", file=file) for file in project.unknown]
+    errors, warnings, suppressed = diagnose(project)
     if scene is not None:
         errors, warnings, suppressed = ([item for item in found if item.place.get("scene") == scene]
                                         for found in (errors, warnings, suppressed))

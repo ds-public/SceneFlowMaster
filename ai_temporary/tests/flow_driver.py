@@ -23,7 +23,9 @@ class Hand:
 
     def hold(self, run):
         dialog = run.__self__
-        self.answers.pop(0)(dialog)
+        # 答える側で操作を終えた画面は、True を返す
+        if self.answers.pop(0)(dialog) is True:
+            return dialog.result()
         assert dialog.accept_button.isEnabled(), dialog.notice.text()
         dialog.finish()
         return dialog.result()

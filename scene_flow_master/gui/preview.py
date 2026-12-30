@@ -6,7 +6,7 @@ from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
-from ..adapters import settings
+from ..adapters import settings, sounds
 from ..application import rendering, simulating, viewing
 from ..core.problem import Problem
 from . import theme
@@ -123,7 +123,7 @@ class PreviewWindow(QWidget):
 
     def _build_controls(self):
         line = QHBoxLayout()
-        self.play_button = self._button("一時停止", "", self.toggle)
+        self.play_button = self._button("一時停止", "再生を止めるか、続けます。止めている間は、動きの途中を確かめられます", self.toggle)
         line.addWidget(self.play_button)
         line.addWidget(self._button("最初から", "始めるシーンから、再生し直します", self.restart))
         line.addSpacing(12)
@@ -246,7 +246,7 @@ class PreviewWindow(QWidget):
             box.setValue(value)
             box.blockSignals(False)
         assets = model.assets.data["assets"].values()
-        self.audio.load([str(project.root / item["path"]) for item in assets if item["kind"] == "Se"])
+        self.audio.load([sounds.place(project, item["path"]) for item in assets if item["kind"] == "Se"])
         self.restart()
 
     def offer(self, project):

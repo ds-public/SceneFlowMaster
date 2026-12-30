@@ -10,7 +10,7 @@ from ..adapters.locking import access
 from ..adapters.project import Project
 from ..core.forms import encode
 from ..core.problem import Problem, Problems
-from . import operations, queries, recovering
+from . import importing, operations, queries, recovering
 from .editing import Edit
 from .saving import store, writing
 
@@ -82,9 +82,20 @@ class Session:
 
         merge が直前の編集と同じなら、1 つの操作にまとめる。確認が必要な影響は、confirm がなければ Problems とする。
         """
-        edit = Edit(self.project, fixed=True)
         # CLI と同じ検査を通し、同じ結果になるようにする
-        operations.apply(edit, operations.read(encode(dict(type="Operations", formatVersion=1, operations=items))))
+        known = operations.read(encode(dict(type="Operations", formatVersion=1, operations=items)))
+        return self.alter(lambda edit: operations.apply(edit, known), label, merge, confirm)
+
+    def bring(self, groups, label, confirm=False):
+        """素材を取り込む。groups は、importing.add に渡す (内容, 種類, 設定, ライセンスの文書) の一覧。保存するまで、ファイルは置かない。"""
+        def run(edit):
+            for group in groups:
+                importing.add(edit, *group)
+        return self.alter(run, label, None, confirm)
+
+    def alter(self, action, label, merge=None, confirm=False):
+        edit = Edit(self.project, fixed=True)
+        action(edit)
         changes, new = edit.finish()
         if edit.confirmations and not confirm:
             raise Problems(edit.confirmations)

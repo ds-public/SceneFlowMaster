@@ -362,7 +362,7 @@ def test_component_from_element_and_rename_tab(hand):
     assert window.tabs.tabText(window.tabs.currentIndex()) == "Other" and "Other" in hand.model.components
     window.undo()
     window.undo()
-    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "Title"]
+    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "素材", "スタイル", "共通設定", "Title"]
 
 
 def test_actions_in_scene_page(hand):

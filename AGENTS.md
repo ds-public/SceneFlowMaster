@@ -55,5 +55,5 @@ SceneFlowMaster は、ゲームやツールの画面仕様を作成するツー�
 
 - `setup.bat`: 専用の Python 環境（`.venv/`）を準備する。画面を使わない場合は `--cli`、試験には `--dev` を付ける。
 - `sfm.bat`: AI の操作用。`sfm.bat <コマンド>` で使う。使えるコマンドは `capabilities` で確かめる。
-- `sfm-gui.bat`: 人間の操作用。フォルダか `*.sfm.json` を渡すと、そのプロジェクトを開く。今はフロー編集、シーン編集、プレビューまで使え、素材、スタイル、共通設定の画面は M9 で作る。
+- `sfm-gui.bat`: 人間の操作用。フォルダか `*.sfm.json` を渡すと、そのプロジェクトを開く。新規の作成から指示書の出力まで、すべて画面で行える。
 - 試験は `.venv\Scripts\python.exe -m pytest` で実行する。試験は `ai_temporary/tests/` に置き、片付けるときも消さない。`sh ai_temporary/tools/run_tests.sh` は、すべての試験を、ファイルごとに分けて同時に実行する。

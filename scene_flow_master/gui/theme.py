@@ -50,6 +50,7 @@ QScrollBar::add-line, QScrollBar::sub-line { width:0; height:0; }
 QScrollBar::add-page, QScrollBar::sub-page { background:transparent; }
 QWidget:disabled { color:$weak; }
 QWidget#panel, QWidget#bar, QWidget#row, QWidget#group, QWidget#panel QLabel, QWidget#panel QCheckBox { background:$panel; }
+QWidget#panel QStackedWidget { background:$panel; }
 QWidget#panel { border-radius:6px; }
 QLabel { padding:2px; }
 QLabel#title { color:$title; font-weight:600; }
