@@ -8,14 +8,16 @@ import json
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction, QCursor
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTabWidget, QVBoxLayout,
+    QAbstractSpinBox, QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTabWidget, QVBoxLayout,
     QWidget)
 
+from ..adapters import settings
 from ..application import composing, flowing, library, rendering
 from ..application.easel import Easel
 from ..core import graph
 from ..core.model import elements
 from ..core.problem import Problem
+from .canvas_bar import CanvasBar
 from .element_panel import ElementPanel
 from .flow_inspector import StartPanel, button
 from .problem_list import ProblemList
@@ -75,7 +77,15 @@ class ScenePage(QWidget):
         self.below.addTab(self.tween_panel, "Tween")
         self.below.addTab(self.problems, "検証")
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
-        middle.addWidget(self.canvas)
+        self.bar = CanvasBar()
+        self.bar.chosen.connect(self.set_grid)
+        stand = QWidget()
+        room = QVBoxLayout(stand)
+        room.setContentsMargins(0, 0, 0, 0)
+        room.setSpacing(2)
+        room.addWidget(self.bar)
+        room.addWidget(self.canvas, 1)
+        middle.addWidget(stand)
         middle.addWidget(self.below)
         middle.setStretchFactor(0, 1)
         middle.setSizes([520, 190])
@@ -112,9 +122,6 @@ class ScenePage(QWidget):
         line.addWidget(self.note, 1)
         self.play_button = button("プレビュー", "このシーンから再生します  Shift+F5", self.host.preview_scene)
         line.addWidget(self.play_button)
-        self.grid_box = QCheckBox("グリッド", checked=True, toolTip="グリッドの線を示します。拡大しているときだけ見えます")
-        self.grid_box.toggled.connect(self.show_grid)
-        line.addWidget(self.grid_box)
         self.zoom_label = QLabel("")
         line.addWidget(self.zoom_label)
         line.addWidget(button("全体", "画面の全体が収まるように示します", self.canvas.fit))
@@ -213,7 +220,7 @@ class ScenePage(QWidget):
             box.blockSignals(False)
         self.area_button.setEnabled(self.area is not None)
         self.play_button.setVisible(not self.component)
-        self.grid_box.setVisible(model.project.data["snap"]["mode"] == "Grid")
+        self.show_bar()
 
     def show_chosen(self, forced=False):
         """選択に合わせて、階層と右側を替える。"""
@@ -322,9 +329,15 @@ class ScenePage(QWidget):
         self.canvas.arrows = on
         self.canvas.redraw()
 
-    def show_grid(self, on):
-        self.canvas.grid_shown = on
+    def show_bar(self):
+        """解像度と、すべてのタブで共通のグリッドを示す。"""
+        self.canvas.grid = settings.scene_grid()
+        self.bar.show_values(self.project.model.project.data["resolution"], self.canvas.grid)
         self.canvas.update()
+
+    def set_grid(self, size):
+        settings.save(sceneGrid=size)
+        self.show_bar()
 
     def show_zoom(self):
         self.zoom_label.setText(f"{self.canvas.zoom * 100:.0f}%")
@@ -404,8 +417,8 @@ class ScenePage(QWidget):
     @property
     def step(self):
         """複製と貼り付けで、ずらす量。"""
-        grid = composing.grid_of(self.project.model)
-        return (8, -8) if max(grid) <= 1 else (grid[0], -grid[1])
+        size = self.canvas.grid if self.canvas.grid > 1 else 8
+        return size, -size
 
     def _source(self, kind):
         """画像の素材か、再利用する部品を選ぶ。(進めるか, ID)"""
@@ -444,9 +457,9 @@ class ScenePage(QWidget):
             if not going:
                 return
         try:
-            element = composing.new_element(self.project, self.document, kind, source)
+            element = composing.new_element(self.project, self.document, kind, source, grid=self.canvas.grid)
             if parent is not None and parent.element.get("arrange", "None") == "None" or parent is None:
-                element = composing.placed(self.canvas.easel.stage, element, parent, point)
+                element = composing.placed(self.canvas.easel.stage, element, parent, point, self.canvas.grid)
         except Problem as exc:
             self.tell(exc.message)
             return

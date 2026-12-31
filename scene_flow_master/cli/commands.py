@@ -79,7 +79,7 @@ def step(undo):
 
 
 def create_project(args, warnings):
-    return saving.create_project(args.path, args.mode.capitalize(), args.size, args.min_size, args.grid, args.name, args.dry_run)
+    return saving.create_project(args.path, args.mode.capitalize(), args.size, args.min_size, args.name, args.dry_run)
 
 
 def size(text):
@@ -267,7 +267,7 @@ COMMANDS = {
         argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
         argument("--phase", "登場、表示中、退場のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
         argument("--time", "登場か退場を始めてからの秒数", type=seconds, default=0, metavar="秒"),
-        argument("--guides", "部品の枠と ID、グリッドを重ねる", action="store_true"))),
+        argument("--guides", "部品の枠と ID を重ねる", action="store_true"))),
     "render-toast": Command("トーストの PNG を作る", reads(render_toast), "--slot N --text 文 --output FILE", (
         PROJECT, argument("--slot", "スロットの番号", type=int, choices=range(4), required=True, metavar="N"),
         argument("--text", "表示する文", required=True, metavar="文"), SIZE, OUTPUT, ZOOM)),
@@ -296,12 +296,11 @@ COMMANDS = {
     "discard-autosave": Command("自動で退避したデータを捨てる",
                                 lambda args, warnings: recovering.discard(located(args), args.id, args.dry_run), "--id ID", (PROJECT, TOKEN, DRY_RUN)),
     "create-project": Command("プロジェクトを作る", create_project,
-                              "PATH --mode fixed|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]",
+                              "PATH --mode fixed|variable --size WxH [--min-size WxH] [--name 名前]",
                               (argument("path", "空のフォルダか、まだないフォルダ", metavar="PATH"),
                                argument("--mode", "解像度の種類", choices=["fixed", "variable"], required=True),
                                argument("--size", "解像度", type=size, required=True, metavar="WxH"),
                                argument("--min-size", "最小の広さ。variable だけで使う", type=size, metavar="WxH"),
-                               argument("--grid", "グリッドの大きさ。省くと、1 ピクセル単位とする", type=size, metavar="WxH"),
                                argument("--name", "表示名", default="", metavar="名前"), DRY_RUN)),
     "apply": Command("一括操作を適用する", apply, "--input FILE",
                      (*CHANGE, argument("--input", "操作列の JSON。- は標準入力", required=True, metavar="FILE"),

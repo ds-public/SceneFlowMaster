@@ -411,7 +411,6 @@ def build():
     yield document("SceneFlowProject", dict(
         name=NAME, memo=MEMO,
         resolution=obj(dict(mode=enum("Fixed", "Variable"), size=SIZE, minSize=optional(SIZE))),
-        snap=default(obj(dict(mode=default(enum("Pixel", "Grid"), "Pixel"), size=default(SIZE, [8, 8]))), {}),
         startScreen=default(nullable(target("screen")), None),
         font=obj(dict(asset=target("asset:Font"), size=number(1))),
         fade=default(obj({key: default(FADE[key], value) for key, value in zip(
@@ -469,7 +468,7 @@ def build():
 RUNTIME = dict(RuntimeProject="SceneFlowProject", RuntimeScreen="Screen", RuntimeLayout="Layout", RuntimeDialog="Dialog",
                RuntimeComponent="Component", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
 # 指示書に含めない、制作用の項目
-LEFT_OUT = {"locked", "suppressedWarnings", "snap", "tweenPresets"}
+LEFT_OUT = {"locked", "suppressedWarnings", "tweenPresets"}
 
 
 def runtime(kind, source):

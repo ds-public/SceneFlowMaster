@@ -66,7 +66,9 @@ class SceneCanvas(QWidget):
         self.zoom, self.corner, self.fitting = 1.0, QPointF(0, 0), True
         self.chosen = []
         self.drag, self.hits, self.over = None, [], None
-        self.arrows, self.grid_shown, self.still = False, True, False
+        self.arrows, self.still = False, False
+        # グリッドの大きさ。1 なら、線を示さず、1 ピクセル単位とする
+        self.grid = 1
         self.marked, self.message = {}, ""
         self.moves = [], []
 
@@ -350,7 +352,7 @@ class SceneCanvas(QWidget):
         drag, stage = self.drag, self.easel.stage
         free, keep = bool(keys & M.AltModifier), bool(keys & M.ShiftModifier)
         dx, dy = (spot.x() - drag["start"].x()) / self.scale, -(spot.y() - drag["start"].y()) / self.scale
-        reach, grid = 0 if free else REACH / self.scale, (1.0, 1.0) if free else composing.grid_of(self.easel.model)
+        reach, grid = 0 if free else REACH / self.scale, (1, 1) if free else (self.grid, self.grid)
         kind, self.hits = drag["kind"], []
         if kind in ("band", "link"):
             self.update()
@@ -494,11 +496,9 @@ class SceneCanvas(QWidget):
         if stuck:
             self.told.emit(self.why(stuck))
             return
-        grid = composing.grid_of(self.easel.model) if far else (1, 1)
-        if far and self.easel.model.project.data["snap"]["mode"] == "Pixel":
-            grid = 10, 10
+        step = (self.grid if self.grid > 1 else 10) if far else 1
         try:
-            rects = composing.moved(self.easel.stage, nodes, way[0] * grid[0], way[1] * grid[1])
+            rects = composing.moved(self.easel.stage, nodes, way[0] * step, way[1] * step)
         except Problem as exc:
             self.told.emit(exc.message)
             return
@@ -553,7 +553,7 @@ class SceneCanvas(QWidget):
             painter.setOpacity(1)
         if self.front.frame:
             painter.drawImage(frame, self.front.frame)
-        if self.grid_shown:
+        if self.grid > 1:
             self._grid(painter, frame)
         painter.setPen(QPen(theme.color("splitter"), 1))
         painter.drawRect(frame)
@@ -575,15 +575,15 @@ class SceneCanvas(QWidget):
         painter.restore()
 
     def _grid(self, painter, frame):
-        step = [value * self.scale for value in composing.grid_of(self.easel.model)]
-        if min(step) < 6 or self.easel.model.project.data["snap"]["mode"] != "Grid":
+        step = self.grid * self.scale
+        if step < 4:
             return
         painter.setPen(QPen(QColor(128, 128, 128, 70), 0))
-        for index in range(1, math.ceil(frame.width() / step[0])):
-            x = frame.left() + index * step[0]
+        for index in range(1, math.ceil(frame.width() / step)):
+            x = frame.left() + index * step
             painter.drawLine(QPointF(x, frame.top()), QPointF(x, frame.bottom()))
-        for index in range(1, math.ceil(frame.height() / step[1])):
-            y = frame.bottom() - index * step[1]
+        for index in range(1, math.ceil(frame.height() / step)):
+            y = frame.bottom() - index * step
             painter.drawLine(QPointF(frame.left(), y), QPointF(frame.right(), y))
 
     def outline(self, node):

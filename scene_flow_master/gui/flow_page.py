@@ -169,6 +169,7 @@ class FlowPage(QWidget):
         self.list.moved.connect(lambda id, group, index: self.apply([dict(op="MoveScene", id=id, group=group, index=index)], "シーンの一覧の順を変える"))
         self.list.group_moved.connect(lambda id, parent, index: self.apply([dict(op="MoveSceneGroup", id=id, parent=parent, index=index)], "グループを動かす"))
         # 書き換える欄が閉じてから、一覧を作り直す
+        self.list.removed.connect(self.remove_listed)
         self.list.renamed.connect(self.rename_listed, Qt.ConnectionType.QueuedConnection)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.show_list_menu)
@@ -323,7 +324,7 @@ class FlowPage(QWidget):
             menu.addAction(entry)
         if id := item.data(0, ROLE):
             kind = self.project.model.scenes[id].kind
-            add("開く", "シーンの内容を、タブで開きます", lambda: self.opened.emit(id))
+            add("編集", "シーンの内容を、タブで開いて編集します", lambda: self.opened.emit(id))
             add("ここからプレビュー", "このシーンから再生します", lambda: self.preview_wanted.emit(id))
             menu.addSeparator()
             if kind == "Screen":
@@ -336,7 +337,7 @@ class FlowPage(QWidget):
             menu.addSeparator()
             self._group_menu(menu, id, kind)
             menu.addSeparator()
-            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.delete_scene(id))
+            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません  Delete", lambda: self.delete_scene(id))
         elif group := item.data(0, GROUP):
             kind = self.list.kind_of(item)
             row = lambda: self.list.folders[group]
@@ -349,7 +350,7 @@ class FlowPage(QWidget):
             add("展開", "グループの中を示します", lambda: row().setExpanded(True), not item.isExpanded())
             add("折畳", "グループの中を隠します", lambda: row().setExpanded(False), item.isExpanded())
             menu.addSeparator()
-            add("グループを解く", "グループだけを消します。中のグループとシーンは、1 つ外側に出します", lambda: self.apply([dict(op="DeleteSceneGroup", id=group)], "グループを解く"))
+            add("グループを解く", "グループだけを消します。中のグループとシーンは、1 つ外側に出します  Delete", lambda: self.ungroup(group))
         else:
             kind = self.list.kind_of(item)
             add(f"{LABELS[kind]}を追加…", SCENE_TIPS[kind], lambda: self.new_scene(kind))
@@ -396,6 +397,14 @@ class FlowPage(QWidget):
         dialog = WordsDialog(self, "グループの名前と説明", "決定", data["name"], data["memo"], ("一覧に示す名前です。空にすると、ID を示します", "まとめた目的などのメモです。マウスを重ねると示します"))
         if self.run(dialog) and dialog.answer != dict(name=data["name"], memo=data["memo"]):
             self.apply([dict(op="SetSceneGroup", id=id, values=dialog.answer)], "グループの名前と説明を変える")
+
+    def ungroup(self, id):
+        self.apply([dict(op="DeleteSceneGroup", id=id)], "グループを解く")
+
+    def remove_listed(self, scene, group):
+        """一覧での Delete キー。シーンは確認してから削除し、グループは解く。"""
+        if self.project is not None:
+            self.delete_scene(scene) if scene else self.ungroup(group)
 
     def rename_listed(self, scene, group, name):
         """一覧の中で書き換えた名前を、反映する。"""
@@ -587,13 +596,11 @@ class FlowPage(QWidget):
         return item.index if item and not item.closed else None
 
     def group(self):
-        """選んだシーンを、新しいコンテナにまとめる。"""
+        """選んだシーンを、新しいコンテナにまとめる。名前と説明は、後から変える。"""
         ids = [id for id in self.project.model.scenes if id in self.view.chosen_nodes]
         if not ids:
             return
-        dialog = WordsDialog(self, "コンテナにまとめる", "まとめる")
-        if self.run(dialog):
-            self.regroup(ids, None, "コンテナにまとめる", **dialog.answer)
+        if self.regroup(ids, None, "コンテナにまとめる", name="コンテナ"):
             self.view.choose(container=len(self.project.model.view.data["containers"]) - 1)
 
     def new_container(self, place):
@@ -796,7 +803,7 @@ class FlowPage(QWidget):
         if isinstance(item, NodeItem) and not self.view.chosen_port:
             id = item.id
             kind = item.shape_data.document.kind
-            add("開く", "シーンの内容を、タブで開きます", lambda: self.opened.emit(id))
+            add("編集", "シーンの内容を、タブで開いて編集します", lambda: self.opened.emit(id))
             add("ここからプレビュー", "このシーンから再生します", lambda: self.preview_wanted.emit(id))
             menu.addSeparator()
             if kind == "Screen":
@@ -808,7 +815,7 @@ class FlowPage(QWidget):
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
             menu.addSeparator()
             chosen, own = [name for name in self.project.model.scenes if name in self.view.chosen_nodes], flowing.container_of(self.project, id)
-            add("コンテナにまとめる…", "選んでいるシーンを、新しいコンテナにまとめます", self.group)
+            add("コンテナにまとめる", "選んでいるシーンを、新しいコンテナにまとめます", self.group)
             for index, box in enumerate(self.project.model.view.data["containers"]):
                 if index != own:
                     add(f"「{box['name'] or 'コンテナ'}」に入れる", "選んでいるシーンを、このコンテナに入れます。位置は変わりません", lambda index=index: self.regroup(chosen, index))

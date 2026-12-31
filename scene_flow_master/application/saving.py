@@ -220,7 +220,7 @@ def listing(root):
 # ---- 新しいプロジェクト
 
 
-def create_project(path, mode, size, minimum=None, grid=None, name="", dry_run=False):
+def create_project(path, mode, size, minimum=None, name="", dry_run=False):
     root = Path(path).resolve()
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise Problem("INVALID_ARGUMENT", f"{path} は、空のフォルダではありません。", value=str(path))
@@ -233,8 +233,6 @@ def create_project(path, mode, size, minimum=None, grid=None, name="", dry_run=F
                       font=dict(asset="DefaultFont", size=12 if small else 24))
     if minimum:
         definition["resolution"]["minSize"] = minimum
-    if grid:
-        definition["snap"] = dict(mode="Grid", size=grid)
     file = root.name + SUFFIX
     documents = {file: definition, "Assets.json": dict(type="AssetList", formatVersion=1, assets=dict(DefaultFont=asset))}
     changes = {asset["path"]: (FONTS / font).read_bytes(), asset["license"]: (FONTS / license).read_bytes()}

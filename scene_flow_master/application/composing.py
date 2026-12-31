@@ -221,12 +221,6 @@ def snapped(box, delta, spots, grid, reach, sides=((0, 1, 2), (0, 1, 2))):
     return result, hits
 
 
-def grid_of(model):
-    """揃える刻み。"""
-    snap = model.project.data["snap"]
-    return tuple(map(float, snap["size"])) if snap["mode"] == "Grid" else (1.0, 1.0)
-
-
 # ---- アンカーと余白
 
 
@@ -301,16 +295,16 @@ SHARES = dict(Panel=(0.4, 0.4), Label=(0.25, 0.08), Image=(0.15, 0.25), Placehol
 WORDS = dict(Label="文字", Button="ボタン", TabButton="タブ", CheckBox="項目", RadioButton="項目")
 
 
-def new_size(model, kind, source=None):
+def new_size(model, kind, source=None, grid=1):
     """加えるときの大きさ。画像は元の大きさ、再利用する部品は根の部品の大きさとする。グリッドに揃える。"""
-    grid, area = grid_of(model), model.project.data["resolution"]["size"]
+    area = model.project.data["resolution"]["size"]
     if kind == "Component" and source in model.components:
         return [exact(float(value)) for value in model.components[source].data["root"]["rect"]["sizeDelta"]]
-    step = [value if value > 1 else 4.0 for value in grid]
-    return [exact(max(edge, round(length * share / edge) * edge)) for length, share, edge in zip(area, SHARES[kind], step)]
+    edge = grid if grid > 1 else 4
+    return [exact(float(max(edge, round(length * share / edge) * edge))) for length, share in zip(area, SHARES[kind])]
 
 
-def new_element(project, document, kind, source=None, size=None):
+def new_element(project, document, kind, source=None, size=None, grid=1):
     """加える部品の、最初の内容。source は、画像の素材か、再利用する部品の ID。"""
     model = project.model
     used = {name.casefold() for name in names(document)}
@@ -318,7 +312,7 @@ def new_element(project, document, kind, source=None, size=None):
     while f"{base[:60]}{number}".casefold() in used:
         number += 1
     id = f"{base[:60]}{number}"
-    size = size or new_size(model, kind, source)
+    size = size or new_size(model, kind, source, grid)
     element = dict(id=id, type=kind, rect=dict(sizeDelta=size))
     if kind in WORDS:
         element["text"] = dict(value=WORDS[kind])
@@ -340,16 +334,19 @@ def add_element(document, element, parent=None, index=None):
         dict(index=index) if index is not None else {})
 
 
-def placed(stage, element, parent, point):
-    """中央が point に来るように置いた部品。親の左上をアンカーとする。parent は、親の部品か None。"""
+def placed(stage, element, parent, point, grid=1):
+    """中央が point に来るように置いた部品。親の左上をアンカーとする。parent は、親の部品か None。
+
+    左下の角を、仮想画面の左下から数えたグリッドに揃える。親が回転か拡大をしていれば、親の左下から数える。
+    """
     matrix, area = parent.inner if parent else (stage.matrix, stage.area)
     back = layout.inverse(matrix)
     if back is None:
         raise Problem("INVALID_VALUE", "親の倍率が 0 のため、置けません。")
     size, center = [float(value) for value in element["rect"]["sizeDelta"]], layout.apply(back, point)
-    grid = grid_of(stage.model)
-    left = round((center[0] - size[0] / 2) / grid[0]) * grid[0]
-    top = round((area[1] - center[1] - size[1] / 2) / grid[1]) * grid[1]
+    base = layout.apply(matrix, (0, 0)) if layout.plain(matrix) else (0, 0)
+    left, bottom = (round((start + middle - length / 2) / grid) * grid - start for start, middle, length in zip(base, center, size))
+    top = area[1] - bottom - size[1]
     rect = dict(anchorMin=[0, 1], anchorMax=[0, 1], pivot=[0, 1], position=[exact(left), exact(-top)], sizeDelta=element["rect"]["sizeDelta"])
     return element | dict(rect=rect)
 

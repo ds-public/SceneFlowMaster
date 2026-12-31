@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 from gui_sample import LEFT, NONE, Clock, Pad, Silent
 from sample import build
 from scene_driver import Artist
+from scene_flow_master.adapters import settings
 from scene_flow_master.application import composing, rendering, saving
 from scene_flow_master.cli import execute
 from scene_flow_master.gui import preview
@@ -57,12 +58,13 @@ def hand(window, monkeypatch):
     return Artist(window, monkeypatch)
 
 
-def sample(name):
-    """見本を開く hand を作る。"""
+def sample(name, grid=1):
+    """見本を開く hand を作る。grid は、シーン編集のグリッド。"""
     @pytest.fixture
     def made(qtbot, tmp_path, monkeypatch):
         root = tmp_path / name
         shutil.copytree(SAMPLES / name, root, ignore=shutil.ignore_patterns(".SceneFlowMaster", "Output"))
+        settings.save(sceneGrid=grid)
         found = opened(qtbot, monkeypatch, root)
         yield Artist(found, monkeypatch)
         found.replies[:] = [1]
@@ -70,7 +72,7 @@ def sample(name):
     return made
 
 
-shop, board = sample("ForestShop"), sample("TaskBoard")
+shop, board = sample("ForestShop", 8), sample("TaskBoard")
 
 
 def rect(hand, id):
@@ -375,7 +377,7 @@ def test_component_from_element_and_rename_tab(hand):
     assert window.tabs.tabText(window.tabs.currentIndex()) == "Other" and "Other" in hand.model.components
     window.undo()
     window.undo()
-    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "素材", "スタイル", "共通設定", "Title"]
+    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "UIスタイル編集", "素材管理", "共通設定", "タイトル"]
 
 
 def test_actions_in_scene_page(hand):

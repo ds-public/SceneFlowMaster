@@ -10,7 +10,7 @@ Qt 標準のツールチップは表示が遅れ、下の部品への操作も�
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (
-    QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDialog, QLabel, QMenu, QPushButton, QWidget)
+    QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDialog, QLabel, QMenu, QPushButton, QTabBar, QWidget)
 from shiboken6 import isValid
 
 SWITCH = "マウスを重ねた部品の説明を、表示するか切り替えます"
@@ -24,7 +24,7 @@ CHANGING = {E.ToolTipChange, E.EnabledChange}
 BUTTONS = {
     "OK": "入力した内容で決めます", "キャンセル": "何もせずに閉じます", "閉じる": "この画面を閉じます",
     "やめる": "何もせずに戻ります", "開く": "選んだものを開きます",
-    "決定": "入力した内容で決めます", "加える": "入力した内容で加えます", "まとめる": "選んだシーンを、この名前のコンテナにまとめます", "登録": "この名前で登録します", "取り込む": "一覧の内容で取り込みます。保存するまで、ファイルは置きません",
+    "決定": "入力した内容で決めます", "加える": "入力した内容で加えます", "登録": "この名前で登録します", "取り込む": "一覧の内容で取り込みます。保存するまで、ファイルは置きません",
     "プロジェクト作成": "フォルダを作り、このプロジェクトを開きます",
     "強制解除": "AI の作業を待たずに、操作できるように戻します", "解除する": "AI の作業を打ち切ります",
 }
@@ -38,7 +38,7 @@ class Tips(QObject):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.target = self.label = self.text = None
+        self.target = self.label = self.text = self.tab = None
         self.timer = QTimer(self, singleShot=True, interval=SHOW_TIME)
         self.timer.timeout.connect(self.hide)
         parent.applicationStateChanged.connect(self.state_changed)
@@ -67,9 +67,14 @@ class Tips(QObject):
         if kind in HIDING:
             if target is self.target:
                 self.hide()
+            if kind == E.Leave:
+                self.tab = None
         elif isinstance(target, QMenu):
             if kind == E.MouseMove:
                 self.follow_menu(target, target.actionAt(event.position().toPoint()))
+        elif isinstance(target, QTabBar):
+            if kind in (E.Enter, E.MouseMove):
+                self.follow_tab(target, target.tabAt(event.position().toPoint()))
         elif kind == E.Enter:
             text = message(target)
             if text:
@@ -80,6 +85,14 @@ class Tips(QObject):
         elif kind in CHANGING and target is self.target:
             self.show(target, message(target))
         return False
+
+    def follow_tab(self, bar, index):
+        """タブの説明を、タブの下に出す。同じタブの上で動かしている間は、出し直さない。"""
+        if self.tab == (bar, index):
+            return
+        self.tab = bar, index
+        rect = bar.tabRect(index)
+        self.show(bar, bar.tabToolTip(index), QRect(bar.mapToGlobal(rect.topLeft()), rect.size()))
 
     def follow_menu(self, menu, action):
         """メニューの項目の説明を、メニューの横に出す。使えない項目では、その理由を示す。"""
@@ -182,6 +195,8 @@ def watch(widget):
     tips = Tips.shared()
     if not isinstance(widget, QAbstractItemView):
         widget.installEventFilter(tips)
+        if isinstance(widget, QTabBar):
+            widget.setMouseTracking(True)
         if isinstance(widget, QComboBox):
             watch(widget.view())
         return
@@ -191,6 +206,9 @@ def watch(widget):
     widget.setMouseTracking(True)
 
     def enter(index):
+        # 画面を閉じた後に、残りの知らせが届くことがある
+        if not isValid(port):
+            return
         rect = widget.visualRect(index)
         tips.show(port, index.data(ROLE) or widget.toolTip(), QRect(port.mapToGlobal(rect.topLeft()), rect.size()))
 
@@ -201,7 +219,8 @@ def watch(widget):
 def attach(root):
     """root と、その中の部品に組み込む。部品の内側で Qt が作る部品は除く。"""
     for widget in (root, *root.findChildren(QWidget)):
-        if not widget.objectName().startswith("qt_") and not isinstance(widget.parent(), (QAbstractSpinBox, QComboBox)):
+        # タブの見出しだけは、Qt が作ったものでも対象とする
+        if (isinstance(widget, QTabBar) or not widget.objectName().startswith("qt_")) and not isinstance(widget.parent(), (QAbstractSpinBox, QComboBox)):
             if isinstance(widget, QPushButton) and not message(widget) and widget.text() in BUTTONS:
                 about(widget, BUTTONS[widget.text()])
             watch(widget)

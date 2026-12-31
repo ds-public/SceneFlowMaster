@@ -10,12 +10,10 @@ SMALL = 0.01
 
 def check(model, document, painter):
     data = model.project.data
-    resolution, snap = data["resolution"], data["snap"]
+    resolution = data["resolution"]
     stage = Stage(model, document, resolution["size"])
     least = resolution.get("minSize", resolution["size"])
     yield from _outside(document, stage if least == resolution["size"] else Stage(model, document, least), least)
-    if snap["mode"] == "Grid":
-        yield from _off_grid(document, stage, snap["size"])
     seen = set()
     for node in stage.walk():
         try:
@@ -122,16 +120,6 @@ def _outside(document, stage, area):
         elif node.direct and not node.scrolled and min(node.size) > 0 and _out(node.matrix, node.size, area):
             found.add(node)
             yield Problem("OUT_OF_SCREEN", message, **document.place, element=node.element["id"])
-
-
-def _off_grid(document, stage, grid):
-    def off(matrix, size):
-        return layout.plain(matrix) and any(
-            abs(value - round(value / step) * step) > SMALL for value, step in zip(layout.bounds(matrix, size), (*grid, *grid)))
-    message = f"端が、グリッド（{grid[0]}×{grid[1]}）から外れています。"
-    for node in stage.walk():
-        if node.direct and not node.arranged and not node.scrolled and off(node.matrix, node.size):
-            yield Problem("OFF_GRID", message, **document.place, element=node.element["id"])
 
 
 def _words(document, node, painter):

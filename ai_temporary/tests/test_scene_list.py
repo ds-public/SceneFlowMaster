@@ -18,6 +18,7 @@ from scene_flow_master.core.model import ordered
 from scene_flow_master.gui import flow_page
 from scene_flow_master.gui.scene_dialogs import SceneDialog
 from scene_flow_master.gui.scene_list import SceneList
+from scene_flow_master.gui.tips import Tips
 from test_scene_page import opened
 
 
@@ -154,7 +155,7 @@ def test_scene_menu(window, menu, monkeypatch):
     assert not first["開始スクリーンに設定する"].isEnabled()
     found = menu(scenes.rows["Alpha"])
     assert window.flow.view.chosen_nodes == {"Alpha"}
-    assert list(found) == ["開く", "ここからプレビュー", "開始スクリーンに設定する", "名前を変更", "名前と説明を設定…", "ID を変える…", "複製…", "使っている場所…", "グループに移す", "削除…"]
+    assert list(found) == ["編集", "ここからプレビュー", "開始スクリーンに設定する", "名前を変更", "名前と説明を設定…", "ID を変える…", "複製…", "使っている場所…", "グループに移す", "削除…"]
     found["開始スクリーンに設定する"].trigger()
     assert window.project.model.project.data["startScreen"] == "Alpha"
     assert "開始スクリーンに設定する" not in menu(scenes.rows["Confirm"])
@@ -192,6 +193,32 @@ def test_delete_asks_first(window, menu):
     window.replies[:] = [0]
     menu(scenes.rows["Shop"])["削除…"].trigger()
     assert "Shop" in scenes.rows and len(window.asked) == 2 and window.asked[1][0] == "できませんでした"
+
+
+def test_delete_key(window):
+    """シーンは確認してから削除し、グループは解く。見出しでは何もしない。"""
+    scenes, press = window.scenes, lambda: QTest.keyClick(window.scenes, Qt.Key.Key_Delete)
+    window.flow.new_group("Screen", scene="Beta")
+    group = next(iter(scenes.folders))
+    scenes.closePersistentEditor(scenes.folders[group])
+    window.asked.clear()
+    scenes.setCurrentItem(scenes.rows["Beta"])
+    window.replies[:] = [1]
+    press()
+    assert "Beta" in scenes.rows and window.asked[0][0] == "シーンの削除"
+    window.replies[:] = [0]
+    press()
+    assert "Beta" not in scenes.rows and len(window.asked) == 2
+    window.undo()
+    scenes.setCurrentItem(scenes.folders[group])
+    press()
+    assert not scenes.folders and "Beta" in scenes.rows and len(window.asked) == 2
+    window.undo()
+    assert group in scenes.folders
+    many = len(window.session.undo_stack)
+    scenes.setCurrentItem(scenes.groups["Screen"])
+    press()
+    assert len(window.session.undo_stack) == many and len(window.asked) == 2
 
 
 @pytest.mark.parametrize("kind, label", [("Screen", "スクリーン"), ("Layout", "レイアウト"), ("Dialog", "ダイアログ")])
@@ -243,3 +270,65 @@ def test_scroll_bar_follows_drag(window, qtbot, more):
     QTest.mouseMove(bar, thumb.center())
     assert bar.value() == 0
     QTest.mouseRelease(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, thumb.center())
+
+
+def test_many_layouts_can_be_added(window):
+    """使うレイアウトの一覧は、数が多くても、スクロールバーで最後まで選べる。"""
+    names = [f"L{number:02}" for number in range(60)]
+    window.edit([dict(op="CreateScene", kind="Layout", id=name, values=dict(name=f"名前 {name}", memo="説明の文")) for name in names], "x")
+    window.show()
+    window.select("Alpha")
+    panel = window.flow.inspector.scene_panel
+    menu = panel.layout_menu
+    menu.popup(QPoint(0, 0))
+    found, bar = menu.list, menu.list.verticalScrollBar()
+    texts = [found.item(row).text() for row in range(found.count())]
+    assert texts[-60:] == [f"名前 {name}" for name in names] and found.item(found.count() - 1).toolTip() == "レイアウト\nID: L59\n説明の文"
+    assert all(not found.item(row).icon().isNull() for row in range(found.count()))
+    assert bar.isVisible() and bar.maximum() > 0 and found.height() < 500
+    # 最後まで動かし、見えている最後の行を押す
+    bar.setValue(bar.maximum())
+    spot = found.visualItemRect(found.item(found.count() - 1)).center()
+    assert found.viewport().rect().contains(spot)
+    QTest.mouseClick(found.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, spot)
+    assert not menu.isVisible() and [use["layout"] for use in window.project.model.scenes["Alpha"].data["layouts"]] == ["L59"]
+    # 加えたものは出さず、キーでも選べる
+    menu.popup(QPoint(0, 0))
+    assert "名前 L59" not in [menu.list.item(row).text() for row in range(menu.list.count())]
+    QTest.keyClick(menu.list, Qt.Key.Key_End)
+    QTest.keyClick(menu.list, Qt.Key.Key_Return)
+    assert [use["layout"] for use in window.project.model.scenes["Alpha"].data["layouts"]] == ["L59", "L58"]
+
+
+def test_long_menu_is_one_column(window):
+    menu = QMenu(window)
+    for number in range(80):
+        menu.addAction(f"項目 {number}")
+    menu.popup(QPoint(0, 0))
+    assert len({menu.actionGeometry(entry).x() for entry in menu.actions()}) == 1
+    menu.close()
+
+
+def test_scene_tab(window, monkeypatch):
+    window.edit([dict(op="SetScene", id="Alpha", values=dict(name="甲 & 乙", memo="説明の文"))], "x")
+    window.open_scene("Alpha")
+    index = window.tabs.currentIndex()
+    assert window.tabs.tabText(index) == "甲 && 乙" and window.tabs.tabToolTip(index) == "スクリーン\nID: Alpha\n説明の文" and not window.tabs.tabIcon(index).isNull()
+    window.edit([dict(op="SetScene", id="Alpha", values=dict(name="", memo=""))], "x")
+    assert window.tabs.tabText(index) == "Alpha" and window.tabs.tabToolTip(index) == "スクリーン\nID: Alpha"
+    # タブの説明も、ほかの部品と同じ TIPS で出し、同じタブの上では出し直さない
+    shown = []
+    monkeypatch.setattr(Tips, "show", lambda tips, target, text, *_: shown.append(text))
+    window.show()
+    bar = window.tabs.tabBar()
+    for place in (index, index, 0):
+        QTest.mouseMove(bar, bar.tabRect(place).center() + QPoint(len(shown), 0))
+    assert [text for text in shown if text in ("スクリーン\nID: Alpha", bar.tabToolTip(0))] == ["スクリーン\nID: Alpha", bar.tabToolTip(0)]
+
+
+def test_start_button(window):
+    window.select("Alpha")
+    button = window.flow.inspector.scene_panel.first_button
+    assert button.isEnabled() and not button.icon().isNull() and button.text() == "開始スクリーンに設定する"
+    button.click()
+    assert window.project.model.project.data["startScreen"] == "Alpha" and not button.isEnabled() and button.text() == "開始スクリーンです"

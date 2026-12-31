@@ -8,7 +8,6 @@ from PIL import Image, ImageDraw
 from ..adapters import images
 from ..adapters.files import replace
 from ..core import assembling, layout, showing, tweening
-from ..core.painting import CLEAR
 from ..core.problem import Problem
 from ..core.stage import Stage
 from ..core.text import Face
@@ -174,16 +173,7 @@ class Scenery:
         return canvas
 
     def _guides(self, canvas, stages):
-        """グリッドと、部品の枠と ID。"""
-        snap = self.model.project.data["snap"]
-        lines = Image.new("RGBA", canvas.size, CLEAR)
-        draw = ImageDraw.Draw(lines)
-        if snap["mode"] == "Grid":
-            for x in range(0, canvas.width, snap["size"][0]):
-                draw.line((x, 0, x, canvas.height), fill=(255, 255, 255, 40))
-            for y in range(canvas.height - 1, -1, -snap["size"][1]):
-                draw.line((0, y, canvas.width, y), fill=(255, 255, 255, 40))
-        canvas.alpha_composite(lines)
+        """部品の枠と ID。"""
         draw, face = ImageDraw.Draw(canvas), Face(GUIDE.read_bytes(), 10, 10)
         for stage in stages:
             for node in stage.walk():

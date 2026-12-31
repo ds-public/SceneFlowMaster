@@ -95,13 +95,12 @@ def test_new_fixed_project(maker, tmp_path):
     assert "使えません" in maker.notice.text()
     maker.folder.setText("Forest")
     assert maker.accept_button.isEnabled() and not maker.low_row.isVisible() and not maker.size_row.isVisible()
-    maker.grid.setChecked(True)
     maker.finish()
     project = saving.load(Path(maker.path))
     data = project.model.project.data
     assert maker.path == str(tmp_path / "Forest") and project_file(maker.path) == "Forest.sfm.json"
     assert (data["name"], data["startScreen"], data["resolution"]["mode"], data["resolution"]["size"]) == ("森のお店", "Title", "Fixed", [384, 216])
-    assert data["snap"] == dict(mode="Grid", size=[8, 8]) and list(project.model.scenes) == ["Title"]
+    assert "snap" not in data and list(project.model.scenes) == ["Title"]
     assert (tmp_path / "Forest/Assets/Fonts/PixelMplus12-Regular.ttf").is_file()
     assert execute(["validate", "--project", maker.path])["data"]["errorCount"] == 0
 

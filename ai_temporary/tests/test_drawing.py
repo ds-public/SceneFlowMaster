@@ -222,13 +222,6 @@ def test_out_of_screen_uses_smallest_size(tmp_path):
     assert [name for _, _, name in warnings(root, "OUT_OF_SCREEN")] == ["Left"]
 
 
-def test_off_grid(tmp_path):
-    items = part("On", at(8, 16, 24, 8)), part("Off", at(8, 16, 25, 8)), part("Turned", at(100, 100, 20, 20, rotation=45))
-    assert warnings(project(tmp_path / "1", *items), "OFF_GRID") == []
-    root = project(tmp_path / "2", *items, change=lambda files: files["Game.sfm.json"].update(snap=dict(mode="Grid", size=[8, 8])))
-    assert ("OFF_GRID", "Title", "Off") in (found := warnings(root, "OFF_GRID")) and not {"On", "Turned"} & {name for _, _, name in found}
-
-
 def test_text_warnings(tmp_path):
     def change(files):
         listing(files)

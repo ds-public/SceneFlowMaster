@@ -167,4 +167,7 @@ def load(raw, kind, report, **place):
     if type(version) is int and version != 1:
         report(Problem("UNSUPPORTED_VERSION", f"formatVersion {version} には対応していません。", value=version, **place))
         return None
+    if kind == "SceneFlowProject":
+        # 以前の形式にあった、グリッドの設定。今は個人用の設定で決めるため、使わない
+        data.pop("snap", None)
     return data if check(kind, data, report, **place) else None

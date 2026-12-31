@@ -13,6 +13,8 @@ from .files import replace
 
 RECENT = 10
 ZOOMS = (0, 1, 2, 3, 4)
+# シーン編集のグリッドの大きさ。1 は、グリッドなし
+GRIDS = (1, 8, 16, 24, 32)
 SPEEDS = (0.1, 0.25, 0.5, 1, 2, 4)
 # 折り畳んだグループを覚える、制作プロジェクトの数
 FOLDED = 20
@@ -130,6 +132,12 @@ def flow_side():
 def flow_problems():
     """フロー編集の検証の一覧を開いておくか。"""
     return load().get("flowProblems") is not False
+
+
+def scene_grid():
+    """シーン編集で、部品を揃えるグリッドの大きさ。"""
+    found = load().get("sceneGrid")
+    return found if type(found) is int and found in GRIDS else 1
 
 
 def recent():

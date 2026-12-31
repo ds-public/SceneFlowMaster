@@ -403,7 +403,7 @@ def test_every_setting(shop):
     window.replies[:] = [0]
     shop.fill(page, **{"resolution.mode": "Variable"})
     assert len(window.asked) == 1
-    values = {"name": "森", "memo": "試し", "startScreen": "Shop", "resolution.size": [400, 300], "resolution.minSize": [220, 150], "snap.mode": "Grid", "snap.size": [4, 16],
+    values = {"name": "森", "memo": "試し", "startScreen": "Shop", "resolution.size": [400, 300], "resolution.minSize": [220, 150],
               "font.asset": "DefaultFont", "font.size": 24, "fade.enabled": True, "fade.color": "#FF112233", "fade.out": 0.5, "fade.hold": 0.25, "fade.in": 0.75, "fade.overlapTween": True,
               "se.focus": "Buy", "se.submit": "Buy", "se.cancel": None, "se.disabled": "Buy",
               "cursor.hover": "Pointer", "cursor.pointer.image": "Hand", "cursor.pointer.hotspot": [0.5, 0.5], "cursor.focus.image": "Window",

@@ -31,6 +31,8 @@ COLORS = dict(
     check_edge=("#F2F7FC", "#5D6B7A"),
     splitter=("#3B485B", "#BCC7D3"), track=("#101722", "#DCE3EA"), handle=("#52657D", "#9AA9BA"),
     tip=("#283548", "#FFFFFF"), notice=("#FFCE65", "#6B4A00"),
+    # いちばん押してほしいボタン
+    primary=("#17857B", "#0A7F74"), primary_hover=("#1C9C90", "#086A61"), primary_text=("#FFFFFF", "#FFFFFF"),
     swatch_edge=("#66798F", "#5D6B7A"), chosen=("#FFCE65", "#D45500"),
     # 仮想画面の外側と、そこに示す文
     outside=("#13181F", "#D6DCE4"), message=("#A8B6C5", "#3D4A58"),
@@ -60,6 +62,8 @@ QLabel { padding:2px; }
 QLabel#title { color:$title; font-weight:600; }
 QPushButton#side { padding:0; border-radius:3px; color:$title; }
 QPushButton#fold { color:$title; font-weight:600; text-align:left; }
+QPushButton#primary:enabled { background:$primary; color:$primary_text; border-color:$accent; font-weight:600; }
+QPushButton#primary:enabled:hover { background:$primary_hover; }
 QLabel#warning { color:$warning; }
 QLabel#weak { color:$weak; }
 QPushButton, QLineEdit, QPlainTextEdit, QTabBar::tab, QSpinBox, QDoubleSpinBox, QComboBox {
@@ -78,6 +82,8 @@ QPushButton:checked, QTabBar::tab:selected { background:$checked; border-color:$
 QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color:$accent; }
 QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
     color:$off_text; background:$off; border-color:$off_edge; }
+/* 画面に収まらないメニューは、列を分けずに、上下に動かせるようにする */
+QMenu { menu-scrollable:1; }
 QListView, QListWidget, QTreeWidget, QTableWidget { background:$field; border:1px solid $off_edge; }
 QListView::indicator { width:13px; height:13px; border:1px solid $check_edge; border-radius:2px; background:$field; }
 QListView::indicator:checked { background:$selected; image:url("$check"); }
@@ -87,6 +93,7 @@ QTreeWidget::item:selected, QTableWidget::item:selected { background:$selected; 
 QHeaderView::section { background:$button; border:1px solid $button_edge; padding:2px; }
 QListView::item { padding:3px; }
 QListView::item:selected { background:$selected; color:$selected_text; }
+QMenu QListView::item:hover:!selected { background:$hover; }
 QToolTip { background:$tip; color:$notice; border:1px solid $button_edge; }
 QLabel#tips { background:$tip; color:$text; border:1px solid $accent; padding:5px 8px; font-size:12px; font-weight:normal; }
 """)

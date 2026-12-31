@@ -70,7 +70,6 @@ MyGame/
 	"name": "森のゲーム",
 	"memo": "",
 	"resolution": { "mode": "Fixed", "size": [384, 216] },
-	"snap": { "mode": "Grid", "size": [8, 8] },
 	"startScreen": "Title",
 	"font": { "asset": "DefaultFont", "size": 12 },
 	"fade": { "enabled": true, "color": "#FF000000", "out": 0.15, "hold": 0, "in": 0.15, "overlapTween": false },
@@ -94,8 +93,6 @@ MyGame/
 | `resolution.mode` | `Fixed`、`Variable` | 必須 | 固定か可変か |
 | `resolution.size` | 大きさ | 必須 | 仮想解像度、または初期解像度。各辺 1〜8192 の整数 |
 | `resolution.minSize` | 大きさ | `size` と同じ | 最小の広さ。`Variable` だけで使える |
-| `snap.mode` | `Pixel`、`Grid` | `Pixel` | スナップの方法 |
-| `snap.size` | 大きさ | `[8, 8]` | グリッドの幅と高さ |
 | `startScreen` | Screen の ID | `null` | 開始スクリーン |
 | `font` | - | 必須 | 既定のフォントと大きさ |
 | `fade` | - | 上の例の値 | スクリーンの切り替えの、既定のフェード |

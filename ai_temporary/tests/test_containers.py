@@ -61,15 +61,11 @@ def test_group_by_key_and_edit(window, hand):
     assert not page.group_button.isEnabled()
     view.choose(["Title", "Shop"])
     assert page.group_button.isEnabled()
-
-    def answer(dialog):
-        dialog.name.setText("序盤")
-        dialog.memo.setPlainText("始まり")
-    hand.answers.append(answer)
+    # 何も尋ねずにまとめ、名前と説明は、後から変える
     QTest.keyClick(view, Qt.Key.Key_G, Qt.KeyboardModifier.ControlModifier)
-    assert boxes(window) == [("序盤", ["Shop", "Title"])] or boxes(window) == [("序盤", ["Title", "Shop"])]
+    assert [(name, sorted(ids)) for name, ids in boxes(window)] == [("コンテナ", ["Shop", "Title"])]
     panel = page.inspector.container_panel
-    assert view.chosen_container == 0 and panel.isVisible() and panel.list.count() == 2 and panel.form.fields["memo"].toPlainText() == "始まり"
+    assert view.chosen_container == 0 and panel.isVisible() and panel.list.count() == 2 and panel.form.fields["memo"].toPlainText() == ""
     hand.fill(panel.form, name="第 1 章", memo="")
     assert boxes(window)[0][0] == "第 1 章"
     panel.list.setCurrentRow(0)

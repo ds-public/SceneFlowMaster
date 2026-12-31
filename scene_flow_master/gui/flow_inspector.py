@@ -6,13 +6,14 @@ from PySide6.QtWidgets import (
 
 from ..adapters import settings
 from ..application import flowing
-from ..core import graph
+from ..core import graph, scene_groups
 from ..core.model import elements
 from .action_editor import ActionEditor
 from .fields import Check, Choice, Form, Line, Memo, Real, head
 from .scene_dialogs import id_problem
+from .scene_list import kind_icon, start_icon
 from .tips import attach
-from .widgets import LABELS, Fold, plain, scene_label
+from .widgets import LABELS, Fold, ListMenu, plain, scene_label, scene_name, scene_tip
 
 ROLE = Qt.ItemDataRole.UserRole
 EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行します", Timer="登場が終わってから、指定した時間が過ぎたときに実行します",
@@ -51,6 +52,9 @@ class ScenePanel(QWidget):
     def __init__(self, desk, inside=False):
         super().__init__(objectName="group")
         self.desk, self.scene, self.kind, self.inside = desk, None, None, inside
+        self.layout_menu = ListMenu(self, "押したレイアウトを、このスクリーンで使います")
+        self.layout_menu.chosen.connect(lambda id: self.desk.add_layout(self.scene, id))
+        self.layout_menu.aboutToShow.connect(self.fill_layouts)
         self.layout_box = QVBoxLayout(self)
         self.layout_box.setContentsMargins(0, 0, 0, 0)
         self.body = QWidget(objectName="group")
@@ -79,8 +83,10 @@ class ScenePanel(QWidget):
         self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "説明を変える"), "画面の目的や、条件による違いを、AI に伝えます"))
         self.form.add("locked", "", Check("ロックする", False, self.lock, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
         self.first_button = button("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))
+        self.first_button.setObjectName("primary")
+        self.first_button.setIcon(start_icon())
         column.addWidget(self.first_button)
-        opening = [] if self.inside else [button("開く", "シーンの内容を、タブで開きます", lambda: self.desk.opened.emit(self.scene))]
+        opening = [] if self.inside else [button("編集", "シーンの内容を、タブで開いて編集します", lambda: self.desk.opened.emit(self.scene))]
         column.addWidget(line(*opening,
                               button("ID を変える", "ID を変え、参照している箇所もすべて直します", lambda: self.desk.rename_scene(self.scene)),
                               button("複製", "同じ内容の、新しいシーンを作ります", lambda: self.desk.duplicate_scene(self.scene)),
@@ -127,8 +133,6 @@ class ScenePanel(QWidget):
         self.layouts.itemChanged.connect(self.initial_changed)
         column.addWidget(self.layouts)
         self.add_layout_button = QPushButton("加える", toolTip="このスクリーンで使うレイアウトを加えます")
-        self.layout_menu = QMenu(self)
-        self.layout_menu.aboutToShow.connect(self.fill_layouts)
         self.add_layout_button.setMenu(self.layout_menu)
         column.addWidget(line(self.add_layout_button, button("上へ", "一覧の中の順を、1 つ前にします", lambda: self.move_layout(-1)),
                               button("下へ", "一覧の中の順を、1 つ後にします", lambda: self.move_layout(1)),
@@ -148,15 +152,10 @@ class ScenePanel(QWidget):
         self.layouts.blockSignals(False)
 
     def fill_layouts(self):
-        self.layout_menu.clear()
+        """まだ使っていないものを、シーンの一覧と同じ順に示す。"""
         used = {item["layout"] for item in self.document.data["layouts"]}
-        for id, item in sorted(self.desk.project.model.scenes.items()):
-            if item.kind == "Layout" and id not in used:
-                entry = self.layout_menu.addAction(scene_label(item))
-                entry.setToolTip("このスクリーンで使うレイアウトに加えます")
-                entry.triggered.connect(lambda _, id=id: self.desk.add_layout(self.scene, id))
-        if self.layout_menu.isEmpty():
-            self.layout_menu.addAction("加えられるレイアウトがありません").setEnabled(False)
+        found = [item for item in scene_groups.arranged(self.desk.project.model, "Layout") if item.id not in used]
+        self.layout_menu.fill([(scene_name(item), scene_tip(item), item.id, kind_icon(item.kind)) for item in found], "加えられるレイアウトがありません")
         attach(self.layout_menu)
 
     def initial_changed(self, item):

@@ -70,8 +70,6 @@ class CommonPage(SettingDesk):
         self.load()
         variable = self.data["resolution"]["mode"] == "Variable"
         self.fields["resolution.minSize"].setEnabled(variable)
-        self.fields["snap.size"].setEnabled(self.data["snap"]["mode"] == "Grid")
-        self.fields["snap.size"].setToolTip("" if self.data["snap"]["mode"] == "Grid" else "「グリッド」を選ぶと使えます")
         for name in ("color", "out", "hold", "in", "overlapTween"):
             self.fields[f"fade.{name}"].setEnabled(self.data["fade"]["enabled"])
         frame = self.data["cursor"]["focus"]["fit"] == "Frame"
@@ -98,7 +96,7 @@ class CommonPage(SettingDesk):
             self.cursor_view.show_image(None)
 
     def groups(self):
-        return (("プロジェクト", self.build_project), ("解像度とスナップ", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
+        return (("プロジェクト", self.build_project), ("解像度", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
                 ("共通の SE", self.build_se), ("カーソル", self.build_cursor))
 
     def build_project(self):
@@ -111,8 +109,6 @@ class CommonPage(SettingDesk):
         self.add("resolution.size", "広さ", self.pair(self.set_size, "仮想画面の幅です。文字と部品の大きさの基準になります", "仮想画面の高さです。文字と部品の大きさの基準になります"))
         self.add("resolution.minSize", "最小の広さ", Maybe(None, self.set_low, lambda value, changed: self.pair(changed, "これより狭い幅は、考えないことにします", "これより低い高さは、考えないことにします", value),
                                                       [1, 1], tip="解像度可変で、これより狭いウィンドウを考えないようにします。検証にも使います"), lambda data: data["resolution"].get("minSize"))
-        self.choose("snap.mode", "位置を揃える単位", "スナップを変える", "シーン編集で、部品を動かすときの細かさです。指示書には出力しません", [("Pixel", "1 ピクセル"), ("Grid", "グリッド")])
-        self.add("snap.size", "グリッドの大きさ", self.pair(lambda values: self.set("snap.size", values, "グリッドの大きさを変える", True), "グリッドの幅です", "グリッドの高さです"))
 
     @staticmethod
     def pair(changed, wide, high, value=(1, 1)):

@@ -30,7 +30,6 @@ def test_whole_project(qtbot, tmp_path, monkeypatch):
     made = NewProject(window, tmp_path)
     made.name.setText("小さなゲーム")
     made.folder.setText("Small")
-    made.grid.setChecked(True)
     made.finish()
     assert made.path and window.open_project(made.path)
     root = Path(made.path)

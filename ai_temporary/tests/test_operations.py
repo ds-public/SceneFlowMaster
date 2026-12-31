@@ -47,7 +47,7 @@ def root(tmp_path):
 
 def test_three_screens_from_nothing(tmp_path):
     root = tmp_path / "New"
-    result = execute(["create-project", str(root), "--mode", "fixed", "--size", "384x216", "--grid", "4x4", "--name", "新規"])
+    result = execute(["create-project", str(root), "--mode", "fixed", "--size", "384x216", "--name", "新規"])
     assert result["success"] and len(result["data"]["createdFiles"]) == 4
     source = tmp_path / "Operations.json"
     source.write_text(json.dumps(dict(type="Operations", formatVersion=1, operations=[
@@ -62,6 +62,20 @@ def test_three_screens_from_nothing(tmp_path):
     assert [(move["screen"], move["target"]) for move in moves] == [("A", "B"), ("B", "C"), ("C", "A")]
     assert execute(["validate", "--project", str(root), "--strict"])["success"]
     assert execute(["create-project", str(root), "--mode", "fixed", "--size", "384x216"])["exitCode"] == 2
+
+
+def test_old_snap_is_dropped(root):
+    """以前の形式の、グリッドの設定は、読み込めて、次に保存すると消える。"""
+    file = next(root.glob("*.sfm.json"))
+    data = json.loads(file.read_bytes())
+    file.write_text(json.dumps(data | dict(snap=dict(mode="Grid", size=[8, 8]))), "utf-8")
+    result = execute(["validate", "--project", str(root)])
+    assert result["errors"] == [] and "snap" not in execute(["info", "--project", str(root)])["data"]
+    apply(root, dict(op="CreateScene", kind="Screen", id="Fresh"))
+    assert "snap" in saved(root, file.name)
+    apply(root, dict(op="SetProject", values=dict(memo="変えた")))
+    assert "snap" not in saved(root, file.name)
+    assert refused(root, dict(op="SetProject", values=dict(snap=dict(mode="Grid"))))["code"] == "INVALID_VALUE"
 
 
 @pytest.mark.parametrize("argv, font, size", [

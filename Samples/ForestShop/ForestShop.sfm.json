@@ -4,7 +4,6 @@
 	"name": "森のお店",
 	"memo": "森の中の小さなお店で、旅の道具を買うゲームの見本です。キーボードとゲームパッドで遊ぶ人を主に考えています。",
 	"resolution": { "mode": "Fixed", "size": [384, 216] },
-	"snap": { "mode": "Grid" },
 	"startScreen": "Title",
 	"font": { "asset": "DefaultFont", "size": 12 },
 	"fade": { "out": 0.2, "hold": 0.05, "in": 0.2 },

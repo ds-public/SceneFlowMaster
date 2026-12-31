@@ -28,7 +28,7 @@ def items(project, kind):
 
 def info(project):
     data = project.model.project.data
-    return dict(name=data["name"], memo=data["memo"], root=str(project.root), resolution=data["resolution"], snap=data["snap"],
+    return dict(name=data["name"], memo=data["memo"], root=str(project.root), resolution=data["resolution"],
                 startScreen=data["startScreen"], counts={kind: len(items(project, kind)) for kind in KINDS if kind != "project"},
                 revision=project.revision, output=runtime.status(project))
 

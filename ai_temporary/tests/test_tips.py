@@ -10,7 +10,7 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtWidgets import (
-    QAbstractButton, QAbstractItemView, QAbstractSlider, QAbstractSpinBox, QApplication, QComboBox, QLineEdit, QMenu, QMenuBar, QPlainTextEdit, QPushButton, QTabBar, QToolButton, QWidget)
+    QAbstractButton, QAbstractItemView, QAbstractSlider, QAbstractSpinBox, QApplication, QComboBox, QLineEdit, QMenu, QMenuBar, QPlainTextEdit, QPushButton, QTabBar, QToolButton, QWidgetAction, QWidget)
 
 from gui_sample import Silent
 from scene_driver import Artist
@@ -60,6 +60,8 @@ def silent_entries(menu, path=""):
     found = []
     for entry in menu.actions():
         name = f"{path}/{entry.text()}"
+        if isinstance(entry, QWidgetAction):
+            continue
         if entry.menu():
             found += silent_entries(entry.menu(), name)
         elif not entry.isSeparator() and entry.isEnabled() and not tips.action_message(entry):
@@ -133,7 +135,7 @@ def test_dialogs(shop, tmp_path):
     window.check_problems()
     made = [
         AboutDialog(window), DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
-        WordsDialog(window, "x", "まとめる"), NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
+        WordsDialog(window, "x", "決定"), NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
         SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window)]
     missing = []
     for dialog in made:

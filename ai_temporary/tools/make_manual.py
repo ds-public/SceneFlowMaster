@@ -57,7 +57,7 @@ def shot(widget, name, seconds=0.4):
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    settings.save(theme="light")
+    settings.save(theme="light", sceneGrid=8)
     desk.Audition.make = Silent
     window_module.PreviewWindow = lambda parent: preview.PreviewWindow(parent, audio=Silent, pad=Pad())
     for name in ("ForestShop", "TaskBoard"):

@@ -2,7 +2,7 @@
 
 コピー元: TileMapMaster tile_map_master/gui/start.py
 コミット: 9c6f68b
-変更点: 作るときに、解像度とスナップを決める。表示名の変更と、以前の版の管理ファイルの扱いを除いた。
+変更点: 作るときに、解像度を決める。表示名の変更と、以前の版の管理ファイルの扱いを除いた。
 """
 
 from datetime import datetime
@@ -15,7 +15,7 @@ from typing import NamedTuple
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMenu, QPushButton, QRadioButton, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget)
 
 from ..adapters import settings
@@ -97,7 +97,7 @@ def filer():
 
 
 class NewProject(Dialog):
-    """名前、保存先、解像度、スナップを決めて作る。"""
+    """名前、保存先、解像度を決めて作る。"""
 
     def __init__(self, parent, place):
         super().__init__(parent)
@@ -120,20 +120,10 @@ class NewProject(Dialog):
         self.size_row = row(self.width_box, QLabel("×"), self.height_box)
         self.low_row = row(self.low_width, QLabel("×"), self.low_height)
         self.low_row.setToolTip("これより狭いウィンドウは、考えないことにします")
-        self.pixel, self.grid = QRadioButton("1 ピクセル"), QRadioButton("グリッド")
-        self.grid_width, self.grid_height = Number(1, 512, 8), Number(1, 512, 8)
-        self.grid_width.setToolTip("グリッドの幅です。「グリッド」を選ぶと使えます")
-        self.grid_height.setToolTip("グリッドの高さです。「グリッド」を選ぶと使えます")
-        snaps = QButtonGroup(self)
-        for button in (self.pixel, self.grid):
-            snaps.addButton(button)
-            button.setToolTip("部品を動かすときに、位置を揃える細かさです。後で変えられます")
-        self.pixel.setChecked(True)
         self.notice = plain(objectName="warning")
         for label, widget in (("プロジェクト名", self.name), ("プロジェクトフォルダ名", self.folder), ("作成先", self.target),
                               ("画面の種類", row(self.fixed, self.variable)), ("解像度", self.sizes), ("幅 × 高さ", self.size_row),
-                              ("最小の広さ", self.low_row),
-                              ("位置を揃える単位", row(self.pixel, self.grid, self.grid_width, QLabel("×"), self.grid_height))):
+                              ("最小の広さ", self.low_row)):
             layout.addRow(label, widget)
         layout.addRow(self.notice)
         self.form = layout
@@ -147,7 +137,6 @@ class NewProject(Dialog):
         self.folder.textChanged.connect(self.check)
         self.fixed.toggled.connect(self.fill_sizes)
         self.sizes.activated.connect(lambda _: self.check())
-        self.grid.toggled.connect(lambda _: self.check())
         for box in (self.width_box, self.height_box, self.low_width, self.low_height):
             # 入力の途中でも、理由を示せるようにする
             box.setKeyboardTracking(True)
@@ -188,8 +177,6 @@ class NewProject(Dialog):
         self.target.setText(str(self.place / self.folder.text()))
         self.form.setRowVisible(self.size_row, self.sizes.currentData() is None)
         self.form.setRowVisible(self.low_row, self.variable.isChecked())
-        self.grid_width.setEnabled(self.grid.isChecked())
-        self.grid_height.setEnabled(self.grid.isChecked())
         text = self.problem()
         self.notice.setText(text)
         self.accept_button.setEnabled(not text)
@@ -199,7 +186,7 @@ class NewProject(Dialog):
         low = [self.low_width.value(), self.low_height.value()]
         try:
             create_project(path, "Variable" if variable else "Fixed", self.chosen_size(), low if variable and low != [1, 1] else None,
-                           [self.grid_width.value(), self.grid_height.value()] if self.grid.isChecked() else None, self.name.text().strip())
+                           self.name.text().strip())
         except (Problem, Problems, OSError) as exc:
             self.notice.setText(f"プロジェクトを作れません\n{message(exc)}")
             return

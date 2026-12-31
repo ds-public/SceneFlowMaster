@@ -63,7 +63,7 @@ GUI が開いているときに続けて変更する場合は、作業の全体�
 
 | コマンド | 内容 |
 | --- | --- |
-| `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--grid WxH] [--name 名前]` | プロジェクトを作り、付属のフォントを `DefaultFont` として加える。シーンは作らない。空でないフォルダにはエラーとする |
+| `create-project PATH --mode fixed\|variable --size WxH [--min-size WxH] [--name 名前]` | プロジェクトを作り、付属のフォントを `DefaultFont` として加える。シーンは作らない。空でないフォルダにはエラーとする |
 | `apply --input FILE` | 一括操作を適用する。[第 4 章](#4-一括操作) |
 | `import FILE... --kind 種別 [--id ID] [--final] [--border L,B,R,T]` | 素材を取り込む。`--id` は、1 ファイルのときだけ使える。省略すると、ファイル名から作る。`--final` は、仮の印を付けない。同じ ID があれば、`--confirm` で差し替え、指定していない項目を保つ。フォントでは、ビットマップ系の基準の大きさを `--base-size N`、ライセンスの文書を `--license FILE` で指定できる |
 | `undo`、`redo` | 保存の履歴を 1 つ戻す、やり直す |
@@ -85,7 +85,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
 | `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿。描く対象に当てはめる。スクリーンでは、レイアウトにも当てはめる |
-| `--guides` | なし | 部品の枠と ID、グリッドを重ねる |
+| `--guides` | なし | 部品の枠と ID を重ねる |
 
 部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
 

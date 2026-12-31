@@ -39,7 +39,7 @@ def used(model):
 
 def _runtime(document, **replaced):
     """制作用の項目を除いた、指示書の文書。"""
-    left_out = {"locked", "suppressedWarnings", "snap", "tweenPresets"}
+    left_out = {"locked", "suppressedWarnings", "tweenPresets"}
     data = {key: value for key, value in (document.data | replaced).items() if key not in left_out}
     data["type"] = runtime.kind_of(document.kind)
 

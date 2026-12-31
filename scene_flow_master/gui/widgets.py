@@ -1,7 +1,7 @@
 """いくつかの画面で使う部品。"""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QSpinBox, QVBoxLayout, QWidget, QWidgetAction
 
 LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")
 
@@ -34,6 +34,55 @@ class Fold(QPushButton):
         self.opened = on
         self.show_words(self.words)
         self.switched.emit(on)
+
+
+class ListMenu(QMenu):
+    """数が多くても、スクロールバーですべてを選べるプルダウン。chosen は、選んだものの値を知らせる。"""
+
+    chosen = Signal(object)
+    ROWS, NARROW, WIDE = 12, 140, 420
+
+    def __init__(self, parent, tip):
+        super().__init__(parent)
+        self.list = QListWidget(self, toolTip=tip)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list.itemClicked.connect(self._choose)
+        self.list.itemActivated.connect(self._choose)
+        self.box = QWidgetAction(self, toolTip=tip)
+        self.box.setDefaultWidget(self.list)
+        self.addAction(self.box)
+        self.empty = self.addAction("")
+        self.empty.setEnabled(False)
+
+    def fill(self, entries, empty):
+        """entries は (文, 説明, 値, 印) の並び。1 つもなければ、empty の文だけを示す。"""
+        self.list.clear()
+        for text, tip, value, icon in entries:
+            item = QListWidgetItem(icon, text, self.list)
+            item.setToolTip(tip)
+            item.setData(Qt.ItemDataRole.UserRole, value)
+        self.empty.setText(empty)
+        self.empty.setVisible(not entries)
+        # 大きさを測り直させるため、一度隠す
+        self.box.setVisible(False)
+        if entries:
+            self.list.ensurePolished()
+            width = self.list.sizeHintForColumn(0) + self.list.verticalScrollBar().sizeHint().width() + 8
+            self.list.setFixedSize(max(self.NARROW, min(width, self.WIDE)), self.list.sizeHintForRow(0) * min(len(entries), self.ROWS) + 4)
+            self.list.setCurrentRow(0)
+            self.list.scrollToTop()
+            self.box.setVisible(True)
+
+    def _choose(self, item):
+        # 1 回の操作で、押したことと決めたことの両方が知らされても、1 回だけ伝える
+        if self.isVisible():
+            self.close()
+            self.chosen.emit(item.data(Qt.ItemDataRole.UserRole))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.list.setFocus()
 
 
 def row(*widgets):
@@ -71,6 +120,11 @@ class Number(QSpinBox):
 def scene_name(document):
     """表示名。なければ ID。"""
     return document.data.get("name") or document.id
+
+
+def scene_tip(document):
+    """種類、ID、説明を、1 行ずつ示す説明。"""
+    return "\n".join(filter(None, (LABELS[document.kind], f"ID: {document.id}", document.data["memo"])))
 
 
 def scene_label(document):

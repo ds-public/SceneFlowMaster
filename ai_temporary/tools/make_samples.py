@@ -188,7 +188,7 @@ WHITE_RGBA = (255, 255, 255, 255)
 def make_game(place, folder):
     """森のお店。384×216 の固定の解像度で、キーボードとゲームパッドを主に使うゲーム。"""
     project = place / "ForestShop"
-    run("create-project", project, "--mode", "fixed", "--size", "384x216", "--grid", "8x8", "--name", "森のお店")
+    run("create-project", project, "--mode", "fixed", "--size", "384x216", "--name", "森のお店")
     draw_game(folder)
     to = "--project", project
     run("import", folder / "Window.png", folder / "ButtonFrame.png", "--kind", "image", "--final", "--border", "4,4,4,4", *to)

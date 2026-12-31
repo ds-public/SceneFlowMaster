@@ -52,7 +52,10 @@ def draw_start(painter):
 
 
 def start_icon():
-    return _icon(draw_start)
+    icon = _icon(draw_start)
+    # 使えないボタンでも、印の色は変えない
+    icon.addPixmap(icon.pixmap(ICON, ICON), QIcon.Mode.Disabled)
+    return icon
 
 
 def folder_icon():
@@ -99,9 +102,11 @@ class SceneList(QTreeWidget):
     group_moved = Signal(str, object, int)
     # (シーンの ID か None, グループの ID か None, 新しい名前)
     renamed = Signal(object, object, str)
+    # (削除するシーンの ID か None, 解くグループの ID か None)
+    removed = Signal(object, object)
 
     def __init__(self):
-        super().__init__(headerHidden=True, toolTip="押すと、そのノードへ移ります。ダブルクリックすると、シーンを開きます。ドラッグで、同じ種類の中の順を変え、グループに出し入れできます")
+        super().__init__(headerHidden=True, toolTip="押すと、そのノードへ移ります。ダブルクリックすると、シーンを開きます。ドラッグで、同じ種類の中の順を変え、グループに出し入れできます。Delete で、シーンの削除か、グループを解くことができます")
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         # 放す場所の印は、置ける場所だけに出すため、自前で描く
@@ -279,6 +284,11 @@ class SceneList(QTreeWidget):
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_F2 and event.modifiers() == Qt.KeyboardModifier.NoModifier:
             self.rename(self.currentItem())
+        elif event.key() == Qt.Key.Key_Delete and event.modifiers() == Qt.KeyboardModifier.NoModifier:
+            item = self.currentItem()
+            # 押し続けても、続けては消さない
+            if item is not None and item.parent() is not None and not event.isAutoRepeat():
+                self.removed.emit(item.data(0, ROLE), item.data(0, GROUP))
         else:
             super().keyPressEvent(event)
 

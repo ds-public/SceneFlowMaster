@@ -58,36 +58,6 @@
 			],
 			"additionalProperties": false
 		},
-		"snap": {
-			"type": "object",
-			"properties": {
-				"mode": {
-					"type": "string",
-					"enum": [
-						"Pixel",
-						"Grid"
-					],
-					"default": "Pixel"
-				},
-				"size": {
-					"type": "array",
-					"items": {
-						"type": "integer",
-						"minimum": 1,
-						"maximum": 8192
-					},
-					"minItems": 2,
-					"maxItems": 2,
-					"default": [
-						8,
-						8
-					]
-				}
-			},
-			"required": [],
-			"additionalProperties": false,
-			"default": {}
-		},
 		"startScreen": {
 			"type": [
 				"string",

@@ -28,10 +28,11 @@ from .notice_pages import CommonDialogPage, NoticePage, ToastPage
 from .preview import PreviewWindow
 from .record_dialogs import AutosaveDialog, HistoryDialog
 from .scene_dialogs import SuppressDialog
+from .scene_list import kind_icon
 from .scene_page import ScenePage
 from .style_page import StylePage
 from .tips import SWITCH, Tips, attach
-from .widgets import LABELS, plain
+from .widgets import plain, scene_name, scene_tip
 from .work_lock import WorkLock
 
 UNSAVED = "画面に保存していない変更があるため、作業を始められません。利用者に、保存するよう伝えてください。"
@@ -107,7 +108,7 @@ class Window(QMainWindow):
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
         self.assets, self.styles, self.common = AssetPage(self), StylePage(self), CommonPage(self)
-        for page, name, tip in ((self.assets, "素材", "画像、音、フォントの取り込みと、確認"), (self.styles, "スタイル", "状態ごとの見た目と、登録した Tween の編集"),
+        for page, name, tip in ((self.styles, "UIスタイル編集", "状態ごとの見た目と、登録した Tween の編集"), (self.assets, "素材管理", "画像、音、フォントの取り込みと、確認"),
                                 (self.common, "共通設定", "解像度、フェード、共通の SE、カーソル、入力の割り当てなどの設定")):
             self.tabs.setTabToolTip(self.tabs.addTab(page, name), tip)
         self.tabs.setTabToolTip(0, "シーンのノードと、遷移の編集")
@@ -181,6 +182,8 @@ class Window(QMainWindow):
         self.themes[theme.current].setChecked(True)
         self.setStyleSheet(theme.style())
         self.preview.setStyleSheet(theme.style())
+        for page in self.pages():
+            self.name_tab(self.tabs.indexOf(page))
         for page in (self.flow, self.assets, self.styles, self.common, *self.notices(), *self.pages()):
             page.recolor()
 
@@ -354,8 +357,8 @@ class Window(QMainWindow):
             index = self.tabs.indexOf(page)
             if not page.exists:
                 self.drop_tab(index)
-            elif self.tabs.tabText(index) != page.id:
-                self.tabs.setTabText(index, page.id)
+            else:
+                self.name_tab(index)
         self.show_tab()
         self.show_state()
         self.checker.start()
@@ -740,11 +743,23 @@ class Window(QMainWindow):
                 self.tabs.setCurrentWidget(page)
                 return page
         page = ScenePage(self, id, component)
-        index = self.tabs.addTab(page, id)
-        self.tabs.setTabToolTip(index, "再利用する部品" if component else LABELS[self.project.model.scenes[id].kind])
+        index = self.tabs.addTab(page, "")
+        self.name_tab(index)
         page.show_problems(*self.problems)
         self.tabs.setCurrentIndex(index)
         return page
+
+    def name_tab(self, index):
+        """シーンか再利用する部品のタブに、種類の印と名前を示す。ID と説明は、マウスを重ねると示す。"""
+        document = self.tabs.widget(index).document
+        if self.tabs.widget(index).component:
+            tip = "\n".join(filter(None, ("再利用する部品", f"ID: {document.id}", document.data["memo"])))
+        else:
+            tip = scene_tip(document)
+            self.tabs.setTabIcon(index, kind_icon(document.kind))
+        # & は、キーの指定と解釈される
+        self.tabs.setTabText(index, scene_name(document).replace("&", "&&"))
+        self.tabs.setTabToolTip(index, tip)
 
     def show_tab(self):
         """開いているタブだけを、今の内容に合わせる。"""

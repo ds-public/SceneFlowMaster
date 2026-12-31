@@ -27,7 +27,7 @@
 | 仕様書 | 主な試験 | 人間の確認 |
 | --- | --- | --- |
 | 1.1 | `test_layout.py::test_variable_size`、`test_window.py::test_new_fixed_project`、`test_window.py::test_new_variable_project` | |
-| 1.2 | `test_composing.py::test_snap`、`test_drawing.py::test_off_grid` | |
+| 1.2 | `test_composing.py::test_snap`、`test_canvas_grid.py`、`test_operations.py::test_old_snap_is_dropped` | |
 | 2.1 | `test_layout.py::test_rect_transform` | |
 | 2.2 | `test_layout.py::test_children_follow_scale_then_rotation`、`test_layout.py::test_arrange`、`test_layout.py::test_scroll_area_starts_at_top_left` | |
 | 2.3 | `test_drawing.py::test_order_opacity_and_visibility`、`test_drawing.py::test_disabled_reaches_children` | |
