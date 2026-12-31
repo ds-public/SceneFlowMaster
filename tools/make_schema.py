@@ -375,7 +375,9 @@ OPERATIONS = dict(
     Lock=ELEMENT_FIELD | dict(element=optional(ID)),
     Unlock=ELEMENT_FIELD | dict(element=optional(ID)),
     SetNodePosition=dict(id=ID, position=nullable(vector())),
-    MoveScene=dict(id=ID, index=optional(number(0, kind="integer"))),
+    MoveScene=dict(id=ID, index=optional(number(0, kind="integer")), group=optional(nullable(ID))),
+    CreateSceneGroup=dict(id=ID, kind=enum("Screen", "Layout", "Dialog"), name=optional(text(100)), memo=optional(text(4000))) | POSITION,
+    SetSceneGroup=VALUES, MoveSceneGroup=dict(id=ID) | POSITION, DeleteSceneGroup=ONE,
     ArrangeNodes={},
     SetNotes=dict(notes=array(ANY)),
     SetContainers=dict(containers=array(ANY)))
@@ -448,6 +450,9 @@ def build():
                                     containers=default(array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
                                                                       position=default(vector(), [0, 0]), size=default(nullable(vector(number(1))), None),
                                                                       scenes=array(ID)))), []),
+                                    sceneGroups=default(array(obj(dict(id=ID, kind=enum("Screen", "Layout", "Dialog"), name=default(text(100), ""),
+                                                                       memo=default(text(4000), ""), parent=default(nullable(ID), None),
+                                                                       scenes=default(array(ID), [])))), []),
                                     order=default(array(ID), [])))
     blank = nullable(ID)
     yield script()

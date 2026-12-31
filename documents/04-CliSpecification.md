@@ -205,7 +205,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | 登録した Tween | `SetTweenPreset`、`RenameTweenPreset`、`DeleteTweenPreset` | `id`、`values`、`to` |
 | 素材 | `SetAsset`、`RenameAsset`、`DeleteAsset` | `id`、`values`、`to` |
 | ロック | `Lock`、`Unlock` | `scene`、`element`、`component` |
-| フロー編集 | `MoveScene`、`SetNodePosition`、`ArrangeNodes`、`SetNotes`、`SetContainers` | `id`、`index`、`position`、`notes`、`containers` |
+| フロー編集 | `MoveScene`、`SetNodePosition`、`ArrangeNodes`、`SetNotes`、`SetContainers` | `id`、`index`、`group`、`position`、`notes`、`containers` |
+| シーンの一覧のグループ | `CreateSceneGroup`、`SetSceneGroup`、`MoveSceneGroup`、`DeleteSceneGroup` | `id`、`kind`、`name`、`memo`、`values`、`parent`、`index` |
 
 - UI 部品の操作では、`scene` の代わりに `component` を書くと、再利用する部品の中を変える。
 - `AlignElements` の `mode` は、`Left`、`Center`、`Right`、`Top`、`Middle`、`Bottom`、`SameWidth`、`SameHeight` とする。選んだものの全体の端か中央に揃え、1 つだけなら親に揃える。大きさは、`ids` の最初のものに合わせる。
@@ -215,7 +216,9 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
 - `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
-- `MoveScene` は、シーンの一覧での順を変える。`index` は、同じ種類の中の番号とし、元の場所から取り除いた後で数える。`list` も、この順で返す。
+- `MoveScene` は、シーンの一覧での順を変える。`group` に、入れるグループの ID を書く。`null` はグループの外、省略は今と同じ場所とする。`index` は、同じ種類の、同じグループの中の番号とし、元の場所から取り除いた後で数える。`list` は、一覧に示す順で返し、グループに入っているシーンには `group` を付ける。
+- `CreateSceneGroup` と `MoveSceneGroup` の `parent` は、1 つ外側のグループの ID とする。`null` は最も外側とし、省略すると、作るときは最も外側、移すときは今と同じ場所とする。`index` は、同じ場所のグループの中の番号とする。
+- `DeleteSceneGroup` は、グループだけを消す。中のグループとシーンは、1 つ外側に出す。シーンは消えない。
 - `ArrangeNodes` は、すべてのノードを、開始スクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。コンテナの中のシーンは、まとめて並べる。今の位置は失われる。
 - `SetNotes` と `SetContainers` は、すべての注釈、すべてのコンテナを、渡した配列に置き換える。シーンの ID の変更と削除は、コンテナにも反映する。最後のシーンを削除したコンテナは、空のまま残る。
 - `render-flow` と指示書の遷移図では、折り畳んだコンテナも、開いた姿で描く。

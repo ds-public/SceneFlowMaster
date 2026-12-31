@@ -1,9 +1,9 @@
 """情報の取得。CLI と GUI で共有する。"""
 
 from ..adapters import asset_files, images, json_io, runtime
-from ..core import layout, visuals
+from ..core import layout, scene_groups, visuals
 from ..core.flow import all_transitions
-from ..core.model import SCENE_KINDS, elements, ordered
+from ..core.model import SCENE_KINDS, elements
 from ..core.problem import Problem
 from ..core.references import all_references
 from ..core.stage import Stage
@@ -38,8 +38,8 @@ def listing(project, kind=None):
     for name in [kind] if kind else [name for name in KINDS if name != "project"]:
         found_items = sorted(items(project, name).items())
         if name in SCENES:
-            # 人間が並べた順とする
-            places = {item.id: index for index, item in enumerate(ordered(project.model, SCENES[name]))}
+            # 一覧に示す順とする
+            places = {item.id: index for index, item in enumerate(scene_groups.arranged(project.model, SCENES[name]))}
             found_items.sort(key=lambda pair: places[pair[0]])
         for id, item in found_items:
             entry = dict(kind=name, id=id, name=item["name"])
@@ -47,6 +47,8 @@ def listing(project, kind=None):
                 entry |= dict(assetKind=item["kind"], provisional=item["provisional"])
             elif "locked" in item:
                 entry["locked"] = item["locked"]
+            if name in SCENES and (group := scene_groups.of(project.model, id)) is not None:
+                entry["group"] = group
             found.append(entry)
     return dict(items=found)
 

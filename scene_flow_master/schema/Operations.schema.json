@@ -151,6 +151,18 @@
 						"$ref": "#/$defs/Op_MoveScene"
 					},
 					{
+						"$ref": "#/$defs/Op_CreateSceneGroup"
+					},
+					{
+						"$ref": "#/$defs/Op_SetSceneGroup"
+					},
+					{
+						"$ref": "#/$defs/Op_MoveSceneGroup"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteSceneGroup"
+					},
+					{
 						"$ref": "#/$defs/Op_ArrangeNodes"
 					},
 					{
@@ -207,6 +219,10 @@
 					"Unlock",
 					"SetNodePosition",
 					"MoveScene",
+					"CreateSceneGroup",
+					"SetSceneGroup",
+					"MoveSceneGroup",
+					"DeleteSceneGroup",
 					"ArrangeNodes",
 					"SetNotes",
 					"SetContainers"
@@ -1508,6 +1524,135 @@
 				"index": {
 					"type": "integer",
 					"minimum": 0
+				},
+				"group": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_CreateSceneGroup": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "CreateSceneGroup"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"kind": {
+					"type": "string",
+					"enum": [
+						"Screen",
+						"Layout",
+						"Dialog"
+					]
+				},
+				"name": {
+					"type": "string",
+					"maxLength": 100
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000
+				},
+				"parent": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"kind"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetSceneGroup": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetSceneGroup"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_MoveSceneGroup": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "MoveSceneGroup"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"parent": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteSceneGroup": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteSceneGroup"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
 				}
 			},
 			"required": [

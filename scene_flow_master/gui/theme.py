@@ -36,6 +36,8 @@ COLORS = dict(
     outside=("#13181F", "#D6DCE4"), message=("#A8B6C5", "#3D4A58"),
     # シーンの種類
     screen=("#66B8FF", "#0B5FA5"), layout=("#68E6CF", "#0A7F74"), dialog=("#FFB454", "#A04E00"),
+    # 一覧の 1 行ごとの下地と、グループの印
+    stripe=("#18293B", "#EDF5FC"), folder=("#D8B45C", "#D6A233"),
     # シーンをまとめるコンテナ。シーンのどの種類とも違う色とする
     container=("#A98BFF", "#7443C4"),
 )
@@ -79,6 +81,7 @@ QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled,
 QListView, QListWidget, QTreeWidget, QTableWidget { background:$field; border:1px solid $off_edge; }
 QListView::indicator { width:13px; height:13px; border:1px solid $check_edge; border-radius:2px; background:$field; }
 QListView::indicator:checked { background:$selected; image:url("$check"); }
+QTreeWidget { alternate-background-color:$stripe; }
 QTreeWidget::item { padding:2px; }
 QTreeWidget::item:selected, QTableWidget::item:selected { background:$selected; color:$selected_text; }
 QHeaderView::section { background:$button; border:1px solid $button_edge; padding:2px; }

@@ -6,7 +6,7 @@
 import copy
 
 from ..adapters import json_io
-from ..core import graph
+from ..core import graph, scene_groups
 from ..core.model import SCENE_KINDS, Document, elements, ordered
 from ..core.problem import Problem, Problems
 from . import arranging
@@ -212,8 +212,8 @@ def rename_scene(edit, item):
         nodes[item["to"]] = nodes.pop(item["id"])
     if order := edit.model.view.data.get("order"):
         order[:] = [item["to"] if id == item["id"] else id for id in order]
-    for container in edit.model.view.data.get("containers", ()):
-        container["scenes"] = [item["to"] if id == item["id"] else id for id in container["scenes"]]
+    for container in (*edit.model.view.data.get("containers", ()), *edit.model.view.data.get("sceneGroups", ())):
+        container["scenes"] = [item["to"] if id == item["id"] else id for id in container.get("scenes", ())]
 
 
 def _delete_document(edit, table, document, places, label):
@@ -234,6 +234,8 @@ def delete_scene(edit, item):
     edit.model.view.data.get("nodes", {}).pop(item["id"], None)
     if order := edit.model.view.data.get("order"):
         order[:] = [id for id in order if id != item["id"]]
+    for group in edit.model.view.data.get("sceneGroups", ()):
+        group["scenes"] = [id for id in group.get("scenes", ()) if id != item["id"]]
     if containers := edit.model.view.data.get("containers"):
         for container, corner in zip(containers, corners):
             if item["id"] in container["scenes"]:
@@ -666,15 +668,92 @@ def set_node_position(edit, item):
         nodes[item["id"]] = dict(position=item["position"])
 
 
+def _slot(names, same, index):
+    """same の index 番目に当たる、names の中の番号。same がなければ、最後とする。"""
+    if index is not None and index < len(same):
+        return names.index(same[index])
+    return names.index(same[-1]) + 1 if same else len(names)
+
+
+def _scene_group(edit, id, kind=None):
+    found = scene_groups.find(edit.model, id)
+    if found is None:
+        raise edit.problem("UNKNOWN_ID", f"シーンのグループ {id} は存在しません。", value=id)
+    if kind not in (None, found["kind"]):
+        raise edit.problem("INVALID_VALUE", f"グループ {id} には、{found['kind']} だけを入れられます。", value=id)
+    return found
+
+
 @operation
 def move_scene(edit, item):
-    """一覧での順を変える。順は種類ごとに数え、ほかの種類の順は変えない。"""
+    """一覧での順と、入れるグループを変える。順は、同じ種類の、同じグループの中で数え、ほかの順は変えない。"""
     document = edit.scene(item["id"])
+    group = item["group"] if "group" in item else scene_groups.of(edit.model, document.id)
+    if group is not None:
+        _scene_group(edit, group, document.kind)
+    for found in edit.model.view.data.get("sceneGroups", ()):
+        found["scenes"] = [id for id in found.get("scenes", ()) if id != document.id] + ([document.id] if found["id"] == group else [])
     names = {kind: [found.id for found in ordered(edit.model, kind)] for kind in SCENE_KINDS}
-    group = names[document.kind]
-    group.remove(document.id)
-    group.insert(item.get("index", len(group)), document.id)
+    mine = names[document.kind]
+    mine.remove(document.id)
+    same = [id for id in mine if scene_groups.of(edit.model, id) == group]
+    mine.insert(_slot(mine, same, item.get("index")), document.id)
     edit.model.view.data["order"] = [id for group in names.values() for id in group]
+
+
+@operation
+def create_scene_group(edit, item):
+    groups = edit.model.view.data.setdefault("sceneGroups", [])
+    edit.new_name(item["id"], [found["id"] for found in groups], "シーンのグループ")
+    parent = item.get("parent")
+    if parent is not None:
+        _scene_group(edit, parent, item["kind"])
+    made = {name: item[name] for name in ("id", "kind", "name", "memo") if name in item} | dict(parent=parent, scenes=[])
+    _place_group(edit, groups, made, item.get("index"))
+
+
+def _place_group(edit, groups, made, index):
+    same = [found["id"] for found in groups if (found["kind"], found.get("parent")) == (made["kind"], made["parent"])]
+    groups.insert(_slot([found["id"] for found in groups], same, index), made)
+    edit.check(edit.model.view)
+
+
+@operation
+def set_scene_group(edit, item):
+    found = _scene_group(edit, item["id"])
+    for name, value in item["values"].items():
+        if name not in ("name", "memo"):
+            raise edit.problem("INVALID_VALUE", f"{name} は、SetSceneGroup では変えられません。", path=f"values.{name}")
+        found[name] = value
+    edit.check(edit.model.view)
+
+
+@operation
+def move_scene_group(edit, item):
+    found, groups = _scene_group(edit, item["id"]), edit.model.view.data["sceneGroups"]
+    parent = item["parent"] if "parent" in item else found.get("parent")
+    if parent is not None:
+        _scene_group(edit, parent, found["kind"])
+        if scene_groups.under(edit.model, parent, found["id"]):
+            raise edit.problem("INVALID_VALUE", "グループを、自分自身の中には移せません。", value=parent)
+    groups.remove(found)
+    found["parent"] = parent
+    _place_group(edit, groups, found, item.get("index"))
+
+
+@operation
+def delete_scene_group(edit, item):
+    """グループだけを消す。中のグループとシーンは、1 つ外側に出す。"""
+    found, groups = _scene_group(edit, item["id"]), edit.model.view.data["sceneGroups"]
+    inner = [each for each in groups if each.get("parent") == found["id"]]
+    parent = found.get("parent")
+    if parent is not None:
+        outer = _scene_group(edit, parent)
+        outer["scenes"] = [*outer.get("scenes", ()), *found.get("scenes", ())]
+    for each in inner:
+        each["parent"] = parent
+    # 消したものの場所に、中のグループを並べる
+    groups[:] = [new for each in groups if each not in inner for new in (inner if each is found else [each])]
 
 
 @operation

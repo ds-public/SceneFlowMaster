@@ -171,7 +171,8 @@ def test_context_menus(shop, monkeypatch):
     for item in [None, *flow.view.scene().items()]:
         if item is None or type(item).__name__ in ("NodeItem", "EdgeItem", "NoteItem", "ContainerItem"):
             flow.show_menu(item, QPointF(0, 0))
-    for item in (*flow.list.groups.values(), flow.list.rows["Title"]):
+    window.edit([dict(op="CreateSceneGroup", id="Early", kind="Screen")], "x")
+    for item in (*flow.list.groups.values(), flow.list.folders["Early"], flow.list.rows["Title"]):
         flow.show_list_menu(flow.list.visualItemRect(item).center())
     flow.show_component_menu(flow.components.visualItemRect(flow.components.item(0)).center())
     type(flow).pick(flow, "見出し", ["一", "二"])

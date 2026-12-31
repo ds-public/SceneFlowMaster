@@ -88,7 +88,7 @@ def test_drag_inside_group_only(window):
     count = len(window.session.undo_stack)
     scenes.drop(scenes.target(middle(window, scenes.rows["Title"], True)))
     assert len(window.session.undo_stack) == count
-    scenes.drop(1)
+    scenes.drop((None, 1))
     window.undo()
     assert order(window) == before
     window.redo()
@@ -154,7 +154,7 @@ def test_scene_menu(window, menu, monkeypatch):
     assert not first["開始スクリーンに設定する"].isEnabled()
     found = menu(scenes.rows["Alpha"])
     assert window.flow.view.chosen_nodes == {"Alpha"}
-    assert list(found) == ["開く", "ここからプレビュー", "開始スクリーンに設定する", "名前と説明を設定…", "ID を変える…", "複製…", "使っている場所…", "削除…"]
+    assert list(found) == ["開く", "ここからプレビュー", "開始スクリーンに設定する", "名前を変更", "名前と説明を設定…", "ID を変える…", "複製…", "使っている場所…", "グループに移す", "削除…"]
     found["開始スクリーンに設定する"].trigger()
     assert window.project.model.project.data["startScreen"] == "Alpha"
     assert "開始スクリーンに設定する" not in menu(scenes.rows["Confirm"])
@@ -198,7 +198,7 @@ def test_delete_asks_first(window, menu):
 def test_group_menu(window, menu, monkeypatch, kind, label):
     group = window.scenes.groups[kind]
     found = menu(group)
-    assert list(found) == [f"{label}を追加…", "展開", "折畳"] and not found["展開"].isEnabled()
+    assert list(found) == [f"{label}を追加…", "グループを追加", "展開", "折畳", "グループをすべて展開", "グループをすべて折畳"] and not found["展開"].isEnabled()
     found["折畳"].trigger()
     assert not group.isExpanded() and settings.shut_groups([kind]) == {kind}
     found = menu(group)
@@ -211,7 +211,7 @@ def test_group_menu(window, menu, monkeypatch, kind, label):
 
 
 @pytest.mark.parametrize("more", [1, 3, 40])
-def test_scroll_bar_follows_drag(window, more):
+def test_scroll_bar_follows_drag(window, qtbot, more):
     """少しだけあふれているときも、つまみをドラッグすると、端まで動く。"""
     scenes, bar = window.scenes, window.scenes.verticalScrollBar()
     window.resize(1300, 800)
@@ -228,7 +228,8 @@ def test_scroll_bar_follows_drag(window, more):
         count += 1
     if more > 1:
         add([f"M{index}" for index in range(more - 1)])
-    assert bar.isVisible() and bar.maximum() > 0
+    # つまみは、並べ直しが済んでから現れる
+    qtbot.waitUntil(lambda: bar.isVisible() and bar.maximum() > 0)
     bar.setValue(0)
     option = QStyleOptionSlider()
     bar.initStyleOption(option)

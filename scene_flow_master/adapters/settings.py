@@ -14,6 +14,8 @@ from .files import replace
 RECENT = 10
 ZOOMS = (0, 1, 2, 3, 4)
 SPEEDS = (0.1, 0.25, 0.5, 1, 2, 4)
+# 折り畳んだグループを覚える、制作プロジェクトの数
+FOLDED = 20
 
 
 def path():
@@ -93,6 +95,21 @@ def shut_groups(known):
     """シーンの一覧で、折り畳んだ種類。"""
     found = load().get("sceneGroupsShut")
     return {name for name in found if name in known} if isinstance(found, list) else set()
+
+
+def folded_groups(root):
+    """制作プロジェクトの、シーンの一覧で折り畳んだグループの ID。"""
+    found = load().get("sceneFoldersShut")
+    names = found.get(root) if isinstance(found, dict) else None
+    return {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
+
+
+def fold_groups(root, names):
+    """最近使ったものから、決めた数の制作プロジェクトだけを覚える。"""
+    found = load().get("sceneFoldersShut")
+    others = {key: value for key, value in found.items() if key != root} if isinstance(found, dict) else {}
+    kept = list(others.items())[-(FOLDED - 1):]
+    save(sceneFoldersShut=dict([*kept, *([(root, sorted(names))] if names else [])]))
 
 
 def flow_snap():

@@ -133,6 +133,61 @@
 			},
 			"default": []
 		},
+		"sceneGroups": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"Screen",
+							"Layout",
+							"Dialog"
+						]
+					},
+					"name": {
+						"type": "string",
+						"maxLength": 100,
+						"default": ""
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000,
+						"default": ""
+					},
+					"parent": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true,
+						"default": null
+					},
+					"scenes": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true
+						},
+						"default": []
+					}
+				},
+				"required": [
+					"id",
+					"kind"
+				],
+				"additionalProperties": false
+			},
+			"default": []
+		},
 		"order": {
 			"type": "array",
 			"items": {

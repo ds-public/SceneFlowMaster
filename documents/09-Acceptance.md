@@ -66,7 +66,7 @@
 | --- | --- |
 | [データ形式](03-DataFormat.md) | `test_format.py`。文書の中の JSON の例を、すべて照合する |
 | [CLI 仕様](04-CliSpecification.md) | `test_cli.py`、`test_deploy.py::test_every_command_and_operation_is_documented_and_tested` |
-| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_containers.py`、`test_scene_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
+| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_list.py`、`test_scene_groups.py`、`test_containers.py`、`test_scene_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
 | [イージングの計算仕様](06-Easing.md) | `test_player.py::test_easing_matches_table` |
 | [説明書](../Manual/index.html) | `test_manual.py`。リンクと、画面の言葉、コマンドを照合する |
 

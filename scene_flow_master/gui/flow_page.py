@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QL
 from ..adapters import settings
 from ..application import flowing, library
 from ..application.rendering import Scenery
-from ..core import graph
+from ..core import graph, scene_groups
 from ..core.problem import Problem, Problems
 from .compositor import converted
 from .desk import show_places
@@ -18,7 +18,7 @@ from .flow_inspector import Guide, Inspector, button
 from .flow_view import ContainerItem, EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
 from .scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
-from .scene_list import SceneList
+from .scene_list import GROUP, SceneList
 from .tips import attach
 from .widgets import LABELS, panel, scene_label
 
@@ -166,7 +166,10 @@ class FlowPage(QWidget):
         self.list = SceneList()
         self.list.picked.connect(self.pick_listed)
         self.list.opened.connect(self.opened.emit)
-        self.list.moved.connect(lambda id, index: self.apply([dict(op="MoveScene", id=id, index=index)], "シーンの一覧の順を変える"))
+        self.list.moved.connect(lambda id, group, index: self.apply([dict(op="MoveScene", id=id, group=group, index=index)], "シーンの一覧の順を変える"))
+        self.list.group_moved.connect(lambda id, parent, index: self.apply([dict(op="MoveSceneGroup", id=id, parent=parent, index=index)], "グループを動かす"))
+        # 書き換える欄が閉じてから、一覧を作り直す
+        self.list.renamed.connect(self.rename_listed, Qt.ConnectionType.QueuedConnection)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.show_list_menu)
         column.addWidget(self.list, 1)
@@ -265,7 +268,7 @@ class FlowPage(QWidget):
 
     def _fill_list(self):
         model = self.project.model
-        self.list.show_model(model)
+        self.list.show_model(model, str(self.project.root))
         row = self.components.currentRow()
         self.components.clear()
         for id, document in sorted(model.components.items()):
@@ -325,21 +328,83 @@ class FlowPage(QWidget):
             menu.addSeparator()
             if kind == "Screen":
                 add("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), self.project.model.project.data["startScreen"] != id)
+            add("名前を変更", "表示名を、一覧の中で書き換えます  F2", lambda: self.list.rename(self.list.rows[id]))
             add("名前と説明を設定…", "一覧とノードに示す名前と、AI に伝える説明を変えます", lambda: self.describe_scene(id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
             add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             menu.addSeparator()
+            self._group_menu(menu, id, kind)
+            menu.addSeparator()
             add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.delete_scene(id))
+        elif group := item.data(0, GROUP):
+            kind = self.list.kind_of(item)
+            row = lambda: self.list.folders[group]
+            add(f"{LABELS[kind]}を追加…", f"新しい{LABELS[kind]}を、このグループに加えます", lambda: self.new_scene(kind, group=group))
+            add("グループを追加", "このグループの中に、新しいグループを加えます", lambda: self.new_group(kind, group))
+            menu.addSeparator()
+            add("名前を変更", "グループの名前を、一覧の中で書き換えます  F2", lambda: self.list.rename(row()))
+            add("名前と説明を設定…", "グループの名前と説明を変えます", lambda: self.describe_group(group))
+            menu.addSeparator()
+            add("展開", "グループの中を示します", lambda: row().setExpanded(True), not item.isExpanded())
+            add("折畳", "グループの中を隠します", lambda: row().setExpanded(False), item.isExpanded())
+            menu.addSeparator()
+            add("グループを解く", "グループだけを消します。中のグループとシーンは、1 つ外側に出します", lambda: self.apply([dict(op="DeleteSceneGroup", id=group)], "グループを解く"))
         else:
-            kind = next(kind for kind, group in self.list.groups.items() if group is item)
+            kind = self.list.kind_of(item)
             add(f"{LABELS[kind]}を追加…", SCENE_TIPS[kind], lambda: self.new_scene(kind))
+            add("グループを追加", f"{LABELS[kind]}を分けて入れる、新しいグループを加えます", lambda: self.new_group(kind))
             menu.addSeparator()
             add("展開", "この種類のシーンを、一覧に示します", lambda: self.list.groups[kind].setExpanded(True), not item.isExpanded())
             add("折畳", "この種類のシーンを、一覧で隠します", lambda: self.list.groups[kind].setExpanded(False), item.isExpanded())
+            some = any(self.list.kind_of(row) == kind for row in self.list.folders.values())
+            add("グループをすべて展開", "この種類の、すべてのグループの中を示します", lambda: self.list.open_groups(kind, True), some)
+            add("グループをすべて折畳", "この種類の、すべてのグループの中を隠します", lambda: self.list.open_groups(kind, False), some)
         attach(menu)
         menu.aboutToHide.connect(menu.deleteLater)
         menu.popup(self.list.viewport().mapToGlobal(spot))
+
+    def _group_menu(self, menu, id, kind):
+        """シーンを移す先のグループを選ぶ、入れ子のメニュー。"""
+        inner, now = menu.addMenu("グループに移す"), scene_groups.of(self.project.model, id)
+
+        def add(text, tip, items, label, on=True):
+            entry = inner.addAction(text)
+            entry.setToolTip(tip)
+            entry.setEnabled(on)
+            entry.triggered.connect(lambda _: self.apply(items, label))
+        for group in scene_groups.listed(self.project.model, kind):
+            name = scene_groups.path(self.project.model, group["id"]).replace("&", "&&")
+            add(name, "このグループに入れます", [dict(op="MoveScene", id=id, group=group["id"])], "グループに入れる", group["id"] != now)
+        inner.addSeparator()
+        entry = inner.addAction("新しいグループ")
+        entry.setToolTip("新しいグループを作り、このシーンを入れます")
+        entry.triggered.connect(lambda _: self.new_group(kind, now, id))
+        add("グループから出す", "グループの外に出します", [dict(op="MoveScene", id=id, group=None)], "グループから出す", now is not None)
+
+    def new_group(self, kind, parent=None, scene=None):
+        """グループを加え、すぐに名前を書き換えられるようにする。scene は、同時に入れるシーン。"""
+        id = flowing.counted("Group", {group["id"] for group in scene_groups.listed(self.project.model)})
+        items = [dict(op="CreateSceneGroup", id=id, kind=kind, parent=parent, name="グループ")]
+        if scene:
+            items.append(dict(op="MoveScene", id=scene, group=id))
+        if self.apply(items, "グループを加える"):
+            self.list.rename(self.list.folders[id])
+
+    def describe_group(self, id):
+        data = scene_groups.find(self.project.model, id)
+        dialog = WordsDialog(self, "グループの名前と説明", "決定", data["name"], data["memo"], ("一覧に示す名前です。空にすると、ID を示します", "まとめた目的などのメモです。マウスを重ねると示します"))
+        if self.run(dialog) and dialog.answer != dict(name=data["name"], memo=data["memo"]):
+            self.apply([dict(op="SetSceneGroup", id=id, values=dialog.answer)], "グループの名前と説明を変える")
+
+    def rename_listed(self, scene, group, name):
+        """一覧の中で書き換えた名前を、反映する。"""
+        if self.project is None:
+            return
+        if scene in self.project.model.scenes:
+            self.apply([dict(op="SetScene", id=scene, values=dict(name=name))], f"{scene} の名前を変える")
+        elif scene_groups.find(self.project.model, group):
+            self.apply([dict(op="SetSceneGroup", id=group, values=dict(name=name))], "グループの名前を変える")
 
     # ---- 選択
 
@@ -460,7 +525,10 @@ class FlowPage(QWidget):
         self.pick_node(id)
         return id
 
-    def new_scene(self, kind, place=None):
+    def new_scene(self, kind, place=None, group=None):
+        """group は、シーンの一覧で入れるグループ。"""
+        if group is not None:
+            return self.create(kind, self.middle(), lambda id, _: [dict(op="MoveScene", id=id, group=group)])
         return self.create(kind, place or self.middle(), inside=place and self.container_at(place))
 
     def set_first(self, id):
@@ -490,6 +558,8 @@ class FlowPage(QWidget):
             items = [*flowing.settle_places(self.project), dict(op="DuplicateScene", id=id, to=dialog.result_id), flowing.move_node(dialog.result_id, place)]
             if inside is not None:
                 items.append(flowing.regroup(self.project, [dialog.result_id], inside))
+            if (group := scene_groups.of(self.project.model, id)) is not None:
+                items.append(dict(op="MoveScene", id=dialog.result_id, group=group))
             if self.apply(items, f"{id} を複製する"):
                 self.pick_node(dialog.result_id)
 

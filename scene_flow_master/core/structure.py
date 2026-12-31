@@ -87,8 +87,29 @@ def check(document):
                 if id in seen:
                     yield problem("INVALID_VALUE", f"シーン {id} を、コンテナに 2 回入れています。", ("containers", index, "scenes"), value=id)
                 seen.add(id)
+        yield from _scene_groups(data["sceneGroups"], problem)
     else:
         yield from _scene(document, problem)
+
+
+def _scene_groups(groups, problem):
+    known, seen = {item["id"]: item for item in groups}, set()
+    for name in repeated([item["id"] for item in groups]):
+        yield problem("DUPLICATE_ID", f"グループ {name} は、大文字と小文字の違いを除いて重複しています。", ("sceneGroups",), value=name)
+    for index, item in enumerate(groups):
+        spot = "sceneGroups", index
+        for id in item["scenes"]:
+            if id in seen:
+                yield problem("INVALID_VALUE", f"シーン {id} を、グループに 2 回入れています。", (*spot, "scenes"), value=id)
+            seen.add(id)
+        outer, passed = item["parent"], {item["id"]}
+        while outer is not None:
+            if outer not in known or known[outer]["kind"] != item["kind"] or outer in passed:
+                yield problem("INVALID_VALUE", f"グループ {item['id']} の外側に、{outer} を指定できません。同じ種類の、中に自分を含まないグループを指定してください。",
+                              (*spot, "parent"), value=outer)
+                break
+            passed.add(outer)
+            outer = known[outer]["parent"]
 
 
 def _keys(table, path, problem):
