@@ -15,6 +15,7 @@
 	"tweens": { "enter": [], "exit": [] },
 	"focus": { "initial": "Goods", "wrap": true, "remember": true },
 	"cancelElement": null,
+	"guides": null,
 	"triggers": [],
 	"elements": [
 		{

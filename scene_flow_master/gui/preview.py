@@ -8,10 +8,12 @@ from PySide6.QtWidgets import (
 
 from ..adapters import settings, sounds
 from ..application import rendering, simulating, viewing
+from ..core import guiding
 from ..core.player import MOUSE, SCROLLS, TOUCH
 from ..core.problem import Problem
 from . import theme
 from .gamepad import Gamepad
+from .guide_view import PADS
 from .playing import Playback
 from .preview_audio import QtAudio
 from .preview_canvas import PreviewCanvas
@@ -149,6 +151,12 @@ class PreviewWindow(QWidget):
         line.addWidget(self.sound)
         line.addWidget(self.touch)
         line.addStretch(1)
+        line.addWidget(QLabel("図柄"))
+        self.pads = self._combo("ゲームパッドの種類です。入力ガイドの図柄と、Switch での決定とキャンセルの入れ替えに使います。「自動」は、種類が分からないため、Xbox とします", self._choose_pad)
+        for value, label in ((None, "自動"), *PADS.items()):
+            self.pads.addItem(label, value)
+        self.pads.setCurrentIndex(max(0, self.pads.findData(settings.gamepad(PADS))))
+        line.addWidget(self.pads)
         self.pad_label = QLabel()
         line.addWidget(self.pad_label)
         return line
@@ -286,6 +294,7 @@ class PreviewWindow(QWidget):
         self.canvas.area = self._area()
         self.playback = Playback(self.project, self.canvas.area, self.audio, scene, None if alone else self.behind.currentData(),
                                  same_branch=self.same.isChecked(), manual_calls=self.manual.isChecked(), answers=self.answers)
+        self.playback.player.pad = self.pads.currentData() or "Xbox"
         self.canvas.smooth = self.playback.painter.smooth
         self.paused, self.last, self.rest = False, self.clock(), 0.0
         self._fit()
@@ -322,6 +331,14 @@ class PreviewWindow(QWidget):
         self.playback.player.held = self.playback.player.pressed = None
         self.last = self.clock()
         self.show_now(True)
+
+    def _choose_pad(self):
+        settings.save(previewGamepad=self.pads.currentData())
+        if self.playback:
+            # 押しているボタンの割り当てが変わるため、押し直してもらう
+            player = self.playback.player
+            player.pad, player.held = self.pads.currentData() or "Xbox", None
+            self.show_now(True)
 
     # ---- 操作
 
@@ -364,7 +381,8 @@ class PreviewWindow(QWidget):
         if not self.usable:
             return
         player = self.playback.player
-        names = [input for input, item in player.project["inputs"].items() if name in item[kind]]
+        names = [input for input, item in player.project["inputs"].items()
+                 if name in (item["keys"] if kind == "keys" else guiding.buttons(player.project, input, player.pad))]
         if down and len(names) > 1:
             # 肩ボタンは、汎用ダイアログの文を送る入力と、タブを替える入力の両方に割り当たっている
             asking = bool(player.top and player.top.common)

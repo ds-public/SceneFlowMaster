@@ -9,6 +9,7 @@
 		"exit": [ { "property": "position", "offset": [0, -24], "ease": "OutCubic" } ]
 	},
 	"cancelElement": "Back",
+	"guides": [ { "text": "えらぶ" }, { "input": "Cancel", "text": "もどる" } ],
 	"elements": [
 		{
 			"id": "Bar",
@@ -24,13 +25,6 @@
 					"style": "Button",
 					"text": { "value": "もどる" },
 					"interactions": [ { "id": "Back_Click", "event": "Click", "actions": [ { "action": "GoBack" } ] } ]
-				},
-				{
-					"id": "Help",
-					"type": "Label",
-					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [88, 0], "sizeDelta": [288, 24] },
-					"styleOverrides": { "Normal": { "textColor": "#FFA8C0B4" } },
-					"text": { "value": "決定：えらぶ　キャンセル：もどる", "align": "Right" }
 				}
 			]
 		}

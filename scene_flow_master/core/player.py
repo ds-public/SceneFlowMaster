@@ -11,8 +11,9 @@ import heapq
 import math
 from itertools import count
 
-from . import assembling, focusing, layout, showing, tweening
+from . import assembling, focusing, guiding, icons, layout, showing, tweening
 from .focusing import DIRECTIONS, OPERABLE
+from .guiding import GAMEPAD, KEYBOARD, MOUSE, STICK, TOUCH
 from .problem import Problem
 from .stage import SELECTED, Stage
 from .tweening import milliseconds
@@ -25,8 +26,6 @@ REPEAT_FIRST, REPEAT_NEXT = 400, 100
 ENDLESS = 10000
 # 押したまま、これより大きく動かすと、ドラッグとみなす
 DRAG = 4
-# 入力モード。ポインター操作は、マウス、ゲームパッドの左スティック、タッチ。コンソール操作は、キーボードとゲームパッド
-MOUSE, KEYBOARD, GAMEPAD, STICK, TOUCH = MODES = "MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"
 CONSOLES = {KEYBOARD, GAMEPAD}
 # スティックの遊び。これより深く倒すと、使われたとみなす
 DEAD = 0.25
@@ -127,6 +126,8 @@ class Player:
         self.history, self.memory, self.focus = [], {}, None
         self.bgm, self.sounds, self.log = None, [], []
         self.mode, self.mouse, self.pressed, self.held = MOUSE, None, None, None
+        # ゲームパッドの種類。入力ガイドアイコンと、決定と取消の入れ替えに使う
+        self.pad, self._bar = icons.PADS[0], (None, None, None)
         # スティックの傾きと、ポインターが反応する部品に重なっているか
         self.sticks, self._over = ((0.0, 0.0), (0.0, 0.0)), None
         self.editing = self.popup = self.question = None
@@ -1291,6 +1292,10 @@ class Player:
         return name and next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and not focusing.in_list(node)
                               and focusing.holder(node).element["id"] == name), None)
 
+    def _button_for(self, shown, name):
+        """入力に対応する、表示中のボタン。"""
+        return next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and node.element["input"] == name and not focusing.in_list(node)), None)
+
     def _use_cancel(self, shown, node, switched):
         """キャンセルのボタンへカーソルを移すか、実行する。"""
         if not node.enabled:
@@ -1433,6 +1438,11 @@ class Player:
         for shown in self.scope()[::-1]:
             if name == "Cancel" and (node := self.cancel_button(shown)):
                 return self._use_cancel(shown, node, switched)
+            if name not in guiding.FIXED and (node := self._button_for(shown, name)):
+                if node.enabled:
+                    return self._activate(shown, node, node.key)
+                self.play(self.project["se"]["disabled"])
+                return "Disabled"
             for trigger in shown.document.data["triggers"]:
                 if trigger["event"] == "Input" and trigger["input"] == name:
                     actions = self._actions(shown, trigger)
@@ -1582,8 +1592,23 @@ class Player:
                 passed = min(1.0, (self.now - shown.since) / shown.length) if shown.length else 1.0
                 share = dict(Before=0.0, Enter=passed, Exit=1 - passed)[shown.phase]
             popup = (self.popup[1], self.popup[2]) if self.popup and self.popup[0] is shown else None
-            found.append(showing.View(Stage(self.model, shown.document, self.area, live), self.pose(shown), share, shown.shift, popup))
+            found.append(showing.View(Stage(self.model, shown.document, self.area, live, device=self.device), self.pose(shown), share, shown.shift, popup))
+        if bar := self.guide_bar():
+            found.append(showing.View(Stage(self.model, bar.document, self.area, device=self.device)))
         return found
+
+    @property
+    def device(self):
+        return guiding.Device(self.mode, self.pad)
+
+    def guide_bar(self):
+        """共通のガイドの、組み立てた結果。"""
+        documents = [shown.document for shown in self.scope()[::-1]]
+        key = *map(id, documents), self.area, self.device
+        # 毎回の描画で組み立て直さない。文書は、使い回されないように覚えておく
+        if self._bar[0] != key:
+            self._bar = key, documents, assembling.guide_bar(self.model, self.fonts, documents, self.area, self.device)
+        return self._bar[2]
 
     def items(self, painter):
         """今の画面を描く一覧。"""

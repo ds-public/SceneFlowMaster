@@ -21,6 +21,7 @@ from .canvas_bar import CanvasBar
 from .element_panel import ElementPanel
 from .flow_inspector import StartPanel, button
 from .folding import FoldTabs, SideBox
+from .guide_view import DEVICES
 from .part_icons import part_icon
 from .problem_list import ProblemList
 from .rooms import Rooms
@@ -132,6 +133,12 @@ class ScenePage(QWidget):
         self.area_button = button("元の広さ", "初期の広さに戻します", lambda: self.set_area(*self.project.model.project.data["resolution"]["size"]))
         for widget in (self.behind_label, self.behind_box, self.layout_button, self.area_label, self.width_box, self.height_box, self.area_button):
             line.addWidget(widget)
+        self.device_box = QComboBox(toolTip="入力ガイドの図柄を、どの機器で示すかです。データは変わりません")
+        for name, device in DEVICES.items():
+            self.device_box.addItem(name, device)
+        self.device_box.activated.connect(lambda _: self.refresh())
+        line.addWidget(QLabel("図柄"))
+        line.addWidget(self.device_box)
         self.note = QLabel("")
         line.addWidget(self.note, 1)
         self.play_button = button("プレビュー", "このシーンから再生します  Shift+F5", self.host.preview_scene)
@@ -185,7 +192,7 @@ class ScenePage(QWidget):
         states = {}
         if self.element_panel.state != "Normal" and len(self.canvas.chosen) == 1:
             states = {self.canvas.chosen[0]: {self.element_panel.state}}
-        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled, self.moving)
+        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled, self.moving, DEVICES[self.device_box.currentText()])
 
     def refresh(self):
         """今の内容に合わせる。"""

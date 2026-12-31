@@ -9,7 +9,7 @@ import math
 
 from PIL import Image, ImageChops, ImageDraw
 
-from . import layout, showing, text
+from . import guiding, icons, layout, showing, text
 from .looks import rgba
 from .stage import BAR
 
@@ -105,13 +105,13 @@ def _arrow(high):
 
 
 class Painter:
-    """read は素材の ID から内容を、open_image は素材の ID から RGBA の画像を返す関数。
+    """read は素材の ID から内容を、open_image は素材の ID から RGBA の画像を返す関数。letters は、入力ガイドアイコンの文字に使うフォント。
 
     輪郭を滑らかにするかは、プロジェクトの既定のフォントに合わせる。ビットマップ系なら、点の形を保つ。
     """
 
-    def __init__(self, model, read, open_image):
-        self.model, self.open_image = model, open_image
+    def __init__(self, model, read, open_image, letters):
+        self.model, self.open_image, self.letters = model, open_image, letters
         self.fonts = text.Fonts(model, read)
         assets = model.assets.data["assets"]
         font = assets.get(model.project.data["font"]["asset"], {})
@@ -262,6 +262,29 @@ class Painter:
         image = self._asset(element["image"], size, element["fit"], element["tint"])
         if image:
             base.alpha_composite(image)
+
+    def guide(self, name, height):
+        """入力ガイドアイコンの図柄。差し替える素材があれば、それを使う。"""
+        item = self.model.assets.data["assets"].get(guiding.PREFIX + name)
+        if item and item["kind"] == "Image":
+            return self.open_image(guiding.PREFIX + name)
+        return self._once(("guide", name, height), lambda: icons.draw(name, height, not self.smooth, self.letters))
+
+    def _inputguide(self, base, element, shape, size):
+        """縦横比を保ち、中央に置く。ドット絵の図柄は、収まる限り、整数倍だけにする。"""
+        name = element.get("icon")
+        if name is None:
+            return
+        wide, high = icons.size_of(name, not self.smooth)
+        ratio = min(size[0] / wide, size[1] / high)
+        image = self.guide(name, max(1, round(high * ratio)))
+        if image.width > size[0] or image.height > size[1] or guiding.PREFIX + name in self.model.assets.data["assets"]:
+            image = fitted(image, size, "Contain", None, Image.Resampling.LANCZOS if self.smooth else Image.Resampling.NEAREST)
+        image = tinted(image, rgba(shape["tint"]))
+        if element.get("faint"):
+            image = image.copy()
+            image.putalpha(image.getchannel("A").point(lambda value: round(value * guiding.FAINT)))
+        stamp(base, image, (size[0] - image.width) // 2, (size[1] - image.height) // 2)
 
     def _placeholder(self, base, element, shape, size):
         color = faded(rgba(shape["textColor"]), 0.5)

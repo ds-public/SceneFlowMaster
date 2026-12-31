@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ..adapters import images, json_io
-from ..core import assembling, layout
+from ..core import assembling, guiding, layout
 from ..core.player import Player
 from ..core.problem import Problem, Problems
 from ..core.tweening import milliseconds
@@ -44,6 +44,7 @@ def picture(player, painter):
 def run(project, script, output=None):
     size = rendering.area(project.model, script.get("size"))
     player = Player(project.model, size, images.painter(project).fonts, script.get("start"), script.get("screen"))
+    player.pad = script.get("gamepad", player.pad)
     steps, errors = [], []
     # 始めたときに鳴った BGM は、最初の手順に含める
     sounds = log = 0
@@ -82,7 +83,18 @@ def state(player):
                 dialogs=[shown.id for shown in player.dialogs if not shown.common], commonDialog=any(shown.common for shown in player.dialogs),
                 toasts=[dict(slot=shown.action["slot"], text=shown.action["text"]) for shown in player.scenes() if shown in player.toasts],
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
-                bgm=player.bgm, mode=player.mode, idle=player.idle, ended=player.ended)
+                bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
+
+
+def _guides(player):
+    """共通のガイドに示しているもの。"""
+    bar, found = player.guide_bar(), []
+    for element in bar.document.data["elements"][0]["children"] if bar else ():
+        if element["type"] == "InputGuide":
+            found.append(dict(icon=guiding.icon(player.project, element, player.device), text=""))
+        else:
+            found[-1]["text"] = element["text"]["value"]
+    return found
 
 
 def _find(player, name):

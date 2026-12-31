@@ -2,6 +2,7 @@
 	"type": "Screen",
 	"formatVersion": 1,
 	"name": "オープニング",
+	"guides": [],
 	"triggers": [
 		{
 			"id": "Opening_End",

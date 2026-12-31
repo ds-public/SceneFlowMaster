@@ -1,5 +1,6 @@
 """文書をまたぐ検証。documents/02-Specification.md 第 12 章のうち、配置の計算に頼らないもの。"""
 
+from . import guiding
 from .flow import scene_transitions, screen_transitions
 from .forms import joined
 from .model import elements
@@ -27,9 +28,11 @@ def validate(model, more=()):
     flows = {name: screen_transitions(model, name) for name, item in model.scenes.items() if item.kind == "Screen"}
     errors += _dialogs(model)
     errors += _cancels(model)
+    errors += _guides(model)
     errors += _font_sizes(model)
     warnings += _overlaps(model)
     warnings += _buttons(model)
+    warnings += _unguided(model)
     warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
     warnings += _provisional(model)
@@ -166,6 +169,47 @@ def _cancels(model):
         inside = [element for _, element in elements(component)] if component else [found]
         if found and all(element["type"] != "Button" for element in inside):
             yield Problem("INVALID_VALUE", "キャンセルのボタンには、ボタンを指定してください。", **document.place, element=name, path="cancelElement", value=name)
+
+
+def _guides(model):
+    """ボタンに対応させられない入力と、入力ガイドアイコンが指す、ボタンではない部品。"""
+    for document in (*model.scenes.values(), *model.components.values()):
+        found = {element["id"]: element for _, element in elements(document)}
+        for element in found.values():
+            place = document.place | dict(element=element["id"])
+            if element["type"] == "Button" and element["input"] in guiding.FIXED:
+                yield Problem("INVALID_VALUE", "決定、取消、方向の入力は、ボタンに対応させられません。取消には、シーンのキャンセルのボタンを使ってください。", **place, path="input", value=element["input"])
+            if element["type"] == "InputGuide" and element["button"] in found and found[element["button"]]["type"] not in ("Button", "Component"):
+                yield Problem("INVALID_VALUE", "入力ガイドアイコンには、ボタンを指定してください。", **place, path="button", value=element["button"])
+
+
+def _unguided(model):
+    """コンソール操作で使えないボタンと、使う入力を示していないボタン。"""
+    bar = model.project.data["guideBar"]["enabled"]
+    for document in model.scenes.values():
+        parts = [element for _, element in elements(document)]
+        guides = [element for element in parts if element["type"] == "InputGuide"]
+        shown = {element["button"] for element in guides} - {None}
+        named = {element["input"] for element in guides if element["button"] is None and element["source"] == "Input"}
+        named |= {item["input"] for item in document.data["guides"] or () if bar and item["source"] == "Input"}
+        cancel = document.data["cancelElement"]
+        answers = {element["id"] for element in parts if element["type"] == "Button" and element["input"]} | {cancel}
+        for element in parts:
+            place = document.place | dict(element=element["id"])
+            if element["type"] == "InputGuide":
+                target = next((item for item in parts if item["id"] == element["button"]), None)
+                if target and target["type"] == "Button" and target["id"] not in answers:
+                    yield Problem("NO_INPUT", f"ボタン {target['id']} に対応する入力がないため、アイコンを表示できません。", **place, path="button")
+            if element["type"] != "Button":
+                continue
+            if element["id"] not in answers:
+                if not element["focusable"] and any(item["actions"] for item in element["interactions"]):
+                    yield Problem("NO_INPUT", "カーソルで選べず、対応する入力もないため、コンソール操作で使えません。", **place, path="input")
+            elif element["id"] not in shown:
+                name = "Cancel" if element["id"] == cancel else element["input"]
+                # 共通のガイドは、指定がなければ、取消を自動で示す
+                if name not in named and not (name == "Cancel" and bar and document.data["guides"] is None):
+                    yield Problem("NO_GUIDE", "使う入力を示す、入力ガイドアイコンがありません。", **place, value=name)
 
 
 def _overlaps(model):

@@ -108,7 +108,7 @@ def test_values_are_merged(root):
     # 既定の割り当ては、書かなかった項目を保つ
     apply(root, dict(op="SetInput", id="Submit", values=dict(keys=["Z"])), dict(op="SetProject", values=dict(inputs=dict(Up=dict(keys=["I"])))))
     inputs = execute(["get", "input", "Submit", "--project", str(root)])["data"]
-    assert inputs == dict(name="決定", keys=["Z"], buttons=["South"])
+    assert inputs == dict(name="決定", keys=["Z"], mouse=["Left"], buttons=["South"])
     assert set(saved(root, "Game.sfm.json")["inputs"]) == {"Submit", "Up"}
 
 

@@ -7,7 +7,7 @@ from PIL import ImageChops
 from ..adapters import json_io, runtime
 from ..adapters.files import digest
 from ..adapters.locking import access
-from ..core import progress, tweening
+from ..core import guiding, progress, tweening
 from ..core.forms import encode
 from ..core.problem import Problem, Problems
 from ..core.references import references
@@ -74,6 +74,11 @@ def build(project):
     for name in sorted(chosen["component"]):
         files[model.components[name].file] = _runtime(model.components[name])
     styles = {name: item for name, item in sorted(model.styles.data["styles"].items()) if name in chosen["style"]}
+    if guiding.used(model):
+        for name, image in rendering.guide_icons(project):
+            files[f"InputGuides/{name}.png"] = png(image)
+            if guiding.PREFIX + name in model.assets.data["assets"]:
+                chosen["asset"].add(guiding.PREFIX + name)
     assets = {name: item for name, item in sorted(model.assets.data["assets"].items()) if name in chosen["asset"]}
     files["Styles.json"] = _runtime(model.styles, styles=styles)
     files["Assets.json"] = _runtime(model.assets, assets=assets)

@@ -16,6 +16,7 @@
 	},
 	"focus": { "initial": "Yes", "wrap": true, "remember": false },
 	"cancelElement": null,
+	"guides": null,
 	"triggers": [],
 	"elements": [
 		{
@@ -118,6 +119,7 @@
 				"padding": [0, 0, 0, 0]
 			},
 			"longPress": 0.5,
+			"input": null,
 			"data": null,
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [
@@ -163,6 +165,7 @@
 				"padding": [0, 0, 0, 0]
 			},
 			"longPress": 0.5,
+			"input": null,
 			"data": null,
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [

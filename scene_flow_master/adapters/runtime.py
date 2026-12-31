@@ -14,7 +14,7 @@ from .locking import FOLDER as MANAGED
 FOLDER = "Output"
 RECORD = f"{MANAGED}/Deploy.json"
 # 出力の形式の版。変えると、以前の形式の出力を「古い」とみなす
-VERSION = 2
+VERSION = 3
 SHARED = dict(project=("Project.json", "SceneFlowProject"), styles=("Styles.json", "StyleList"), assets=("Assets.json", "AssetList"))
 FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Components": "Component"}
 FLOW = "Flow.json"

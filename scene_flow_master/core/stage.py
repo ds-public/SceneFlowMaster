@@ -11,7 +11,7 @@
 import copy
 from dataclasses import dataclass, field
 
-from . import layout
+from . import guiding, layout
 from .looks import look, mixed
 
 SELECTED = dict(TabButton="selected", RadioButton="selected", CheckBox="checked")
@@ -97,11 +97,11 @@ def filled_component(component, values):
 
 
 class Stage:
-    """1 つの文書を、area の広さに展開したもの。nodes は、シーンの直下の部品。hidden なら、表示しない部品も含める。"""
+    """1 つの文書を、area の広さに展開したもの。nodes は、シーンの直下の部品。hidden なら、表示しない部品も含める。device は、入力ガイドアイコンに使う機器。"""
 
-    def __init__(self, model, document, area, live=None, hidden=False):
+    def __init__(self, model, document, area, live=None, hidden=False, device=None):
         self.model, self.document, self.live, self.hidden = model, document, live or {}, hidden
-        self.area = tuple(map(float, area))
+        self.area, self.device, self.guides = tuple(map(float, area)), device or guiding.Device(), []
         self.matrix = layout.IDENTITY
         data = document.data
         if document.kind == "Toast":
@@ -115,6 +115,30 @@ class Stage:
         else:
             self.nodes = [node for index, element in enumerate(data["elements"])
                           if (node := self._node(element, ("elements", index), None, "", self.matrix, self.area))]
+        for node in self.guides:
+            self._guide(node)
+
+    def _guide(self, node):
+        """入力ガイドアイコンの図柄を決める。ボタンを指定していれば、ボタンの入力と状態に合わせる。"""
+        element, project = node.element, self.model.project.data
+        item, faint = element, not node.enabled
+        if element["button"] is not None:
+            target = self.find(node.key.rpartition("/")[0] + "/" * ("/" in node.key) + element["button"])
+            name = target and self._input_of(target)
+            if name is None:
+                node.element = element | dict(icon=None, faint=False)
+                return
+            item, faint = dict(source="Input", input=name), faint or not target.enabled
+        node.element = element | dict(icon=guiding.icon(project, item, self.device), faint=faint)
+
+    def _input_of(self, node):
+        """ボタンに対応する入力。再利用する部品なら、中の最初のボタンで調べる。"""
+        button = next((item for item in node.walk() if item.element["type"] == "Button"), None)
+        while node.parent and not node.direct:
+            node = node.parent
+        if self.document.data.get("cancelElement") == node.element["id"]:
+            return "Cancel"
+        return button and button.element["input"]
 
     def walk(self):
         for node in self.nodes:
@@ -167,6 +191,8 @@ class Stage:
             clips += ((parent.matrix, parent.size),)
         node = Node(key, element, size, layout.multiply(matrix, layout.local(rect, size, origin)), shape, opacity, enabled, clips,
                     parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
+        if element["type"] == "InputGuide":
+            self.guides.append(node)
         self._children(node, states, live)
         return node
 

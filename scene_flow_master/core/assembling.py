@@ -6,14 +6,15 @@
 from dataclasses import dataclass, field
 import math
 
-from . import forms
+from . import focusing, forms, guiding, icons, showing
 from .model import Document
-from .stage import BAR
+from .stage import BAR, Stage
 from .text import shorten, wrap
 
 # シーンの ID には使えない文字を付け、重ならないようにする
 COMMON = "@CommonDialog"
 TOAST = "@Toast"
+GUIDES = "@GuideBar"
 SLOTS = ("0", "1", "2", "3")
 WHITE = "#FFFFFFFF"
 # スタイルを決めていないときの見た目
@@ -87,15 +88,72 @@ def toast(model, fonts, slot, text, area):
     width, height = round(min(max(lines.width + left + right, low), high)), round(lines.height() + bottom + top)
     label = dict(id="Text", type="Label", rect=_rect(0, 0, width, height), style=data["style"],
                  styleOverrides={} if data["style"] else TOAST_LOOK, text=lines.text(data["align"]) | dict(padding=data["padding"]))
-    position = []
-    for anchor, pivot, move, size, whole in zip(data["anchor"], data["pivot"], data["position"], (width, height), area):
-        # 文字の点が崩れないように、左下を、ピクセルの境に合わせる
-        corner = float(anchor) * whole + float(move) - float(pivot) * size
-        position.append(float(move) + math.floor(corner + 0.5) - corner)
-    rect = dict(anchorMin=data["anchor"], anchorMax=data["anchor"], pivot=data["pivot"], position=position, sizeDelta=[width, height],
+    rect = dict(anchorMin=data["anchor"], anchorMax=data["anchor"], pivot=data["pivot"], position=_aligned(data, (width, height), area), sizeDelta=[width, height],
                 rotation=0, scale=[1, 1])
     document = _document(model, "Toast", f"{TOAST}{slot}", [label], rect=rect, tweens=data["tweens"], duration=data["duration"], backdrop=None)
     return Composed(document, (width, height))
+
+
+def guide_bar(model, fonts, documents, area, device):
+    """共通のガイド。documents は、操作を受け付けるシーンを、手前から並べたもの。示すものがなければ None。"""
+    data = model.project.data["guideBar"]
+    if not data["enabled"] or not documents or device.mode == guiding.TOUCH:
+        return None
+    face = fonts.face(*fonts.named(data["font"], data["size"]))
+    assets, font = model.assets.data["assets"], model.project.data["font"]
+    # 図柄の枠の大きさは、入力モードによらず同じにする
+    if data["iconSize"]:
+        wide, high = map(float, data["iconSize"])
+    else:
+        pixel = assets.get(font["asset"], {}).get("render") == "Bitmap"
+        high = icons.LOW * max(1, round(face.height / 12)) if pixel else round(face.height * 1.5)
+        wide = high * 3 // 2
+    left, bottom, right, top = map(float, data["padding"])
+    height, x, children = max(high, face.height), left, []
+    for item in guiding.listed(documents):
+        if guiding.icon(model.project.data, item, device) is None:
+            continue
+        words = model.project.data["inputs"][item["input"]]["name"] if item["text"] is None and item["source"] == "Input" else item["text"] or ""
+        x += float(data["spacing"]) if children else 0
+        number = len(children)
+        children.append(dict(id=f"Icon{number}", type="InputGuide", rect=_rect(x, bottom + (height - high) // 2, wide, high), source=item["source"], input=item["input"]))
+        x += wide
+        if words:
+            size = math.ceil(face.advance(words))
+            children.append(dict(id=f"Text{number}", type="Label", rect=_rect(x + float(data["gap"]), bottom, size, height), style=data["style"],
+                                 styleOverrides=dict(Normal=dict(background="#00000000", image=None, borderWidth=0)),
+                                 text=dict(value=words, font=data["font"], size=data["size"])))
+            x += float(data["gap"]) + size
+    if not children:
+        return None
+    width, height = round(x + right), round(height + bottom + top)
+    panel = dict(id="Bar", type="Panel", rect=_rect(0, 0, width, height), style=data["style"], children=children)
+    rect = dict(anchorMin=data["anchor"], anchorMax=data["anchor"], pivot=data["pivot"], position=_aligned(data, (width, height), area),
+                sizeDelta=[width, height], rotation=0, scale=[1, 1])
+    return Composed(_document(model, "Toast", GUIDES, [panel], rect=rect, backdrop=None), (width, height))
+
+
+def front_of(documents):
+    """奥から順に並べたシーンのうち、操作を受け付けるものを、手前から並べる。"""
+    if documents and documents[-1].kind == "Dialog":
+        return [documents[-1]]
+    return focusing.front(documents, lambda document: document)[::-1]
+
+
+def guide_views(model, fonts, documents, area, device=None):
+    """シーンに重ねる、共通のガイドの見せ方。documents は、奥から手前の順。"""
+    device = device or guiding.Device()
+    bar = guide_bar(model, fonts, front_of(documents), area, device)
+    return [showing.View(Stage(model, bar.document, area, device=device))] if bar else []
+
+
+def _aligned(data, size, area):
+    """文字の点が崩れないように、左下を、ピクセルの境に合わせた位置。"""
+    position = []
+    for anchor, pivot, move, length, whole in zip(data["anchor"], data["pivot"], data["position"], size, area):
+        corner = float(anchor) * whole + float(move) - float(pivot) * length
+        position.append(float(move) + math.floor(corner + 0.5) - corner)
+    return position
 
 
 def _row(fonts, setting, buttons):
@@ -163,7 +221,8 @@ def dialog(model, fonts, action, area):
     window = dict(id="Window", type="Panel", rect=_rect(*(math.floor((whole - size) / 2) for whole, size in zip(area, (width, height))), width, height),
                   style=data["style"], styleOverrides={} if data["style"] else DIALOG_LOOK, children=children)
     results = [str(index) for index in range(len(row))] + ["-1"]
-    whole = _document(model, "Dialog", COMMON, [window], backdrop=action["backdrop"], tweens=data["tweens"], closeOnBackdrop=action["closeOnBackdrop"],
+    guides = [dict(source="Input", input=name, text=None) for name in ("Submit", "Cancel") if name == "Submit" or action["cancelButton"] is not None]
+    whole = _document(model, "Dialog", COMMON, [window], guides=guides, backdrop=action["backdrop"], tweens=data["tweens"], closeOnBackdrop=action["closeOnBackdrop"],
                       cancelResult="-1", results=[dict(id=name, name="") for name in results],
                       focus=dict(initial=f"Button{action['initialButton']}", wrap=True, remember=False))
     return Composed(whole, (width, height), steps, over)

@@ -18,6 +18,8 @@ def choices(model, ref, none=None):
         table = {id: item["name"] for id, item in model.styles.data["styles"].items()}
     elif kind == "component":
         table = {id: item.data["name"] for id, item in model.components.items()}
+    elif kind == "input":
+        table = {id: item["name"] for id, item in model.project.data["inputs"].items()}
     else:
         table = {id: item.data["name"] for id, item in model.scenes.items() if item.kind.lower() == kind}
     found = [(id, f"{id}　{name}" if name else id) for id, name in sorted(table.items())]

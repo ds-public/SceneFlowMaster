@@ -306,9 +306,11 @@ def make_game(place, folder):
     operations += add(
         "Footer", dict(id="Bar", type="Panel", rect=across(0, 24, top=False), styleOverrides=dict(Normal=dict(background="#C0101C18")), children=[
             button("Back", rect(0, 0, 80, 24), "もどる", [dict(action="GoBack")],
-                   memo="キャンセルのボタン。マウスの右ボタンでも同じ動作をする"),
-            label("Help", rect(88, 0, 288, 24), "決定：えらぶ　キャンセル：もどる", align="Right", styleOverrides=color("#FFA8C0B4"))]))
-    operations += [dict(op="SetScene", id="Footer", values=dict(cancelElement="Back")),
+                   memo="キャンセルのボタン。マウスの右ボタンでも同じ動作をする")]))
+    operations += [dict(op="SetScene", id="Footer", values=dict(cancelElement="Back", guides=[dict(input="Submit", text="えらぶ"), dict(input="Cancel", text="もどる")])),
+                   dict(op="SetScene", id="Opening", values=dict(guides=[])),
+                   # 左下には「もどる」のボタンがあるため、共通のガイドは右下に置く
+                   dict(op="SetProject", values=dict(guideBar=dict(enabled=True, anchor=[1, 0], pivot=[1, 0], position=[-8, 4]))),
                    dict(op="SetScreenLayout", screen="Shop", layout="Footer", overrides={
                        "Back_Click": [go("Title", history="Clear")]})]
     tab = lambda id, x, text, layout, **more: dict(id=id, type="TabButton", style="Tab", group="Setting", layout=layout, rect=rect(x, 16, 112, 24),

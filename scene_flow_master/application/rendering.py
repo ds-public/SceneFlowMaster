@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from ..adapters import images
 from ..adapters.files import replace
-from ..core import assembling, layout, showing, tweening
+from ..core import assembling, guiding, icons, layout, showing, tweening
 from ..core.problem import Problem
 from ..core.stage import Stage
 from ..core.text import Face
@@ -82,11 +82,23 @@ def samples(project):
     yield "CommonDialog", common_dialog(project, assembling.SAMPLE_DIALOG)
 
 
+def guide_icons(project):
+    """入力ガイドアイコンの、すべての図柄を (名前, 画像) で返す。"""
+    painter = images.painter(project)
+    for name in icons.NAMES:
+        yield name, painter.guide(name, icons.HIGH if painter.smooth else icons.LOW)
+
+
+def save_guide_icons(project, folder):
+    """すべての図柄を、名前を付けた PNG で書き出す。書いたファイルのパスを返す。"""
+    return [save(image, Path(folder) / f"{name}.png") for name, image in guide_icons(project)]
+
+
 class Scenery:
     """重ねて表示するシーン。奥から手前の順に並べる。"""
 
-    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), screen=None, phase="shown", time=0):
-        self.moment = phase, tweening.milliseconds(time)
+    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), screen=None, phase="shown", time=0, device=None):
+        self.moment, self.device = (phase, tweening.milliseconds(time)), device or guiding.Device()
         self.model, self.painter = project.model, images.painter(project)
         self.area = area(self.model, size)
         target = self._scene(scene)
@@ -112,7 +124,7 @@ class Scenery:
         return document
 
     def stage(self, document):
-        return Stage(self.model, document, self.area, self.live[document.id])
+        return Stage(self.model, document, self.area, self.live[document.id], device=self.device)
 
     def find(self, name):
         """部品の指定から、シーンと部品の名前を求める。描く対象、手前のシーンの順に探す。
@@ -160,20 +172,25 @@ class Scenery:
             share = 1 - share
         return showing.View(self.stage(document), pose, share)
 
+    def _views(self):
+        """奥から手前の順の見せ方。共通のガイドは、最も手前に重ねる。"""
+        views = [self._view(document) for document in self.documents]
+        return views + assembling.guide_views(self.model, self.painter.fonts, self.documents, self.area, self.device)
+
     def items(self):
         """描く順の一覧。カーソルは含めない。"""
-        return showing.items(self.painter, self.area, [self._view(document) for document in self.documents])
+        return showing.items(self.painter, self.area, self._views())
 
     def image(self, focus=None, hover=None, guides=False):
         """1 枚に重ねる。focus と hover は、find の結果。"""
-        views = [self._view(document) for document in self.documents]
+        views = self._views()
         if hover and self.model.project.data["cursor"]["hover"] == "Focus":
             focus, hover = hover, None
         node = hover and self.node(*hover)
         point = node and layout.apply(node.matrix, [value / 2 for value in node.size])
         canvas = self.painter.image(self.area, showing.items(self.painter, self.area, views, focus and self.node(*focus), point))
         if guides:
-            self._guides(canvas, [view.stage for view in views])
+            self._guides(canvas, [view.stage for view in views if view.stage.document.id != assembling.GUIDES])
         return canvas
 
     def _guides(self, canvas, stages):

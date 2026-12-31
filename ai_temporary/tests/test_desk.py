@@ -408,7 +408,9 @@ def test_every_setting(shop):
               "se.focus": "Buy", "se.submit": "Buy", "se.cancel": None, "se.disabled": "Buy",
               "cursor.hover": "Pointer", "cursor.pointer.image": "Hand", "cursor.pointer.hotspot": [0.5, 0.5], "cursor.focus.image": "Window",
               "cursor.stick.image": "Hand", "cursor.stick.speed": 2, "cursor.stick.slow": 0.5, "cursor.stick.scroll": 1.5,
-              "cursor.focus.anchor": [1, 1], "cursor.focus.pivot": [0, 0], "cursor.focus.offset": [3, -4], "cursor.focus.fit": "Frame", "cursor.focus.padding": [1, 2, 3, 4]}
+              "cursor.focus.anchor": [1, 1], "cursor.focus.pivot": [0, 0], "cursor.focus.offset": [3, -4], "cursor.focus.fit": "Frame", "cursor.focus.padding": [1, 2, 3, 4],
+              "guideBar.enabled": False, "guideBar.anchor": [0.5, 1], "guideBar.pivot": [0.5, 1], "guideBar.position": [3, -8], "guideBar.iconSize": [36, 24], "guideBar.gap": 6,
+              "guideBar.spacing": 20, "guideBar.padding": [1, 2, 3, 4], "guideBar.font": "DefaultFont", "guideBar.size": 24, "guideBar.style": "Window", "gamepad.swapOnSwitch": False}
     assert wanted - {"resolution.mode"} == set(values)
     for name, value in values.items():
         empty(page, name) if value is None else shop.fill(page, **{name: value})

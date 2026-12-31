@@ -74,6 +74,12 @@ def tween_speed():
     return found if type(found) in (int, float) and found in TWEEN_SPEEDS else 1
 
 
+def gamepad(known):
+    """プレビューで、図柄と操作を合わせるゲームパッドの種類。"""
+    found = load().get("previewGamepad")
+    return found if found in known else None
+
+
 def sound():
     """プレビューで音を鳴らすか。"""
     return load().get("previewSound") is not False

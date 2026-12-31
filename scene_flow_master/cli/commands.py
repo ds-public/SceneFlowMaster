@@ -11,7 +11,7 @@ from ..adapters import json_io, work
 from ..adapters.project import find_project
 from ..application import deploying, drawing_flow, importing, queries, recovering, rendering, saving, simulating
 from ..application.operations import OPERATIONS
-from ..core import assembling, structure
+from ..core import assembling, guiding, icons, structure
 from ..core.forms import joined
 from ..core.looks import STATES
 from ..core.problem import Problem, Problems
@@ -150,7 +150,7 @@ def simulate(project, args, warnings):
 
 def render(project, args, warnings):
     scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.screen,
-                                args.phase, args.time)
+                                args.phase, args.time, guiding.Device(args.mode, args.gamepad))
     focus = scenery.add_state(args.focus, "Focused") if args.focus else None
     hover = scenery.add_state(args.hover, "Hover") if args.hover else None
     if args.press:
@@ -192,6 +192,11 @@ def render_common_dialog(project, args, warnings):
 
 def deploy(args, warnings):
     return deploying.deploy(located(args), warnings, args.verify, **choices(args))
+
+
+def render_input_guides(project, args, warnings):
+    paths = rendering.save_guide_icons(project, args.output_dir)
+    return dict(output=str(Path(args.output_dir).resolve()), icons=[path.stem for path in paths])
 
 
 def render_flow(project, args, warnings):
@@ -267,12 +272,16 @@ COMMANDS = {
         argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
         argument("--phase", "出現、表示中、消失のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
         argument("--time", "出現か消失を始めてからの秒数", type=seconds, default=0, metavar="秒"),
+        argument("--mode", "入力ガイドアイコンに使う入力モード", choices=guiding.MODES, default=guiding.MOUSE, metavar="モード"),
+        argument("--gamepad", "入力ガイドアイコンに使うゲームパッドの種類", choices=icons.PADS, default=icons.PADS[0], metavar="種類"),
         argument("--guides", "部品の枠と ID を重ねる", action="store_true"))),
     "render-toast": Command("トーストの PNG を作る", reads(render_toast), "--slot N --text 文 --output FILE", (
         PROJECT, argument("--slot", "スロットの番号", type=int, choices=range(4), required=True, metavar="N"),
         argument("--text", "表示する文", required=True, metavar="文"), SIZE, OUTPUT, ZOOM)),
     "render-common-dialog": Command("汎用ダイアログの PNG を作る", reads(render_common_dialog), "--input FILE --output FILE", (
         PROJECT, argument("--input", "OpenCommonDialog の動作の JSON。- は標準入力", required=True, metavar="FILE"), SIZE, OUTPUT, ZOOM)),
+    "render-input-guides": Command("入力ガイドアイコンの、すべての図柄の PNG を作る", reads(render_input_guides), "--output-dir DIR", (
+        PROJECT, argument("--output-dir", "出力するフォルダ。同じ名前のファイルは置き換える", required=True, metavar="DIR"))),
     "render-flow": Command("遷移図の PNG を作る", reads(render_flow), "--output FILE", (
         PROJECT, OUTPUT)),
     "deploy": Command("指示書を Output/ に出力する", deploy, "[--verify]", (

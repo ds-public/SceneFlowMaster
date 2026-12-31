@@ -46,7 +46,8 @@
 | 5.2 | `test_player.py::test_cancel_button`、`test_player.py::test_cancel_button_that_cannot_be_used`、`test_preview.py::test_right_button_is_cancel` | |
 | 5.3 | `test_player.py::test_hover_then_direction_then_move`、`test_player.py::test_hover_focus_shows_cursor_only_on_parts` | |
 | 5.4 | `test_player.py::test_auto_prefers_straight_line`、`test_player.py::test_wrap_and_explicit_navigation`、`test_player.py::test_initial_and_remember`、`test_player.py::test_list_edge` | |
-| 5.5 | `test_desk.py::test_inputs`、`test_preview.py::test_keys_repeat_and_are_released`、`test_preview.py::test_gamepad_names` | |
+| 5.5 | `test_desk.py::test_inputs`、`test_preview.py::test_keys_repeat_and_are_released`、`test_preview.py::test_gamepad_names`、`test_input_guides.py::test_button_input`、`test_input_guides.py::test_switch_swaps_submit_and_cancel` | |
+| 5.6 | `test_input_guides.py` | ゲームパッドの実機では未確認 |
 | 6.1 | `test_player.py::test_input_trigger`、`test_player.py::test_runtime_event`、`test_player.py::test_timer_stops_behind_dialog` | |
 | 6.2 | `test_player.py::test_result_runs_following_actions`、`test_player.py::test_branch_and_call_wait_for_human`、`test_player.py::test_close_all_and_leaving_drop_following_actions`、`test_player.py::test_quit` | |
 | 6.3 | `test_player.py::test_history`、`test_player.py::test_go_back_restores_layouts_and_position` | |

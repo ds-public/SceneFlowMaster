@@ -3,7 +3,7 @@
 import math
 
 from ..adapters import images
-from ..core import focusing, showing, tweening
+from ..core import assembling, focusing, showing, tweening
 from ..core.stage import Stage
 
 
@@ -14,12 +14,13 @@ class Easel:
     states は、部品の名前をキーとする、確かめる状態。moment は、Tween の (enter か exit, ミリ秒)。
     veiled は、編集の間だけ隠す部品の ID。配置は変えず、子とともに見えなくする。
     only は、moment で動かす Tween の (部品の ID, 番号)。None なら、手前のレイアウトも含めて、すべてを動かす。
+    device は、入力ガイドアイコンに使う機器。
     """
 
-    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None):
+    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None, device=None):
         self.model, self.painter, self.document = project.model, images.painter(project), document
         self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
-        self.only = only
+        self.only, self.device = only, device
         if document.kind == "Component":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
@@ -27,7 +28,7 @@ class Easel:
         else:
             self.area = tuple(area or self.model.project.data["resolution"]["size"])
         # 隠した部品も含む配置。選択と、つまみに使う
-        self.stage = Stage(self.model, document, self.area, hidden=True)
+        self.stage = Stage(self.model, document, self.area, hidden=True, device=device)
         scenes = self.model.scenes
         shown = sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])
         self.behind = []
@@ -36,7 +37,7 @@ class Easel:
         self.above = shown if document.kind == "Screen" else []
 
     def _stage(self, document, live=None):
-        return Stage(self.model, document, self.area, live)
+        return Stage(self.model, document, self.area, live, device=self.device)
 
     def _live(self):
         live = {key: dict(states=set(states)) for key, states in self.states.items() if states}
@@ -69,8 +70,10 @@ class Easel:
         return tweening.length(tweening.parts(self._stage(self.document)), phase)
 
     def items(self):
-        """編集するものと、その手前のレイアウト。描く順の一覧とする。"""
-        return showing.items(self.painter, self.area, [self._view(document) for document in (self.document, *self.above)])
+        """編集するものと、その手前のレイアウト、共通のガイド。描く順の一覧とする。"""
+        documents = [self.document, *self.above]
+        guides = [] if self.document.kind == "Component" else assembling.guide_views(self.model, self.painter.fonts, documents, self.area, self.device)
+        return showing.items(self.painter, self.area, [*map(self._view, documents), *guides])
 
     def behind_items(self):
         """背後のシーン。"""

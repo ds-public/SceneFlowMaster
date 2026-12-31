@@ -111,7 +111,14 @@ def _component(p):
     _line(p, 8, 8, 8, 14.5)
 
 
-DRAW = dict(Panel=_panel, Label=_label, Image=_image, Placeholder=_placeholder, Button=_button, TabButton=_tab, CheckBox=_check, RadioButton=_radio, Slider=_slider,
+def _guide(p):
+    # 台のあるキー
+    p.drawRoundedRect(QRectF(1.5, 2.5, 13, 11.5), 2.5, 2.5)
+    _line(p, 2, 11.5, 14, 11.5)
+    _fill(p, 6, 5, 4, 4)
+
+
+DRAW = dict(InputGuide=_guide, Panel=_panel, Label=_label, Image=_image, Placeholder=_placeholder, Button=_button, TabButton=_tab, CheckBox=_check, RadioButton=_radio, Slider=_slider,
             ProgressBar=_progress, TextInput=_input, DropDown=_drop_down, ScrollArea=_scroll, ListView=_list, Component=_component)
 
 

@@ -1452,6 +1452,120 @@
 				"focus"
 			]
 		},
+		"guideBar": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean"
+				},
+				"anchor": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0,
+						"maximum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"pivot": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"position": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"iconSize": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"type": "number",
+						"minimum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"gap": {
+					"type": "number",
+					"minimum": 0
+				},
+				"spacing": {
+					"type": "number",
+					"minimum": 0
+				},
+				"padding": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 4,
+					"maxItems": 4
+				},
+				"font": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "asset:Font"
+				},
+				"size": {
+					"type": [
+						"number",
+						"null"
+					],
+					"minimum": 1
+				},
+				"style": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "style"
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"enabled",
+				"anchor",
+				"pivot",
+				"position",
+				"iconSize",
+				"gap",
+				"spacing",
+				"padding",
+				"font",
+				"size",
+				"style"
+			]
+		},
+		"gamepad": {
+			"type": "object",
+			"properties": {
+				"swapOnSwitch": {
+					"type": "boolean"
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"swapOnSwitch"
+			]
+		},
 		"inputs": {
 			"type": "object",
 			"properties": {
@@ -1559,13 +1673,25 @@
 								]
 							},
 							"uniqueItems": true
+						},
+						"mouse": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"Left"
+								]
+							},
+							"minItems": 1,
+							"maxItems": 1
 						}
 					},
 					"additionalProperties": false,
 					"required": [
 						"name",
 						"keys",
-						"buttons"
+						"buttons",
+						"mouse"
 					]
 				},
 				"Cancel": {
@@ -1672,13 +1798,25 @@
 								]
 							},
 							"uniqueItems": true
+						},
+						"mouse": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"Right"
+								]
+							},
+							"minItems": 1,
+							"maxItems": 1
 						}
 					},
 					"additionalProperties": false,
 					"required": [
 						"name",
 						"keys",
-						"buttons"
+						"buttons",
+						"mouse"
 					]
 				},
 				"Up": {
@@ -2846,6 +2984,8 @@
 		"toast",
 		"commonDialog",
 		"cursor",
+		"guideBar",
+		"gamepad",
 		"inputs"
 	],
 	"$defs": {

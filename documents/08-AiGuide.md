@@ -43,6 +43,10 @@ AI が、CLI で画面の下書きを作り、指示書を出力するまでの�
 - ダイアログには、必ず `focus.initial` を指定する。取り消せない操作の確認では、安全な側にする。
 - 文言とボタンだけの確認は、シーンを作らず、`OpenCommonDialog` で書く。画面ごとに作り込むものだけを、ダイアログのシーンにする。ボタンが 2 つ以上なら `cancelButton` を指定し、取り消せない操作では `initialButton` も安全な側にする。見た目は `SetProject` の `commonDialog` で決め、`render-common-dialog` で確かめる。
 - 「もどる」や「やめる」のボタンがあるシーンでは、`cancelElement` にその ID を指定する。同じ動作の `Input` のきっかけは作らない。
+- カーソルを合わせずに、特定のキーやボタンで使うボタンには、`input` に論理的な入力を指定する。`Input` のきっかけは作らない。`focusable` を `false` にしたボタンには、必ず指定する。
+- `input` か `cancelElement` を使うボタンの近くに、`InputGuide` を置き、`button` にそのボタンの ID を指定する。決定とキャンセルは、`SetProject` の `guideBar.enabled` を `true` にすれば、全画面に共通のガイドで示せる。文は、シーンの `guides` で変える。
+- `InputGuide` の大きさは、幅を高さの 1.5 倍にする。長いキーの図柄は横に長く、正方形の枠では小さくなる。ドット絵の画面では、24×16 の整数倍とする。
+- キーやボタンの画像を、`Image` や `Label` で作らない。機器を替えても変わらず、割り当てともずれる。
 - 結果を返さず、奥の操作を止める画面（演出、オーバーレイの UI）は、`blocksInput` を `true` にしたレイアウトで作る。閉じる手段を必ず用意する。結果で続きの動作が変わるなら、ダイアログにする。
 - 通知は `ShowToast` で書く。見た目と場所は、`SetProject` の `toast` のスロットで決め、`render-toast` で確かめる。
 - リストには、項目の数が変わるときの大きさ `sizeMode` と、端での動き `edge` を選ぶ。`Grow` と `Shrink` では、`pivot` を、並べ始める端（縦なら上）に合わせる。中央のままだと、項目が少ないときに中央へ寄る。
@@ -61,6 +65,7 @@ AI が、CLI で画面の下書きを作り、指示書を出力するまでの�
 | --- | --- |
 | エラーと警告 | `validate`。意図した警告は、理由を書いて `suppressedWarnings` で抑制する |
 | 見た目 | `render シーン --output FILE`。重なりを調べるときは `--guides`、状態を調べるときは `--focus` と `--state` |
+| 入力ガイドの図柄 | `render --mode KeyboardConsole`、`--mode GamepadConsole --gamepad Switch` など |
 | 広さを変えたときの配置 | `render --size WxH`。最小の広さと、広い場合の両方を調べる |
 | 部品の位置 | `rects シーン` |
 | 遷移の抜け | `flow`、`render-flow --output FILE` |

@@ -955,6 +955,257 @@
 			"additionalProperties": false,
 			"x-element": true
 		},
+		"InputGuide": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"type": {
+					"type": "string",
+					"const": "InputGuide"
+				},
+				"name": {
+					"type": "string",
+					"maxLength": 100,
+					"default": ""
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000,
+					"default": ""
+				},
+				"locked": {
+					"type": "boolean",
+					"default": false
+				},
+				"visible": {
+					"type": "boolean",
+					"default": true
+				},
+				"enabled": {
+					"type": "boolean",
+					"default": true
+				},
+				"opacity": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1,
+					"default": 1
+				},
+				"rect": {
+					"type": "object",
+					"properties": {
+						"anchorMin": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								0.5,
+								0.5
+							]
+						},
+						"anchorMax": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								0.5,
+								0.5
+							]
+						},
+						"pivot": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								0.5,
+								0.5
+							]
+						},
+						"position": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								0,
+								0
+							]
+						},
+						"sizeDelta": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"rotation": {
+							"type": "number",
+							"default": 0
+						},
+						"scale": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								1,
+								1
+							]
+						}
+					},
+					"required": [
+						"sizeDelta"
+					],
+					"additionalProperties": false
+				},
+				"style": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "style",
+					"default": null
+				},
+				"styleOverrides": {
+					"type": "object",
+					"properties": {
+						"Normal": {
+							"$ref": "#/$defs/State"
+						},
+						"Selected": {
+							"$ref": "#/$defs/State"
+						},
+						"Focused": {
+							"$ref": "#/$defs/State"
+						},
+						"Hover": {
+							"$ref": "#/$defs/State"
+						},
+						"Pressed": {
+							"$ref": "#/$defs/State"
+						},
+						"Disabled": {
+							"$ref": "#/$defs/State"
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				},
+				"source": {
+					"type": "string",
+					"enum": [
+						"Input",
+						"Directions",
+						"Pointer",
+						"Scroll"
+					],
+					"default": "Input"
+				},
+				"input": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "input",
+					"default": "Submit"
+				},
+				"button": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "element",
+					"default": null
+				},
+				"data": {
+					"type": [
+						"object",
+						"null"
+					],
+					"properties": {
+						"key": {
+							"type": "string",
+							"maxLength": 100,
+							"minLength": 1
+						},
+						"valueType": {
+							"type": "string",
+							"enum": [
+								"Text",
+								"Integer",
+								"Number",
+								"Boolean",
+								"Image",
+								"List"
+							]
+						},
+						"sample": {
+							"type": [
+								"string",
+								"number",
+								"boolean",
+								"null"
+							],
+							"default": null
+						},
+						"format": {
+							"type": "string",
+							"maxLength": 200,
+							"default": "{value}"
+						},
+						"memo": {
+							"type": "string",
+							"maxLength": 4000,
+							"default": ""
+						}
+					},
+					"required": [
+						"key",
+						"valueType"
+					],
+					"additionalProperties": false,
+					"default": null
+				},
+				"tweens": {
+					"$ref": "#/$defs/Tweens",
+					"default": {}
+				}
+			},
+			"required": [
+				"id",
+				"type",
+				"rect"
+			],
+			"additionalProperties": false,
+			"x-element": true
+		},
 		"Placeholder": {
 			"type": "object",
 			"properties": {
@@ -1524,6 +1775,16 @@
 					"minimum": 0,
 					"x-decimals": 3,
 					"default": 0.5
+				},
+				"input": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "input",
+					"default": null
 				},
 				"data": {
 					"type": [
@@ -5255,6 +5516,9 @@
 					"$ref": "#/$defs/Image"
 				},
 				{
+					"$ref": "#/$defs/InputGuide"
+				},
+				{
 					"$ref": "#/$defs/Placeholder"
 				},
 				{
@@ -5293,6 +5557,7 @@
 				"Panel",
 				"Label",
 				"Image",
+				"InputGuide",
 				"Placeholder",
 				"Button",
 				"TabButton",

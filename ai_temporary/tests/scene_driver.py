@@ -201,6 +201,20 @@ class Artist(Hand):
                     assert panel.form.fields["duration"].known == composing.Decimal("0.15")
         self.click(panel, "出現")
 
+    def guides(self, items):
+        """共通のガイドの内容を、表で作る。"""
+        panel = self.sheet.setting_panel
+        while self.sheet.document.data["guides"]:
+            panel.guide_table.setCurrentCell(0, 0)
+            self.click(panel.form, "削除")
+        for row, item in enumerate(items):
+            self.click(panel.form, "追加")
+            box = panel.guide_table.cellWidget(row, 0)
+            box.setCurrentIndex(box.findData(f"Input:{item.get('input', 'Submit')}" if item.get("source", "Input") == "Input" else item["source"]))
+            box.activated.emit(box.currentIndex())
+            if item.get("text"):
+                panel.guide_table.item(row, 1).setText(item["text"])
+
     # ---- シーンの全体
 
     def settings(self, data):
@@ -214,6 +228,9 @@ class Artist(Hand):
         for name, value in values.items():
             fields.fields = {key: widget for key, (widget, _) in panel.fields.items()}
             self.fill(fields, **{name: value})
+        if data.get("guides") is not None:
+            self.fill(SimpleNamespace(fields={"guides": panel.fields["guides"][0]}), guides=True)
+            self.guides(data["guides"])
         self.tweens(None, data.get("tweens", {}))
 
     def paint(self, id, data):

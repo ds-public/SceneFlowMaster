@@ -13,6 +13,10 @@
 	},
 	"focus": { "initial": null, "wrap": true, "remember": true },
 	"cancelElement": "Back",
+	"guides": [
+		{ "source": "Input", "input": "Submit", "text": "えらぶ" },
+		{ "source": "Input", "input": "Cancel", "text": "もどる" }
+	],
 	"triggers": [],
 	"elements": [
 		{
@@ -74,45 +78,12 @@
 						"padding": [0, 0, 0, 0]
 					},
 					"longPress": 0.5,
+					"input": null,
 					"data": null,
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [ { "id": "Back_Click", "event": "Click", "memo": "", "actions": [ { "action": "GoBack" } ] } ],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
 					"focusable": true
-				},
-				{
-					"id": "Help",
-					"type": "Label",
-					"name": "",
-					"memo": "",
-					"visible": true,
-					"enabled": true,
-					"opacity": 1,
-					"rect": {
-						"anchorMin": [0, 1],
-						"anchorMax": [0, 1],
-						"pivot": [0, 1],
-						"position": [88, 0],
-						"sizeDelta": [288, 24],
-						"rotation": 0,
-						"scale": [1, 1]
-					},
-					"style": null,
-					"styleOverrides": { "Normal": { "textColor": "#FFA8C0B4" } },
-					"text": {
-						"value": "決定：えらぶ　キャンセル：もどる",
-						"font": null,
-						"size": null,
-						"align": "Right",
-						"verticalAlign": "Middle",
-						"wrap": false,
-						"overflow": "Visible",
-						"lineSpacing": 0,
-						"letterSpacing": 0,
-						"padding": [0, 0, 0, 0]
-					},
-					"data": null,
-					"tweens": { "enter": [], "exit": [] }
 				}
 			]
 		}

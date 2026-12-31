@@ -111,9 +111,11 @@ MyGame/
 | `cursor.focus.fit` | `Point`、`Frame` | `Point` | 部品の決まった位置に置くか、部品を囲む枠にするか |
 | `cursor.focus.anchor`、`pivot`、`offset` | 座標 | 上の例の値 | `Point` での、部品の基準点、画像の中心点、ずらす量 |
 | `cursor.focus.padding` | 四辺 | `[0, 0, 0, 0]` | `Frame` での、部品の外側への広がり |
+| `gamepad.swapOnSwitch` | `true`、`false` | `true` | ゲームパッドの種類が Switch の間、`Submit` と `Cancel` のボタンを入れ替えるか |
+| `guideBar` | - | 示さない | 共通のガイド。[第 3.3 節](#33-共通のガイド) |
 | `inputs` | - | [仕様書 第 5.5 節](02-Specification.md#55-入力の割り当て) | 論理的な入力の ID をキーとする割り当て |
 
-`buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight` とする。スティックは割り当てられない。
+`buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight` とする。スティックは割り当てられない。`mouse` は、`Submit` の `["Left"]` と、`Cancel` の `["Right"]` だけがあり、変えられない。
 
 ### 3.1 トースト
 
@@ -164,6 +166,23 @@ MyGame/
 | `button.spacing` | 8 | ボタンの間 |
 | `button.font`、`button.size` | プロジェクトの設定 | ラベルのフォントと、文字の大きさ |
 
+### 3.3 共通のガイド
+
+`guideBar` に書く。働きは、[仕様書 第 5.6 節](02-Specification.md#56-入力ガイドアイコン) に従う。
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `enabled` | `false` | 示すか |
+| `anchor`、`pivot`、`position` | `[0, 0]`、`[0, 0]`、`[8, 8]` | 画面の側の基準、ガイドの側の基準、ずらす量。意味は `rect` と同じ |
+| `iconSize` | `null` | 図柄を収める枠の幅と高さ。`null` なら文字に合わせる。高さは、滑らかな図柄では行の高さの 1.5 倍、ドット絵では 16 の整数倍（行の高さ ÷ 12 を丸めた数。最小は 1）とし、幅は高さの 1.5 倍とする |
+| `gap` | 4 | 図柄と文の間 |
+| `spacing` | 12 | 隣の操作との間 |
+| `padding` | すべて 0 | 土台の内側の余白 |
+| `font`、`size` | `null` | 文のフォントと大きさ。`null` なら既定のもの |
+| `style` | `null` | 土台の背景と、文字の色 |
+
+大きさは内容から決まる。
+
 ## 4. シーン
 
 ### 4.1 共通の項目
@@ -179,6 +198,7 @@ MyGame/
 | `focus.wrap` | `true` | 端で反対側に移るか |
 | `focus.remember` | `true`。ダイアログは `false` | 前の位置を復元するか |
 | `cancelElement` | `null` | キャンセルの入力で使うボタン。[仕様書 第 5.2 節](02-Specification.md#52-キャンセルの入力) |
+| `guides` | `null` | 共通のガイドの内容。`{ "source", "input", "text" }` の配列。`source`（`Input`）と `input`（`Submit`）は `InputGuide` と同じ。`text`（`null`）は横に示す文で、`null` なら入力の名前。全体が `null` なら自動、`[]` なら示さない |
 | `elements` | `[]` | UI 部品。親はシーンの範囲とする |
 | `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
 
@@ -311,7 +331,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `Panel` | `arrange`（`None`）: `None`、`Horizontal`、`Vertical`、`Grid`。`padding`（すべて 0）、`spacing`（`[0, 0]`）、`columns`（1。`Grid` だけ）、`childAlign`（`TopLeft`） |
 | `Image` | `image`（必須）、`fit`（`Stretch`）: `Stretch`、`Contain`、`Cover`、`Slice`、`Tile`。`tint`（`#FFFFFFFF`） |
 | `Placeholder` | `content`（`Sprite`）: `Sprite`、`Video`、`Model3D`、`Other` |
-| `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数 |
+| `InputGuide` | `source`（`Input`）: `Input`、`Directions`、`Pointer`、`Scroll`。`input`（`Submit`）: `source` が `Input` のときに示す論理的な入力。`button`（`null`）: 入力を合わせる `Button` か `Component`。あれば `source` と `input` より優先する。`tint`（`#FFFFFFFF`） |
+| `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数。`input`（`null`）: 対応する論理的な入力。`Submit`、`Cancel`、方向は指定できない |
 | `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`） |
 | `CheckBox` | `checked`（`false`） |
 | `RadioButton` | `group`（必須）、`value`（必須）、`selected`（`false`） |

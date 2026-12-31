@@ -1,13 +1,17 @@
 """何も選んでいないときの右側。シーンの設定と、再利用する部品の公開。複数を選んだときの欄も置く。"""
 
+import copy
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from ..application import composing
-from ..core import focusing, graph
+from ..core import focusing, graph, guiding
 from ..core.model import elements
+from .element_panel import Table, shift
 from .fields import Check, Choice, Form, Line, Memo, Real, head
 from .flow_inspector import ScenePanel, button, line
+from .guide_view import SOURCES, inputs
 from .scene_names import FIELDS, VALUES
 from .schema_fields import choices, field, put
 from .tips import attach
@@ -98,7 +102,7 @@ class SettingPanel(QWidget):
     def show_scene(self, id):
         self.common.show_scene(id)
         document, model = self.desk.document, self.desk.project.model
-        key = id, document.kind, repr(composing.names(document)), repr(sorted(model.assets.data["assets"]))
+        key = id, document.kind, repr(composing.names(document)), repr(sorted(model.assets.data["assets"])), repr(inputs(model.project.data)), repr(document.data["guides"] is None)
         if key != self.key:
             self.key = key
             self.rebuild(document)
@@ -125,6 +129,7 @@ class SettingPanel(QWidget):
                 widget.setToolTip("同じ名前のレイアウトは、1 つだけを表示します。タブの切り替えに使います。空なら、ほかと一緒に表示します")
             self.add(name, "" if isinstance(widget, Check) else label, widget, lambda data, name=name: data[name])
         self.build_focus(document)
+        self.build_guides(document)
         if kind == "Screen":
             self.build_bgm(model)
         self.room.replaceWidget(old, self.form)
@@ -143,6 +148,63 @@ class SettingPanel(QWidget):
                  lambda data: data["cancelElement"])
         self.add("wrap", "", Check("端で反対側へ移る", True, lambda on: self.set("カーソルの設定を変える", focus=dict(wrap=on)), "移る先がないときに、反対の端の部品へ移ります"), lambda data: data["focus"]["wrap"])
         self.add("remember", "", Check("前の位置を覚える", False, lambda on: self.set("カーソルの設定を変える", focus=dict(remember=on)), "次に表示したときに、前のカーソルの位置に戻します"), lambda data: data["focus"]["remember"])
+
+    # ---- 共通のガイド
+
+    def build_guides(self, document):
+        """画面の隅に示す、共通のガイドの内容。"""
+        self.form.lines.addRow(head("共通のガイド"))
+        self.add("guides", "内容", Choice([(False, "自動"), (True, "このシーンで決める")], False, self.own_guides,
+                 "「自動」では、決定と、使えるときだけキャンセルを示します。共通のガイドを使うかと、見た目は、「共通設定」で決めます"), lambda data: data["guides"] is not None)
+        if document.data["guides"] is None:
+            return
+        project = self.desk.project.model.project.data
+        self.uses = [(f"Input:{id}", name) for id, name in inputs(project)] + [(name, label) for name, label in SOURCES.items()]
+        table = Table(["操作", "文"], self.guide_changed, "操作と、その横に示す文です。文を空にすると、入力の名前を示します。1 つもなければ、このシーンではガイドを隠します", 130)
+        self.form.lines.addRow(table)
+        self.form.lines.addRow(line(button("追加", "示す操作を、最後に追加します", self.add_guide), button("削除", "選んだ操作を、ガイドから外します", self.remove_guide),
+                                    button("上へ", "選んだ操作を、1 つ前にします", lambda: self.shift_guides(-1)), button("下へ", "選んだ操作を、1 つ後にします", lambda: self.shift_guides(1))))
+        self.guide_table = table
+        self.fields["guideTable"] = table, lambda data: [((self.uses, self.use_of(item)), item["text"] or "") for item in data["guides"]]
+
+    @staticmethod
+    def use_of(item):
+        return f"Input:{item['input']}" if item["source"] == "Input" else item["source"]
+
+    @property
+    def guides(self):
+        return copy.deepcopy(self.desk.document.data["guides"])
+
+    def own_guides(self, own):
+        found = guiding.listed([self.desk.document]) if own else None
+        return self.set("共通のガイドの内容を変える", guides=found)
+
+    def guide_changed(self, row, column, value):
+        items = self.guides
+        if column == 0:
+            source, _, name = value.partition(":")
+            items[row] |= dict(source=source) | (dict(input=name) if name else {})
+        else:
+            items[row]["text"] = value or None
+        return self.set("共通のガイドの内容を変える", guides=items)
+
+    def add_guide(self):
+        items = self.guides
+        used = [self.use_of(item) for item in items]
+        source, _, name = next((use for use, _ in self.uses if use not in used), self.uses[0][0]).partition(":")
+        if self.set("共通のガイドに追加する", guides=[*items, dict(source=source, input=name or "Submit", text=None)]):
+            self.guide_table.setCurrentCell(len(items), 0)
+
+    def remove_guide(self):
+        items, row = self.guides, self.guide_table.currentRow()
+        if 0 <= row < len(items):
+            del items[row]
+            self.set("共通のガイドから削除する", guides=items)
+
+    def shift_guides(self, step):
+        row = self.guide_table.currentRow()
+        if (items := shift(self.guides, row, step)) and self.set("共通のガイドの順を変える", guides=items):
+            self.guide_table.setCurrentCell(row + step, 0)
 
     def build_bgm(self, model):
         self.form.lines.addRow(head("BGM"))

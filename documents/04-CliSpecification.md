@@ -85,11 +85,15 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
 | `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿。描く対象に当てはめる。スクリーンでは、レイアウトにも当てはめる |
+| `--mode モード` | `MousePointer` | 入力ガイドアイコンの図柄を決める入力モード。カーソルは変わらない |
+| `--gamepad 種類` | `Xbox` | 入力ガイドアイコンの、ゲームパッドの種類。`Xbox`、`DualShock4`、`DualSense`、`Switch` |
 | `--guides` | なし | 部品の枠と ID を重ねる |
 
 部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
 
 `render-toast --slot N --text 文 --output FILE` は、トーストの PNG を、`render-common-dialog --input FILE --output FILE` は、汎用ダイアログの PNG を出力する。どちらも、仮想画面の大きさで、背後は透明とする。`--input` には、`OpenCommonDialog` の動作の JSON を渡す（`-` は標準入力）。`--size` と `--zoom` も使える。
+
+`render-input-guides --output-dir DIR` は、入力ガイドアイコンのすべての図柄を、`{図柄の名前}.png` として出力する。同じ名前のファイルは置き換える。差し替える画像を作るときの、もとにできる。
 
 `render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。ただし、見出しには ID も示す。長いほうの辺が 8192 を超えるときは、縮小する。
 
@@ -128,8 +132,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `Expect` | `screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
-- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、入力モード、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
-- `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さとする。
+- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
+- `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さ、`gamepad` は、ゲームパッドの種類（既定は `Xbox`）とする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
 
 | `result` | 内容 |
@@ -303,6 +307,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | フロー編集 | シーンときっかけの操作、`flow`、`render-flow`、フロー編集の操作 |
 | シーン編集 | UI 部品、整列、アンカー、Tween、スタイルの操作、`render`、`rects` |
 | 再利用する部品の編集 | 再利用する部品の操作 |
+| 図柄の一覧 | `render-input-guides` |
 | トースト、汎用ダイアログの編集 | `SetProject`、`render-toast`、`render-common-dialog` |
 | 素材の管理 | `import`、素材の操作 |
 | プレビュー | `simulate` |

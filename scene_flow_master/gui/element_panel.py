@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHeaderView, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..application import composing, flowing
-from ..core import focusing, graph
+from ..core import focusing, graph, guiding
 from ..core.looks import look
 from ..core.model import elements
 from .anchor_picker import AnchorPicker
@@ -183,7 +183,7 @@ class ElementPanel(QWidget):
         published = self.component_of(element)
         key = (self.document.kind, self.document.id, id, self.arranged, self.root, self.stretch, data and data["valueType"], self.state,
                repr(published and (published.data["properties"], published.data["events"])), repr(composing.names(self.document)),
-               repr([sorted(model.scenes), sorted(model.components), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"])]),
+               repr([sorted(model.scenes), sorted(model.components), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"]), {id: item["name"] for id, item in model.project.data["inputs"].items()}]),
                repr([item["id"] for item in element.get("options", ())]), self.desk.canvas.document.kind, repr(self.targets()))
         if key != self.key:
             self.key = key
@@ -401,7 +401,20 @@ class ElementPanel(QWidget):
                 options = [(None, "選ばない"), *((item["id"], item["text"] or item["id"]) for item in element["options"])]
                 widget = Choice(options, element["selected"], lambda value: self.set("最初の選択を変える", selected=value), "最初に選ばれている選択肢です")
                 label = "最初の選択"
+            if name == "button":
+                parts = [(None, "合わせない"), *((item["id"], item["id"]) for _, item in elements(self.document) if item["type"] in ("Button", "Component"))]
+                widget = Choice(parts, element["button"], lambda value: self.set("合わせるボタンを変える", button=value), tip)
+            if name == "input":
+                # 役割の決まった入力は、ボタンに対応させられない
+                known = [item for item in choices(self.model, "input") if kind == "InputGuide" or item[0] not in guiding.FIXED]
+                label, tip = ("示す入力", "この入力に割り当てたキーやボタンを示します") if kind == "InputGuide" else (label, tip)
+                widget = Choice(known if kind == "InputGuide" else [(None, "なし"), *known], element["input"], lambda value: self.set(f"{FIELDS['input'][0]}を変える", input=value), tip)
             self.add(name, "" if isinstance(widget, Check) else label, widget, lambda element, name=name: element[name])
+        if kind == "InputGuide":
+            def fit(element):
+                self.fields["source"].setEnabled(element["button"] is None)
+                self.fields["input"].setEnabled(element["button"] is None and element["source"] == "Input")
+            self.loaders.append(fit)
         if kind == "DropDown":
             self.build_options()
         if kind == "ListView":

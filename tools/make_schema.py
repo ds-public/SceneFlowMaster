@@ -137,6 +137,7 @@ def words(align="Center"):
 
 ALIGN = default(enum("Left", "Center", "Right"), "Center")
 FONT = dict(font=default(nullable(target("asset:Font")), None), size=default(nullable(number(1)), None))
+GUIDE_SOURCE = default(enum("Input", "Directions", "Pointer", "Scroll"), "Input")
 DIRECTION = default(enum("Horizontal", "Vertical"), "Horizontal")
 VALUE_CHANGED = ("ValueChanged",)
 # 種類ごとの (固有の項目, 発生する操作)。操作が None の種類は、操作とカーソルの項目を持たない
@@ -147,8 +148,9 @@ ELEMENTS = dict(
     Label=(dict(text=words("Left")), None),
     Image=(dict(image=target("asset:Image"), fit=default(enum("Stretch", "Contain", "Cover", "Slice", "Tile"), "Stretch"),
                 tint=default(COLOR, WHITE)), None),
+    InputGuide=(dict(source=GUIDE_SOURCE, input=default(target("input"), "Submit"), button=default(nullable(target("element")), None)), None),
     Placeholder=(dict(content=default(enum("Sprite", "Video", "Model3D", "Other"), "Sprite"), text=words()), None),
-    Button=(dict(text=words(), longPress=default(SECONDS, 0.5)), ("Click", "LongPress")),
+    Button=(dict(text=words(), longPress=default(SECONDS, 0.5), input=default(nullable(target("input")), None)), ("Click", "LongPress")),
     TabButton=(dict(text=words(), group=KEY, selected=OFF, layout=default(nullable(target("layout")), None)), ("Selected",)),
     CheckBox=(dict(text=words(), checked=OFF), VALUE_CHANGED),
     RadioButton=(dict(text=words(), group=KEY, value=KEY, selected=OFF), VALUE_CHANGED),
@@ -271,6 +273,8 @@ def scene(kind, own):
     parts |= dict(
         focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=ON, remember=OFF if kind == "Dialog" else ON)), {}),
         cancelElement=default(nullable(target("element")), None),
+        guides=default(nullable(array(obj(dict(source=GUIDE_SOURCE, input=default(target("input"), "Submit"),
+                                               text=default(nullable(text(100)), None))))), None),
         triggers=default(array(union("event", list(TRIGGERS))), []),
         elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
     return document(kind, parts, elements(ALL, True) | actions(kind) | TRIGGERS)
@@ -285,12 +289,17 @@ INPUT = obj(dict(name=NAME, keys=default(array(enum(*KEYS), uniqueItems=True), [
                  buttons=default(array(enum(*BUTTONS), uniqueItems=True), [])))
 
 
-def assigned(name, keys, buttons):
-    return default(INPUT, dict(name=name, keys=keys, buttons=buttons))
+def assigned(name, keys, buttons, mouse=None):
+    """mouse は、役割の決まった、変えられないマウスのボタン。"""
+    if mouse is None:
+        return default(INPUT, dict(name=name, keys=keys, buttons=buttons))
+    fixed = default(array(enum(mouse), minItems=1, maxItems=1), [mouse])
+    whole = dict(INPUT, properties=INPUT["properties"] | dict(mouse=fixed))
+    return default(whole, dict(name=name, keys=keys, buttons=buttons, mouse=[mouse]))
 
 
 INPUTS = dict(
-    Submit=assigned("決定", ["Enter", "Space"], ["South"]), Cancel=assigned("キャンセル", ["Escape"], ["East"]),
+    Submit=assigned("決定", ["Enter", "Space"], ["South"], "Left"), Cancel=assigned("キャンセル", ["Escape"], ["East"], "Right"),
     Up=assigned("上", ["Up", "W"], ["DPadUp"]), Down=assigned("下", ["Down", "S"], ["DPadDown"]),
     Left=assigned("左", ["Left", "A"], ["DPadLeft"]),
     Right=assigned("右", ["Right", "D"], ["DPadRight"]),
@@ -405,7 +414,7 @@ STEPS = dict(
 
 def script():
     defs = {f"Step_{name}": obj(head(name, "do") | parts | STEP) for name, parts in STEPS.items()}
-    return document("SimulationScript", dict(start=optional(ID), screen=optional(ID), size=optional(vector(number(1, 8192, "integer"))),
+    return document("SimulationScript", dict(start=optional(ID), screen=optional(ID), gamepad=optional(enum("Xbox", "DualShock4", "DualSense", "Switch")), size=optional(vector(number(1, 8192, "integer"))),
                                              steps=array(union("do", list(defs)))), defs)
 
 
@@ -428,6 +437,11 @@ def build():
             focus=default(obj(dict(image=default(IMAGE, None), fit=default(enum("Point", "Frame"), "Point"),
                                    anchor=default(vector(), [0, 0.5]), pivot=default(vector(), [1, 0.5]),
                                    offset=default(vector(), [-2, 0]), padding=default(EDGES, [0, 0, 0, 0]))), {}))), {}),
+        guideBar=default(obj(dict(
+            enabled=OFF, anchor=default(vector(RATIO), [0, 0]), pivot=default(vector(), [0, 0]), position=default(vector(), [8, 8]),
+            iconSize=default(nullable(vector(number(1))), None), gap=default(number(0), 4), spacing=default(number(0), 12),
+            padding=default(EDGES, [0, 0, 0, 0]), **FONT, style=default(nullable(target("style")), None))), {}),
+        gamepad=default(obj(dict(swapOnSwitch=ON)), {}),
         inputs=default(obj(INPUTS, INPUT) | dict(propertyNames=ID), {})), TWEENS)
     layout = obj(dict(layout=target("layout"), initial=OFF, overrides=default(table(ref("Actions")), {})))
     bgm = obj(dict(mode=default(enum("Keep", "Play", "Stop"), "Keep"), asset=default(nullable(target("asset:Bgm")), None),

@@ -21,6 +21,15 @@
 			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 			"x-id": true
 		},
+		"gamepad": {
+			"type": "string",
+			"enum": [
+				"Xbox",
+				"DualShock4",
+				"DualSense",
+				"Switch"
+			]
+		},
 		"size": {
 			"type": "array",
 			"items": {

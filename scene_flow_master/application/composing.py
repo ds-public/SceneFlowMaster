@@ -298,7 +298,7 @@ def names(document):
     return [element["id"] for _, element in elements(document)]
 
 
-SHARES = dict(Panel=(0.4, 0.4), Label=(0.25, 0.08), Image=(0.15, 0.25), Placeholder=(0.3, 0.3), Button=(0.2, 0.08), TabButton=(0.2, 0.08),
+SHARES = dict(Panel=(0.4, 0.4), Label=(0.25, 0.08), Image=(0.15, 0.25), Placeholder=(0.3, 0.3), InputGuide=(0.06, 0.07), Button=(0.2, 0.08), TabButton=(0.2, 0.08),
               CheckBox=(0.2, 0.08), RadioButton=(0.2, 0.08), Slider=(0.25, 0.06), ProgressBar=(0.25, 0.04), TextInput=(0.25, 0.08),
               DropDown=(0.2, 0.08), ScrollArea=(0.4, 0.4), ListView=(0.4, 0.4), Component=(0.3, 0.1))
 WORDS = dict(Label="文字", Button="ボタン", TabButton="タブ", CheckBox="項目", RadioButton="項目")
@@ -448,6 +448,8 @@ def delete(document, ids):
     if document.data.get("cancelElement") in gone:
         result.append(set_document(document, cancelElement=None))
     for _, element in elements(document):
+        if element.get("button") in gone and element["id"] not in gone:
+            result.append(set_element(document, element["id"], button=None))
         back = {side: None for side, move in element.get("navigation", {}).items() if isinstance(move, str) and move in gone}
         if back and element["id"] not in gone:
             result.append(set_element(document, element["id"], navigation=back))

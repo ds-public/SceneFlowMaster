@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image
 
@@ -14,6 +15,12 @@ def painter(project):
     if project.painter is None:
         project.painter = _painter(project)
     return project.painter
+
+
+@lru_cache(maxsize=None)
+def letters():
+    """入力ガイドアイコンの文字に使う、付属のフォント。"""
+    return (Path(__file__).resolve().parents[1] / "fonts/MPLUS1-Regular.ttf").read_bytes()
 
 
 def _painter(project):
@@ -31,4 +38,4 @@ def _painter(project):
                 return image.convert("RGBA")
         except (OSError, SyntaxError, ValueError) as exc:
             raise Problem("INVALID_ASSET", f"素材 {name} のファイルを読み込めません。{exc}", value=name) from exc
-    return Painter(project.model, read, open_image)
+    return Painter(project.model, read, open_image, letters())

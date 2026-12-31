@@ -9,6 +9,7 @@ from . import theme
 from .compositor import converted
 from .fields import Choice, Line, Maybe, Memo, Real, Several, Tint
 from .flow_inspector import button, line
+from .guide_view import IconDialog
 from .input_panel import InputPanel
 from .rooms import Rooms
 from .schema_fields import choices
@@ -65,7 +66,8 @@ class CommonPage(SettingDesk):
             return
         model = self.model
         key = (repr({id: (item["name"], item["kind"]) for id, item in model.assets.data["assets"].items()}),
-               repr({id: item.data["name"] for id, item in model.scenes.items() if item.kind == "Screen"}))
+               repr({id: item.data["name"] for id, item in model.scenes.items() if item.kind == "Screen"}),
+               repr({id: item["name"] for id, item in model.styles.data["styles"].items()}))
         if key != self.key:
             self.key = key
             self.rebuild()
@@ -99,7 +101,7 @@ class CommonPage(SettingDesk):
 
     def groups(self):
         return (("プロジェクト", self.build_project), ("解像度", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
-                ("共通の SE", self.build_se), ("カーソル", self.build_cursor))
+                ("共通の SE", self.build_se), ("カーソル", self.build_cursor), ("入力ガイド", self.build_guide))
 
     def build_project(self):
         self.add("name", "名前", Line("", lambda value: self.set("name", value, "プロジェクトの名前を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))
@@ -194,6 +196,28 @@ class CommonPage(SettingDesk):
         self.several("cursor.focus.padding", "囲む余白", "カーソルの設定を変える", "部品の外側へ広げる量です", ("左", "下", "右", "上"), 0, MOST)
         self.cursor_view = CursorView()
         self.section.form.lines.addRow(self.cursor_view)
+
+    def build_guide(self):
+        words = "入力ガイドの設定を変える"
+        self.check("guideBar.enabled", "共通のガイドを表示する", words, "画面の隅に、決定やキャンセルなど、今使える操作を示します。内容は、シーンごとに変えられます")
+        self.several("guideBar.anchor", "画面の側の基準", words, "ガイドを置く、画面の中の点です。左下を 0、右上を 1 とします", ("X", "Y"), 0, 1, 0.5)
+        self.several("guideBar.pivot", "ガイドの側の基準", words, "画面の側の基準に合わせる、ガイドの中の点です。左下を 0、右上を 1 とします", ("X", "Y"), -100, 100, 0.5)
+        self.several("guideBar.position", "基準からの位置", words, "基準の点からずらす量です。右と上が正です", ("X", "Y"), -MOST, MOST)
+        self.add("guideBar.iconSize", "図柄の大きさ", Maybe(None, lambda value: self.set("guideBar.iconSize", value, words, True), lambda value, changed: self.pair(
+            changed, "図柄を収める枠の幅です。どの機器でも、同じ枠に収めます", "図柄を収める枠の高さです。どの機器でも、同じ枠に収めます", value), [24, 16],
+            tip="外すと、文字の大きさに合わせます"))
+        self.real("guideBar.gap", "図柄と文の間隔", words, "図柄と、その横の文の間隔です", 0, MOST, 1, "")
+        self.real("guideBar.spacing", "操作の間隔", words, "隣の操作との間隔です", 0, MOST, 1, "")
+        self.several("guideBar.padding", "内側の余白", words, "ガイドの土台の、内側の余白です", ("左", "下", "右", "上"), 0, MOST)
+        self.choose("guideBar.font", "フォント", words, "ガイドの文のフォントです", choices(self.model, "asset:Font", "既定のフォント"))
+        self.add("guideBar.size", "文字の大きさ", Maybe(None, lambda value: self.set("guideBar.size", value, words, True), lambda value, changed: Real(1, 1000, value, changed, 1, "文字の大きさです"),
+                 12, tip="外すと、プロジェクトの既定の大きさを使います"))
+        self.choose("guideBar.style", "スタイル", words, "土台の背景と、文字の色です", choices(self.model, "style", "なし"))
+        self.check("gamepad.swapOnSwitch", "Switch では、決定とキャンセルのボタンを入れ替える", words, "Switch の慣習に合わせ、右のボタンを決定にします。操作と図柄の両方に働きます")
+        self.section.form.lines.addRow(line(button("図柄の一覧…", "すべての図柄を示します。差し替える方法の説明と、PNG の書き出しもあります", self.show_icons)))
+
+    def show_icons(self):
+        self.host.guard(lambda: IconDialog(self, self.project).exec())
 
     # ---- ほかの画面から
 

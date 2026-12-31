@@ -25,6 +25,7 @@ from scene_flow_master.adapters import settings
 from scene_flow_master.gui import desk, preview, start
 from scene_flow_master.gui import window as window_module
 from scene_flow_master.gui.deploy_dialog import DeployDialog
+from scene_flow_master.gui.guide_view import IconDialog
 
 OUTPUT = ROOT / "Manual/images"
 app = QApplication([])
@@ -98,6 +99,10 @@ def main():
     shot(window, "styles")
     window.tabs.setCurrentWidget(window.common)
     shot(window, "common")
+    icons = IconDialog(window, window.project)
+    icons.show()
+    shot(icons, "guides")
+    icons.close()
     window.open_toast()
     shot(window, "toast")
     page = window.open_common_dialog()
