@@ -17,7 +17,7 @@ from .desk import show_places
 from .flow_inspector import Guide, Inspector, button
 from .flow_view import ContainerItem, EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
-from .scene_dialogs import ContainerDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
+from .scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
 from .scene_list import SceneList
 from .tips import attach
 from .widgets import LABELS, panel, scene_label
@@ -167,6 +167,8 @@ class FlowPage(QWidget):
         self.list.picked.connect(self.pick_listed)
         self.list.opened.connect(self.opened.emit)
         self.list.moved.connect(lambda id, index: self.apply([dict(op="MoveScene", id=id, index=index)], "シーンの一覧の順を変える"))
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self.show_list_menu)
         column.addWidget(self.list, 1)
         whole = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         whole.addWidget(box)
@@ -305,6 +307,40 @@ class FlowPage(QWidget):
         if not self.quiet:
             self.select(id)
 
+    def show_list_menu(self, spot):
+        """一覧の、シーンか種類の見出しのメニュー。"""
+        item = self.list.itemAt(spot)
+        if item is None or self.project is None:
+            return
+        menu = QMenu(self)
+
+        def add(text, tip, action, on=True):
+            entry = QAction(text, menu, toolTip=tip, enabled=on)
+            entry.triggered.connect(lambda _: action())
+            menu.addAction(entry)
+        if id := item.data(0, ROLE):
+            kind = self.project.model.scenes[id].kind
+            add("開く", "シーンの内容を、タブで開きます", lambda: self.opened.emit(id))
+            add("ここからプレビュー", "このシーンから再生します", lambda: self.preview_wanted.emit(id))
+            menu.addSeparator()
+            if kind == "Screen":
+                add("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), self.project.model.project.data["startScreen"] != id)
+            add("名前と説明を設定…", "一覧とノードに示す名前と、AI に伝える説明を変えます", lambda: self.describe_scene(id))
+            add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
+            add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
+            add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
+            menu.addSeparator()
+            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.confirm_delete(id))
+        else:
+            kind = next(kind for kind, group in self.list.groups.items() if group is item)
+            add(f"{LABELS[kind]}を追加…", SCENE_TIPS[kind], lambda: self.new_scene(kind))
+            menu.addSeparator()
+            add("展開", "この種類のシーンを、一覧に示します", lambda: self.list.groups[kind].setExpanded(True), not item.isExpanded())
+            add("折畳", "この種類のシーンを、一覧で隠します", lambda: self.list.groups[kind].setExpanded(False), item.isExpanded())
+        attach(menu)
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(self.list.viewport().mapToGlobal(spot))
+
     # ---- 選択
 
     def pick_node(self, id):
@@ -436,6 +472,21 @@ class FlowPage(QWidget):
             if self.apply([dict(op="RenameScene", id=id, to=dialog.result_id)], f"{id} の ID を変える"):
                 self.pick_node(dialog.result_id)
 
+    def describe_scene(self, id):
+        data = self.project.model.scenes[id].data
+        dialog = WordsDialog(self, f"{id} の名前と説明", "決定", data["name"], data["memo"],
+                             ("一覧とノードに示す名前です。日本語を使えます。空にすると、ID を示します", "画面の目的や、条件による違いを、AI に伝えます"))
+        if self.run(dialog):
+            values = {name: value for name, value in dialog.answer.items() if value != data[name]}
+            if values:
+                self.apply([dict(op="SetScene", id=id, values=values)], f"{id} の名前と説明を変える")
+
+    def confirm_delete(self, id):
+        name = self.project.model.scenes[id].data["name"]
+        text = f"{LABELS[self.project.model.scenes[id].kind]}「{name or id}」" + (f"（{id}）" if name else "")
+        if self.host.ask("シーンの削除", f"{text}を削除します。本当によろしいですか？", ["削除する", "キャンセル"], "削除した後も、「元に戻す」で戻せます。") == 0:
+            self.delete_scene(id)
+
     def duplicate_scene(self, id):
         dialog = NameDialog(self, "シーンを複製する", "シーン", flowing.numbered(id, {name.casefold() for name in self.project.model.scenes}), self.project.model.scenes)
         if self.run(dialog):
@@ -466,7 +517,7 @@ class FlowPage(QWidget):
         ids = [id for id in self.project.model.scenes if id in self.view.chosen_nodes]
         if not ids:
             return
-        dialog = ContainerDialog(self, "コンテナにまとめる", "まとめる")
+        dialog = WordsDialog(self, "コンテナにまとめる", "まとめる")
         if self.run(dialog):
             self.regroup(ids, None, "コンテナにまとめる", **dialog.answer)
             self.view.choose(container=len(self.project.model.view.data["containers"]) - 1)
@@ -496,7 +547,7 @@ class FlowPage(QWidget):
 
     def edit_container(self, index):
         data = self.project.model.view.data["containers"][index]
-        dialog = ContainerDialog(self, "コンテナの名前と説明を変える", "決定", data["name"], data["memo"])
+        dialog = WordsDialog(self, "コンテナの名前と説明を変える", "決定", data["name"], data["memo"])
         if self.run(dialog):
             self.set_container(index, dialog.answer, "コンテナの名前と説明を変える")
 

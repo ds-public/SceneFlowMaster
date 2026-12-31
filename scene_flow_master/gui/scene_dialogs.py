@@ -201,13 +201,13 @@ class SuppressDialog(Asking):
         return self.whole.isChecked(), self.reason.toPlainText().strip()
 
 
-class ContainerDialog(Asking):
-    """コンテナの名前と説明。"""
+class WordsDialog(Asking):
+    """コンテナかシーンの、名前と説明。"""
 
-    def __init__(self, parent, title, accept, name="", memo=""):
+    def __init__(self, parent, title, accept, name="", memo="", tips=("見出しに示す名前です。日本語を使えます。後からも変えられます", "まとめた目的などのメモです。マウスを重ねると示します")):
         super().__init__(parent, title, accept)
-        self.name = QLineEdit(name, maxLength=100, toolTip="見出しに示す名前です。日本語を使えます。後からも変えられます")
-        self.memo = QPlainTextEdit(memo, toolTip="まとめた目的などのメモです。マウスを重ねると示します", tabChangesFocus=True)
+        self.name = QLineEdit(name, maxLength=100, toolTip=tips[0])
+        self.memo = QPlainTextEdit(memo, toolTip=tips[1], tabChangesFocus=True)
         self.memo.setFixedHeight(70)
         self.form.addRow("名前", self.name)
         self.form.addRow("説明", self.memo)

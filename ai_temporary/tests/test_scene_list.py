@@ -9,6 +9,7 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMenu
 
 from sample import build
 from scene_flow_master.adapters import settings
@@ -130,3 +131,80 @@ def test_new_scene_has_memo(window, monkeypatch):
 def test_menus(window):
     assert [action.text() for action in window.menuBar().actions()] == ["ファイル", "編集", "表示", "プレビュー", "ヘルプ"]
     assert window.save_action.text() == "プロジェクトを保存"
+
+
+@pytest.fixture
+def menu(window, monkeypatch):
+    """項目を右クリックして、出たメニューの {文: 項目} を返す。"""
+    shown = []
+    monkeypatch.setattr(QMenu, "popup", lambda menu, *_: shown.append(menu))
+
+    def press(item):
+        shown.clear()
+        point = window.scenes.visualItemRect(item).center()
+        QTest.mouseClick(window.scenes.viewport(), Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, point)
+        window.scenes.customContextMenuRequested.emit(point)
+        return {entry.text(): entry for entry in shown[-1].actions() if not entry.isSeparator()}
+    return press
+
+
+def test_scene_menu(window, menu, monkeypatch):
+    page, scenes = window.flow, window.scenes
+    first = menu(scenes.rows["Title"])
+    assert not first["開始スクリーンに設定する"].isEnabled()
+    found = menu(scenes.rows["Alpha"])
+    assert window.flow.view.chosen_nodes == {"Alpha"}
+    assert list(found) == ["開く", "ここからプレビュー", "開始スクリーンに設定する", "名前と説明を設定…", "ID を変える…", "複製…", "使っている場所…", "削除…"]
+    found["開始スクリーンに設定する"].trigger()
+    assert window.project.model.project.data["startScreen"] == "Alpha"
+    assert "開始スクリーンに設定する" not in menu(scenes.rows["Confirm"])
+
+    def answer(dialog):
+        dialog.name.setText("甲")
+        dialog.memo.setPlainText("説明文")
+        return True
+    monkeypatch.setattr(page, "run", answer)
+    many = len(window.session.undo_stack)
+    menu(scenes.rows["Alpha"])["名前と説明を設定…"].trigger()
+    data = window.project.model.scenes["Alpha"].data
+    assert (data["name"], data["memo"]) == ("甲", "説明文") and scenes.rows["Alpha"].text(0) == "甲" and len(window.session.undo_stack) == many + 1
+    # 変えなければ、履歴を増やさない
+    menu(scenes.rows["Alpha"])["名前と説明を設定…"].trigger()
+    assert len(window.session.undo_stack) == many + 1
+    monkeypatch.setattr(page, "run", lambda dialog: dialog.line.setText("Copy") or True)
+    menu(scenes.rows["Alpha"])["複製…"].trigger()
+    assert "Copy" in scenes.rows
+
+
+def test_delete_asks_first(window, menu):
+    scenes = window.scenes
+    window.asked.clear()
+    window.replies[:] = [1]
+    menu(scenes.rows["Beta"])["削除…"].trigger()
+    assert "Beta" in scenes.rows and window.asked[0][2] == ["削除する", "キャンセル"] and "Beta" in window.asked[0][1]
+    window.replies[:] = [0]
+    menu(scenes.rows["Beta"])["削除…"].trigger()
+    assert "Beta" not in scenes.rows
+    window.undo()
+    assert "Beta" in scenes.rows
+    # 参照されているものは、消さずに理由を示す
+    window.asked.clear()
+    window.replies[:] = [0]
+    menu(scenes.rows["Shop"])["削除…"].trigger()
+    assert "Shop" in scenes.rows and len(window.asked) == 2 and window.asked[1][0] == "できませんでした"
+
+
+@pytest.mark.parametrize("kind, label", [("Screen", "スクリーン"), ("Layout", "レイアウト"), ("Dialog", "ダイアログ")])
+def test_group_menu(window, menu, monkeypatch, kind, label):
+    group = window.scenes.groups[kind]
+    found = menu(group)
+    assert list(found) == [f"{label}を追加…", "展開", "折畳"] and not found["展開"].isEnabled()
+    found["折畳"].trigger()
+    assert not group.isExpanded() and settings.shut_groups([kind]) == {kind}
+    found = menu(group)
+    assert not found["折畳"].isEnabled()
+    found["展開"].trigger()
+    assert group.isExpanded() and not settings.shut_groups([kind])
+    monkeypatch.setattr(window.flow, "run", lambda dialog: dialog.line.setText("Fresh") or True)
+    menu(group)[f"{label}を追加…"].trigger()
+    assert window.project.model.scenes["Fresh"].kind == kind

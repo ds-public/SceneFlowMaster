@@ -21,7 +21,7 @@ from scene_flow_master.gui.help import AboutDialog
 from scene_flow_master.gui.import_dialog import ImportDialog
 from scene_flow_master.gui.input_panel import PressDialog
 from scene_flow_master.gui.record_dialogs import AutosaveDialog, HistoryDialog
-from scene_flow_master.gui.scene_dialogs import ContainerDialog, NameDialog, NoteDialog, PartDialog, SceneDialog, SuppressDialog
+from scene_flow_master.gui.scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog, SuppressDialog
 from scene_flow_master.gui.start import NewProject, Start
 from scene_flow_master.gui.tween_panel import PresetDialog
 from test_scene_page import SAMPLES, opened, sample
@@ -133,7 +133,7 @@ def test_dialogs(shop, tmp_path):
     window.check_problems()
     made = [
         AboutDialog(window), DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
-        ContainerDialog(window, "x", "まとめる"), NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
+        WordsDialog(window, "x", "まとめる"), NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
         SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window)]
     missing = []
     for dialog in made:
@@ -169,8 +169,10 @@ def test_context_menus(shop, monkeypatch):
     flow = window.flow
     window.edit([dict(op="SetFlowView", values=dict(notes=[dict(text="メモ", position=[0, 0], size=[200, 80])]))], "x")
     for item in [None, *flow.view.scene().items()]:
-        if item is None or type(item).__name__ in ("NodeItem", "EdgeItem", "NoteItem"):
+        if item is None or type(item).__name__ in ("NodeItem", "EdgeItem", "NoteItem", "ContainerItem"):
             flow.show_menu(item, QPointF(0, 0))
+    for item in (*flow.list.groups.values(), flow.list.rows["Title"]):
+        flow.show_list_menu(flow.list.visualItemRect(item).center())
     flow.show_component_menu(flow.components.visualItemRect(flow.components.item(0)).center())
     type(flow).pick(flow, "見出し", ["一", "二"])
     window.check_problems()
