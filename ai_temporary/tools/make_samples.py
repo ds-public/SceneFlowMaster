@@ -277,7 +277,8 @@ def make_game(place, folder):
         "Shop", dict(id="Head", type="Panel", style="Window", rect=rect(8, 8, 368, 32), children=[
             label("Title", rect(16, 0, 160, 32), "旅の道具屋"),
             label("Money", rect(216, 0, 136, 32), "0 G", align="Right", styleOverrides=color("#FFFFE060"),
-                  data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))]),
+                  data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))],
+             tweens=dict(enter=[tween("position", [0, 40], 0.2), tween("opacity", 0, 0.2, ease="Linear")])),
         dict(id="GoodsBack", type="Panel", style="Window", rect=rect(8, 48, 208, 136), children=[
             dict(id="Goods", type="ListView", name="販売品", itemComponent="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"), edge="Loop",
                  memo="所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
@@ -293,7 +294,8 @@ def make_game(place, folder):
                          dict(action="RuntimeCall", name="BuyGoods", memo="選んだ品を 1 つ買い、所持金を減らして保存する"),
                          dict(action="Branch", cases=[
                              dict(name="買えた", actions=[dict(action="PlaySe", asset="Buy"), toast("お買い上げ ありがとう！")]),
-                             dict(name="持ちきれない", memo="持ち物の数が上限に達している", actions=[toast("これ以上は持てません")])])]})])])]),
+                             dict(name="持ちきれない", memo="持ち物の数が上限に達している", actions=[toast("これ以上は持てません")])])]})])])],
+             tweens=dict(enter=[tween("position", [-40, 0], 0.2), tween("opacity", 0, 0.2, ease="Linear")])),
         dict(id="Detail", type="Panel", style="Window", rect=rect(224, 48, 152, 136), children=[
             dict(id="DetailIcon", type="Image", image="Potion", fit="Contain", rect=rect(48, 8, 48, 48), data=info("shop.selected.icon", "Image", "Potion"),
                  memo="選んでいる品の絵を 3 倍で表示する"),

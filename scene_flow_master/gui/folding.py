@@ -60,6 +60,8 @@ class FoldTabs(QTabWidget):
     """見出しの左の印を押すと、見出しだけを残して畳めるタブ。縦に分ける QSplitter の、最後に置く。"""
 
     switched = Signal(bool)
+    # 開閉の表示が変わる直前。畳むときに、shelf へ残すものを移す
+    turning = Signal(bool)
 
     def __init__(self, room, tip):
         super().__init__()
@@ -73,13 +75,23 @@ class FoldTabs(QTabWidget):
         room.setContentsMargins(0, 0, 4, 2)
         room.addWidget(self.button)
         self.setCornerWidget(corner, Qt.Corner.TopLeftCorner)
+        # 畳んでいる間だけ、見出しの右に示すもの
+        self.shelf = QWidget()
+        # 見出しの高さに収める
+        self.shelf.setProperty("tight", True)
+        line = QHBoxLayout(self.shelf)
+        # Qt は隅に置いたものを 1 ピクセル上にずらすため、その分を空ける
+        line.setContentsMargins(4, 1, 4, 0)
+        self.setCornerWidget(self.shelf, Qt.Corner.TopRightCorner)
+        self.shelf.hide()
         # 畳んだまま見出しを押したら、その内容を開く
         self.tabBarClicked.connect(lambda index: self.open(True) if index >= 0 and not self.opened else None)
 
     @property
     def head(self):
         """見出しだけの高さ。"""
-        return max(self.tabBar().sizeHint().height(), self.button.height() + 2) + 2
+        shelf = 0 if self.opened else self.shelf.sizeHint().height()
+        return max(self.tabBar().sizeHint().height(), self.button.height() + 2, shelf) + 2
 
     def show_opened(self, on):
         """知らせずに、開くか畳む。開いたときは、前の高さに戻す。"""
@@ -90,6 +102,8 @@ class FoldTabs(QTabWidget):
         if not on and below > self.head:
             self.room = below
         self.opened = on
+        self.turning.emit(on)
+        self.shelf.setVisible(not on)
         self.button.setText("▼" if on else "▶")
         self.findChild(QStackedWidget).setVisible(on)
         self.setMaximumHeight(FULL if on else self.head)

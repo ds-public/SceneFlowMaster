@@ -123,13 +123,14 @@ class StylePage(Desk):
     def __init__(self, host):
         super().__init__(host)
         self.style = self.preset = None
+        self.moving = None
         self.state, self.moment, self.key, self.sample_key = "Normal", None, None, None
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         whole = QSplitter(childrenCollapsible=False)
         lists = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         self.style_list = self._build_list(lists, "スタイル", "状態ごとの見た目です。押すと、内容を示します", self.pick_style, self.add_style, self.duplicate_style, self.rename_style, self.delete_style)
-        self.preset_list = self._build_list(lists, "登録した Tween", "シーンや部品に当てはめる、登場と退場の動きです。押すと、内容を示します", self.pick_preset, self.add_preset,
+        self.preset_list = self._build_list(lists, "登録した Tween", "シーンや部品に当てはめる、出現と消失の動きです。押すと、内容を示します", self.pick_preset, self.add_preset,
                                             self.duplicate_preset, self.rename_preset, self.delete_preset)
         whole.addWidget(lists)
         middle, room = panel("見本")
@@ -309,12 +310,16 @@ class StylePage(Desk):
 
     def draw_motion(self):
         style = min(self.styles, key=str.casefold, default=None)
-        found = library.sample(self.project, self.part.currentData(), style, tweens=self.presets[self.preset]["tweens"], moment=self.moment)
+        tweens = self.presets[self.preset]["tweens"]
+        if self.moment and self.moving is not None:
+            phase = self.moment[0]
+            tweens = tweens | {phase: [tween for number, tween in enumerate(tweens[phase]) if (None, number) in self.moving]}
+        found = library.sample(self.project, self.part.currentData(), style, tweens=tweens, moment=self.moment)
         self.motion_view.show_image(converted(found.image()), self.back_color)
 
-    def show_moment(self, moment):
-        """Tween の途中の姿。TweenPanel から呼ばれる。"""
-        self.moment = moment
+    def show_moment(self, moment, only=None):
+        """Tween の途中の姿。TweenPanel から呼ばれる。only は、動かす Tween。"""
+        self.moment, self.moving = moment, only
         if self.preset:
             self.draw()
 

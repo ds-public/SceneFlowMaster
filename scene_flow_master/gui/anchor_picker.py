@@ -56,7 +56,8 @@ class AnchorPicker(QWidget):
                 made = QPushButton(picture(across, down), "", checkable=True, toolTip=f"親の中の基準を変えます\n{words}")
                 made.setIconSize(QSize(SIDE, SIDE))
                 made.setFixedSize(SIDE + 10, SIDE + 8)
-                made.setStyleSheet("padding: 0;")
+                # 右側の 1 行の欄に合わせて、低くならないようにする。枠の分を除く
+                made.setStyleSheet(f"padding: 0; min-height: {SIDE + 6}px;")
                 made.clicked.connect(lambda _, names=(across, down): self.pick(names))
                 self.buttons[across, down] = made
                 grid.addWidget(made, row, column)

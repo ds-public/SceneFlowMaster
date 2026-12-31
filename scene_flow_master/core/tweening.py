@@ -1,4 +1,4 @@
-"""登場と退場の Tween の、ある時点の姿。documents/02-Specification.md 第 7.2 節。時間はミリ秒の整数で扱う。"""
+"""出現と消失の Tween の、ある時点の姿。documents/02-Specification.md 第 7.2 節。時間はミリ秒の整数で扱う。"""
 
 from . import layout
 from .easing import ease
@@ -15,6 +15,13 @@ def parts(stage):
     found = [(None, stage.document.data.get("tweens"))]
     found += [(node.key, node.element.get("tweens")) for node in stage.walk()]
     return [(key, tweens) for key, tweens in found if tweens and (tweens["enter"] or tweens["exit"])]
+
+
+def only(items, phase, keys):
+    """keys の (名前, 番号) の Tween だけにした組。keys が None なら、すべてとする。"""
+    if keys is None:
+        return items
+    return [(key, {phase: [tween for number, tween in enumerate(tweens[phase]) if (key, number) in keys]}) for key, tweens in items]
 
 
 def length(items, phase):
@@ -34,7 +41,7 @@ def _between(name, start, end, weight):
 
 
 def pose(items, phase, elapsed, held=None):
-    """名前をキーとする姿。held は、退場を始めたときの姿で、省くと配置した姿とする。"""
+    """名前をキーとする姿。held は、消失を始めたときの姿で、省くと配置した姿とする。"""
     found = {key: dict(values) for key, values in (held or {}).items()} if phase == "exit" else {}
     for key, tweens in items:
         for tween in tweens[phase]:

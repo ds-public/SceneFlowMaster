@@ -246,6 +246,10 @@ class Tint(_Field, QPushButton):
             self.put(self.known)
 
 
+# 編集画面の右側（tight を付けた領域）の、行の間
+TIGHT = 5
+
+
 class Form(QWidget):
     """見出しと欄を並べる。作り直さずに値だけを替えられるように、欄を名前で持つ。"""
 
@@ -255,6 +259,15 @@ class Form(QWidget):
         self.lines.setContentsMargins(0, 0, 0, 0)
         self.lines.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.fields = {}
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # 編集画面の右側では、行の間も詰める
+        parent = self.parentWidget()
+        while parent is not None and not parent.property("tight"):
+            parent = parent.parentWidget()
+        if parent is not None:
+            self.lines.setVerticalSpacing(TIGHT)
 
     def add(self, name, label, widget):
         self.fields[name] = widget

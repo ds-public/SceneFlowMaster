@@ -13,11 +13,13 @@ class Easel:
     screen は、背後に表示するスクリーン（スクリーンのほかで使う）。layouts は、一緒に表示するレイアウトの ID。
     states は、部品の名前をキーとする、確かめる状態。moment は、Tween の (enter か exit, ミリ秒)。
     veiled は、編集の間だけ隠す部品の ID。配置は変えず、子とともに見えなくする。
+    only は、moment で動かす Tween の (部品の ID, 番号)。None なら、手前のレイアウトも含めて、すべてを動かす。
     """
 
-    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=()):
+    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None):
         self.model, self.painter, self.document = project.model, images.painter(project), document
         self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
+        self.only = only
         if document.kind == "Component":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
@@ -48,16 +50,16 @@ class Easel:
 
     def _view(self, document):
         live = self._live() if document is self.document else {}
-        if self.moment is None or document is not self.document and self.document.kind != "Screen":
+        if self.moment is None or document is not self.document and (self.document.kind != "Screen" or self.only is not None):
             return showing.View(self._stage(document, live))
         phase, time = self.moment
-        parts = tweening.parts(self._stage(document))
+        parts = tweening.only(tweening.parts(self._stage(document)), phase, self.only)
         pose, whole = tweening.pose(parts, phase, time), tweening.length(parts, phase)
         for key, values in pose.items():
             if key is not None:
                 live.setdefault(key, {})["tween"] = values
         share = 1.0
-        if document.kind == "Dialog":
+        if document.kind == "Dialog" and self.only is None:
             share = min(1.0, time / whole) if whole else 1.0
             share = 1 - share if phase == "exit" else share
         return showing.View(self._stage(document, live), pose, share)

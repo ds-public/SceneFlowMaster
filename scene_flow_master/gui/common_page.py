@@ -154,7 +154,7 @@ class CommonPage(SettingDesk):
         self.real("fade.out", "消える時間", "フェードの時間を変える", "前の画面が、色で覆われるまでの時間です")
         self.real("fade.hold", "保つ時間", "フェードの時間を変える", "色で覆ったままにする時間です")
         self.real("fade.in", "現れる時間", "フェードの時間を変える", "次の画面が、見えるようになるまでの時間です")
-        self.check("fade.overlapTween", "登場と退場の Tween を重ねる", "フェードを変える", "フェードと同時に、登場と退場の Tween を動かします。外すと、順に行います")
+        self.check("fade.overlapTween", "出現と消失の Tween を重ねる", "フェードを変える", "フェードと同時に、出現と消失の Tween を動かします。外すと、順に行います")
 
     def build_se(self):
         options = choices(self.model, "asset:Se", "鳴らさない")

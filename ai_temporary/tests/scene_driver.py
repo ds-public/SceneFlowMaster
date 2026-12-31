@@ -192,14 +192,14 @@ class Artist(Hand):
     def tweens(self, id, wanted):
         panel = self.sheet.tween_panel
         for phase, items in wanted.items():
-            self.click(panel, dict(enter="登場", exit="退場")[phase])
+            self.click(panel, dict(enter="出現", exit="消失")[phase])
             for item in items:
                 self.canvas.choose([id] if id else [])
                 self.choose(panel.add_menu, TWEENS[item["property"]])
                 self.fill(panel.form, **{name: value for name, value in item.items() if name != "property"})
                 if "duration" not in item:
                     assert panel.form.fields["duration"].known == composing.Decimal("0.15")
-        self.click(panel, "登場")
+        self.click(panel, "出現")
 
     # ---- シーンの全体
 

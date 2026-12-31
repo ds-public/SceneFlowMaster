@@ -1,6 +1,7 @@
-"""登場と退場の Tween の編集。documents/05-GuiSpecification.md 第 3.5 節。
+"""出現と消失の Tween の編集。documents/05-GuiSpecification.md 第 3.5 節。
 
-部品と項目ごとの帯を、時間の軸に示す。ドラッグの間は仮の姿を示し、放したときに 1 回の操作とする。
+部品ごとにまとめた帯を、時間の軸に示す。再生と時刻のドラッグは、選んだ範囲だけを動かす。
+ドラッグの間は仮の姿を示し、放したときに 1 回の操作とする。
 """
 
 import copy
@@ -9,8 +10,9 @@ from time import perf_counter
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from ..adapters import settings
 from ..application import composing
 from ..core.model import elements
 from ..core.tweening import milliseconds
@@ -24,6 +26,8 @@ from .tips import attach
 ROW, TOP, NAMES = 22, 24, 190
 WHOLE = "シーン全体"
 EDGE = 6
+# 部品の行の折り畳みの印と、項目の名前の左端
+MARK, INDENT = 22, 34
 ADDING = dict(position="配置した位置からの差で動かします", rotation="配置した角度からの差で回します", scale="大きさの倍率を変えます", opacity="不透明度を変えます",
               color="部品に掛ける色を変えます")
 PLAY = "▶ 再生"
@@ -54,9 +58,12 @@ class PresetDialog(Asking):
 
 
 class Timeline(QWidget):
-    """帯の一覧。行は (部品の ID か None, 番号, Tween)。"""
+    """帯の一覧。行は (部品の ID か None, 番号, Tween)。部品の行は、番号と Tween を None とする。"""
 
+    # (ID, 番号)。何もない所を押したときは None
     picked = Signal(object)
+    # 折り畳むか開く部品
+    folded = Signal(object)
     # ((ID, 番号), 待ち時間, 長さ, 決めたか)
     changed = Signal(object, float, float, bool)
     # 見ている時刻（ミリ秒）
@@ -65,12 +72,21 @@ class Timeline(QWidget):
     def __init__(self):
         super().__init__(mouseTracking=True, focusPolicy=Qt.FocusPolicy.ClickFocus)
         self.rows, self.chosen, self.now, self.drag, self.length = [], None, None, None, 0
-        self.titles = {}
-        self.setToolTip("帯のドラッグで待ち時間、端のドラッグで長さを変えます。目盛りのドラッグで、途中の姿を確かめられます")
+        self.titles, self.many, self.shut = {}, {}, set()
+        self.setToolTip("部品の行を選ぶと項目を追加でき、左の印で折り畳めます。帯のドラッグで待ち時間、端のドラッグで長さを変えます。目盛りのドラッグで、途中の姿を確かめられます")
 
-    def show_rows(self, rows, titles):
-        self.rows, self.titles = rows, titles
-        self.length = max((milliseconds(tween["delay"] + tween["duration"]) for _, _, tween in rows), default=0)
+    def show_groups(self, groups, titles, shut):
+        """groups は (ID, Tween の一覧) の並び。shut は、折り畳んだ部品。"""
+        self.titles, self.shut = titles, shut
+        self.many = {id: len(items) for id, items in groups}
+        self.rows = []
+        for id, items in groups:
+            self.rows.append((id, None, None))
+            if id not in shut:
+                self.rows += [(id, number, tween) for number, tween in enumerate(items)]
+        rows = self.rows
+        # 折り畳んでも、目盛りは変えない
+        self.length = max((milliseconds(tween["delay"] + tween["duration"]) for _, items in groups for tween in items), default=0)
         self.setMinimumHeight(TOP + ROW * max(1, len(rows)) + 4)
         self.update()
 
@@ -100,6 +116,8 @@ class Timeline(QWidget):
         row = int((spot.y() - TOP) // ROW)
         if not 0 <= row < len(self.rows):
             return None, None
+        if self.rows[row][2] is None:
+            return row, None
         bar = self.bar(row)
         if bar.left() - EDGE <= spot.x() <= bar.right() + EDGE:
             inner = min(EDGE, bar.width() / 4)
@@ -117,18 +135,30 @@ class Timeline(QWidget):
             return
         row, part = self.at(spot)
         if row is None:
+            self.picked.emit(None)
             return
         id, number, tween = self.rows[row]
+        if tween is None and spot.x() < MARK and self.many[id]:
+            self.folded.emit(id)
+            return
         self.picked.emit((id, number))
         if part:
             self.drag = dict(kind=part, row=row, start=spot.x(), first=(float(tween["delay"]), float(tween["duration"])), span=self.span,
                              value=(float(tween["delay"]), float(tween["duration"])), key=(id, number))
 
+    def mouseDoubleClickEvent(self, event):
+        spot = event.position()
+        row, _ = self.at(spot) if spot.y() >= TOP else (None, None)
+        if event.button() == Qt.MouseButton.LeftButton and row is not None and self.rows[row][2] is None and self.many[self.rows[row][0]]:
+            self.folded.emit(self.rows[row][0])
+        else:
+            self.mousePressEvent(event)
+
     def mouseMoveEvent(self, event):
         spot = event.position()
         if self.drag is None:
             _, part = self.at(spot) if spot.y() >= TOP else (None, None)
-            self.setCursor(Qt.CursorShape.SizeHorCursor if part in ("start", "end") else Qt.CursorShape.SizeAllCursor if part else Qt.CursorShape.ArrowCursor)
+            self.setCursor(Qt.CursorShape.SplitHCursor if part in ("start", "end") else Qt.CursorShape.SizeHorCursor if part else Qt.CursorShape.ArrowCursor)
             return
         if self.drag["kind"] == "time":
             self._scrub(spot)
@@ -183,22 +213,45 @@ class Timeline(QWidget):
         painter.drawText(QRectF(6, 1, NAMES - 12, TOP - 8), Qt.AlignmentFlag.AlignVCenter, "秒")
         for row, (id, number, tween) in enumerate(self.rows):
             line, on = QRectF(0, TOP + row * ROW, NAMES - 6, ROW), (id, number) == self.chosen
+            if tween is None:
+                self._draw_head(painter, line, id, on)
+                continue
             if on:
                 painter.fillRect(QRectF(0, line.top(), self.width(), ROW), theme.color("checked"))
             painter.setPen(text)
-            words = painter.fontMetrics().elidedText(f"{self.titles.get(id, id)}：{TWEENS[tween['property']]}", Qt.TextElideMode.ElideRight, NAMES - 14)
-            painter.drawText(line.adjusted(6, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, words)
+            words = painter.fontMetrics().elidedText(TWEENS[tween["property"]], Qt.TextElideMode.ElideRight, NAMES - INDENT - 8)
+            painter.drawText(line.adjusted(INDENT, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, words)
             bar = self.bar(row)
             painter.fillRect(bar, theme.color("chosen") if on else theme.color("accent"))
-            painter.setPen(QColor("#10161E" if theme.current == theme.DARK else "#FFFFFF"))
-            painter.drawText(bar, Qt.AlignmentFlag.AlignCenter, f"{(self.drag['value'][1] if self.drag and self.drag.get('row') == row else float(tween['duration'])):g}" if bar.width() > 34 else "")
+            words = f"{(self.drag['value'][1] if self.drag and self.drag.get('row') == row else float(tween['duration'])):g}"
+            if bar.width() > 34:
+                painter.setPen(QColor("#10161E" if theme.current == theme.DARK else "#FFFFFF"))
+                painter.drawText(bar, Qt.AlignmentFlag.AlignCenter, words)
+            else:
+                # 帯に入らない長さは、右に示す
+                painter.drawText(QRectF(bar.right() + 5, bar.top(), 60, bar.height()), Qt.AlignmentFlag.AlignVCenter, words)
         if not self.rows:
             painter.setPen(weak)
-            painter.drawText(QRectF(0, TOP, self.width(), ROW * 2), Qt.AlignmentFlag.AlignCenter, "まだありません。「追加」で、選んだ部品かシーン全体に追加できます")
+            painter.drawText(QRectF(0, TOP, self.width(), ROW * 2), Qt.AlignmentFlag.AlignCenter, "まだありません。部品を選んで「追加」を押すと、追加できます")
         if self.now is not None:
             x = self.x(self.now / 1000)
             painter.setPen(QPen(QColor("#E5484D"), 1.5))
             painter.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+
+    def _draw_head(self, painter, line, id, on):
+        """部品の行。名前と、項目の数を示す。"""
+        many = self.many[id]
+        painter.fillRect(QRectF(0, line.top(), self.width(), ROW), theme.color("checked" if on else "button"))
+        painter.setPen(theme.color("weak"))
+        painter.drawText(QRectF(4, line.top(), MARK - 4, ROW), Qt.AlignmentFlag.AlignVCenter, ("▶" if id in self.shut else "▼") if many else "")
+        painter.setPen(theme.color("text"))
+        count = f" ({many})"
+        room = NAMES - MARK - 8 - painter.fontMetrics().horizontalAdvance(count)
+        name = painter.fontMetrics().elidedText(self.titles.get(id, id), Qt.TextElideMode.ElideRight, room)
+        painter.drawText(line.adjusted(MARK, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, name + count)
+        if not many:
+            painter.setPen(theme.color("weak"))
+            painter.drawText(QRectF(NAMES, line.top(), self.width() - NAMES, ROW), Qt.AlignmentFlag.AlignVCenter, "まだありません。「追加」で追加できます")
 
 
 class TweenPanel(QWidget):
@@ -208,9 +261,11 @@ class TweenPanel(QWidget):
         super().__init__(objectName="panel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.desk, self.phase, self.chosen, self.key = desk, "enter", None, None
+        # 折り畳んだ (編集の対象, 部品)、示している部品の指定、動かしている範囲
+        self.shut, self.seen, self.moving = set(), None, None
         column = QVBoxLayout(self)
         column.setContentsMargins(6, 4, 6, 4)
-        tools = QHBoxLayout()
+        self.tools = tools = QHBoxLayout()
         self.phases = {}
         for phase, label in PHASES.items():
             made = QPushButton(label, checkable=True, checked=phase == "enter", toolTip=f"{label}の Tween を編集します")
@@ -220,19 +275,24 @@ class TweenPanel(QWidget):
         self.play_button = button(PLAY, "動きを、最初から 1 回再生します", self.play)
         self.play_button.setObjectName("primary")
         self.play_button.setMinimumWidth(96)
+        self.speeds = QComboBox(toolTip="「再生」の速さです。1.0 倍より小さくすると、ゆっくり動きます")
+        for value in settings.TWEEN_SPEEDS:
+            self.speeds.addItem(f"{value:.1f} 倍", value)
+        self.speed = 1
+        self.speeds.activated.connect(lambda _: self.set_speed(self.speeds.currentData()))
         self.stop_button = button("配置に戻す", "再生と、時刻の表示をやめ、配置した姿に戻します", self.stop)
         self.time_label = QLabel("")
         self.time_label.setMinimumWidth(80)
-        self.add_button = QPushButton("追加", toolTip="選んだ部品に、動かす項目を追加します。何も選んでいなければ、シーン全体に追加します")
+        self.add_button = QPushButton("追加", toolTip="一覧か画面で選んだ部品に、動かす項目を追加します。何も選んでいなければ、シーン全体に追加します")
         self.add_menu = QMenu(self)
         self.add_menu.aboutToShow.connect(self.fill_add)
         self.add_button.setMenu(self.add_menu)
-        self.delete_button = button("削除", "選んだ帯を削除します", self.delete)
+        self.delete_button = button("削除", "選んだ項目を削除します", self.delete)
         self.preset_button = QPushButton("登録した Tween", toolTip="登録した組み合わせを当てはめるか、今の内容を登録します")
         self.preset_menu = QMenu(self)
         self.preset_menu.aboutToShow.connect(self.fill_presets)
         self.preset_button.setMenu(self.preset_menu)
-        for widget in (self.play_button, self.stop_button, self.time_label):
+        for widget in (self.play_button, self.speeds, self.stop_button, self.time_label):
             tools.addWidget(widget)
         tools.addStretch(1)
         for widget in (self.add_button, self.delete_button, self.preset_button):
@@ -240,9 +300,10 @@ class TweenPanel(QWidget):
         column.addLayout(tools)
         self.timeline = Timeline()
         self.timeline.picked.connect(self.pick)
+        self.timeline.folded.connect(self.fold)
         self.timeline.changed.connect(self.drag_bar)
         self.timeline.scrubbed.connect(self.show_time)
-        scroll = QScrollArea(widgetResizable=True)
+        self.scroll = scroll = QScrollArea(widgetResizable=True)
         scroll.setWidget(self.timeline)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = QHBoxLayout()
@@ -266,49 +327,91 @@ class TweenPanel(QWidget):
     def document(self):
         return self.desk.document
 
-    def rows(self):
-        found = []
-        if self.document.kind != "Component":
-            found += [(None, index, tween) for index, tween in enumerate(self.document.data["tweens"][self.phase])]
-        for _, element in elements(self.document):
-            found += [(element["id"], index, tween) for index, tween in enumerate(element["tweens"][self.phase])]
-        return found
+    def wanted(self):
+        """画面で選んでいて、Tween がなくても示す部品。空なら、Tween を持つすべてを示す。"""
+        return list(self.desk.canvas.chosen)
+
+    def groups(self):
+        """示す (部品の ID か None, Tween の一覧)。"""
+        wanted, found = self.wanted(), []
+        if self.document.kind != "Component" and not wanted:
+            found.append((None, self.document.data["tweens"][self.phase]))
+        found += [(element["id"], element["tweens"][self.phase]) for _, element in elements(self.document) if not wanted or element["id"] in wanted]
+        return [(id, items) for id, items in found if items or wanted]
 
     def titles(self):
-        return {None: WHOLE} | {element["id"]: element["id"] for _, element in elements(self.document)}
+        """「ヒエラルキー」と同じく、名前がなければ ID とする。"""
+        return {None: WHOLE} | {element["id"]: element["name"] or element["id"] for _, element in elements(self.document)}
 
     def subject(self):
         """欄を作り直す目安にする、編集の対象。"""
         return self.document.id
 
     def source(self, id):
-        """登場と退場の Tween。"""
+        """出現と消失の Tween。"""
         return composing.tweens_of(self.document, id)
-
-    def focus_on(self, id):
-        """帯を選んだときに、その部品も選ぶ。"""
-        self.desk.canvas.choose([] if id is None else [id])
 
     def target_of_add(self):
         """(追加する部品, 示す名前か、追加できない理由, 追加できるか)。"""
-        chosen = self.desk.canvas.chosen
-        if len(chosen) > 1:
+        targets = self.targets()
+        if len(targets) > 1:
             return None, "部品を 1 つだけ選んでください", False
-        id = chosen[0] if chosen else None
+        id = targets[0]
         if id is None and self.document.kind == "Component":
             return None, "部品を選んでください", False
-        return id, f"{id or WHOLE} に追加", True
+        return id, f"{self.titles()[id]} に追加", True
+
+    def targets(self):
+        """追加と当てはめの相手。一覧で選んだ部品、画面で選んだ部品、シーン全体の順とする。"""
+        return [self.chosen[0]] if self.chosen else self.wanted() or [None]
+
+    def scope(self):
+        """再生で動かす (部品の ID, 番号)。何も選んでいなければ None で、すべてとする。"""
+        if self.chosen and self.chosen[1] is not None:
+            return frozenset([self.chosen])
+        ids = [self.chosen[0]] if self.chosen else self.wanted()
+        return frozenset((id, number) for id in ids for number in range(len(self.source(id)[self.phase]))) if ids else None
+
+    @property
+    def whole(self):
+        """再生にかかるミリ秒。"""
+        scope = self.scope()
+        return max((milliseconds(tween["delay"] + tween["duration"]) for id, items in self.groups() for number, tween in enumerate(items)
+                    if scope is None or (id, number) in scope), default=0)
 
     def refresh(self):
-        titles, rows = self.titles(), self.rows()
+        titles, groups, wanted, subject = self.titles(), self.groups(), self.wanted(), self.subject()
         self.timeline.cancel()
-        self.timeline.show_rows(rows, titles)
-        if self.chosen not in [(id, number) for id, number, _ in rows]:
-            self.chosen = None
+        self.timeline.show_groups(groups, titles, {id for id, items in groups if items and (subject, id) in self.shut})
+        if self.seen != (subject, wanted):
+            # 画面の選択が変わったら、一覧の選択も合わせる
+            self.seen = subject, wanted
+            if not wanted:
+                self.chosen = None
+        keys = [(id, number) for id, number, _ in self.timeline.rows]
+        if self.chosen not in keys:
+            # 消した項目と、畳んだ項目の代わりに、その部品を選ぶ
+            self.chosen = (self.chosen[0], None) if self.chosen and (self.chosen[0], None) in keys else None
+        if self.chosen is None and len(wanted) == 1:
+            self.chosen = wanted[0], None
         self.timeline.chosen = self.chosen
-        self.delete_button.setEnabled(self.chosen is not None)
-        self.play_button.setEnabled(bool(rows))
-        self.play_button.setToolTip(f"{PHASES[self.phase]}の動きを、最初から 1 回再生します" if rows else f"{PHASES[self.phase]}の Tween が、まだありません")
+        item, scope = self.chosen is not None and self.chosen[1] is not None, self.scope()
+        self.delete_button.setEnabled(item)
+        usable = any(items for _, items in groups) if scope is None else bool(scope)
+        phase = PHASES[self.phase]
+        name = f"{titles[self.chosen[0]]} の" if self.chosen else ""
+        name += TWEENS[self.tween(self.chosen)["property"]] + "だけ、" if item else ""
+        self.play_button.setEnabled(usable)
+        self.play_button.setToolTip(f"{name}{phase}の動きを、最初から 1 回再生します" if usable else f"{phase}の Tween が、まだありません")
+        self.speed = settings.tween_speed()
+        self.speeds.setCurrentIndex(self.speeds.findData(self.speed))
+        if scope != self.moving:
+            # 動かす範囲が変わったら、再生はやめ、時刻を示しているだけなら、その時刻の姿を示し直す
+            self.moving = scope
+            if self.timer.isActive():
+                self.stop()
+            elif self.timeline.now is not None:
+                self.show_time(self.timeline.now)
         self.stop_button.setEnabled(self.timeline.now is not None)
         self.show_form()
 
@@ -323,16 +426,18 @@ class TweenPanel(QWidget):
         self.refresh()
 
     def pick(self, key):
-        self.chosen = self.timeline.chosen = key
-        self.focus_on(key[0])
-        self.delete_button.setEnabled(True)
-        self.show_form()
-        self.timeline.update()
+        """一覧の行を選ぶ。画面の選択は変えない。None なら、選択を外す。"""
+        self.chosen = key
+        self.refresh()
+
+    def fold(self, id):
+        self.shut ^= {(self.subject(), id)}
+        self.refresh()
 
     # ---- 選んだ帯の内容
 
     def show_form(self):
-        tween = self.chosen and self.tween(self.chosen)
+        tween = self.tween(self.chosen) if self.chosen and self.chosen[1] is not None else None
         name = tween and tween["property"]
         key = self.subject(), self.phase, self.chosen, name
         if key != self.key:
@@ -409,46 +514,53 @@ class TweenPanel(QWidget):
         items = self.items(id)
         items.append(composing.new_tween(name))
         self.chosen = id, len(items) - 1
-        return self.store(id, items, f"Tween を追加する（{TWEENS[name]}）")
+        self.shut.discard((self.subject(), id))
+        done = self.store(id, items, f"Tween を追加する（{TWEENS[name]}）")
+        self.show_row(self.chosen)
+        return done
+
+    def show_row(self, key):
+        """一覧が長いときに、その行が見える所まで動かす。"""
+        rows = [(id, number) for id, number, _ in self.timeline.rows]
+        if key in rows:
+            self.timeline.resize(self.timeline.width(), max(self.timeline.height(), self.timeline.minimumHeight()))
+            self.scroll.ensureVisible(0, TOP + rows.index(key) * ROW + ROW // 2, 0, ROW)
 
     def delete(self):
-        if self.chosen:
+        if self.chosen and self.chosen[1] is not None:
             id, number = self.chosen
             items = self.items(id)
             del items[number]
-            self.chosen = None
+            self.chosen = id, None
             self.store(id, items, "Tween を削除する")
 
     # ---- 登録した Tween
 
-    def target(self):
-        """当てはめる部品。何も選んでいなければ、シーン全体とする。"""
-        chosen = self.desk.canvas.chosen
-        return chosen[0] if chosen else None
-
     def fill_presets(self):
         self.preset_menu.clear()
-        id, many = self.target(), self.desk.canvas.chosen
-        usable = len(many) == 1 or not many and self.document.kind != "Component"
+        targets = self.targets()
+        id, many = targets[0], len(targets) > 1
+        usable = not many and (id is not None or self.document.kind != "Component")
+        title = self.titles()[id]
         for name, item in self.desk.project.model.styles.data["tweenPresets"].items():
             entry = self.preset_menu.addAction(f"{name}　{item['name']}" if item["name"] else name)
-            entry.setToolTip(f"{id or WHOLE} の登場と退場を、この内容に置き換えます" if usable or many else "部品を選んでください")
+            entry.setToolTip(f"{title} の出現と消失を、この内容に置き換えます" if usable or many else "部品を選んでください")
             entry.setEnabled(bool(usable or many))
             entry.triggered.connect(lambda _, name=name: self.use_preset(name))
         self.preset_menu.addSeparator()
         entry = self.preset_menu.addAction("今の内容を登録する…")
         found = composing.tweens_of(self.document, id) if usable else None
         entry.setEnabled(bool(found and (found["enter"] or found["exit"])))
-        entry.setToolTip(f"{id or WHOLE} の登場と退場に、名前を付けて登録します")
+        entry.setToolTip(f"{title} の出現と消失に、名前を付けて登録します")
         entry.triggered.connect(lambda _: self.register())
         attach(self.preset_menu)
 
     def use_preset(self, name):
-        targets = self.desk.canvas.chosen or [None]
+        targets = self.targets()
         self.desk.apply([composing.apply_preset(self.desk.project.model, self.document, id, name) for id in targets], f"登録した Tween {name} を当てはめる")
 
     def register(self):
-        id = self.target()
+        id = self.targets()[0]
         known = self.desk.project.model.styles.data["tweenPresets"]
         dialog = PresetDialog(self, known, composing.numbered("Tween1" if not id else f"{id[:50]}_Tween", {name.casefold() for name in known}))
         if self.desk.run(dialog):
@@ -466,26 +578,42 @@ class TweenPanel(QWidget):
         self.time_label.setText("" if now is None else f"{now / 1000:.2f} 秒")
         self.stop_button.setEnabled(now is not None)
         self.play_button.setText("一時停止" if self.timer.isActive() else PLAY)
-        self.desk.show_moment(None if now is None else (self.phase, now))
+        self.desk.show_moment(*(None, None) if now is None else ((self.phase, now), self.scope()))
 
     def play(self):
         if self.timer.isActive():
             self.timer.stop()
             self.show_time(self.timeline.now)
             return
-        whole = self.timeline.length
         now = self.timeline.now or 0
-        now = 0 if now >= whole else now
-        self.started = self.clock() - now / 1000
+        now = 0 if now >= self.whole else now
+        self.started = self.clock() - now / 1000 / self.speed
         self.timer.start()
         self.show_time(now)
 
     def tick(self):
-        now = round((self.clock() - self.started) * 1000)
-        if now >= self.timeline.length + HOLD:
+        passed, whole = (self.clock() - self.started) * 1000, self.whole
+        if passed >= whole / self.speed + HOLD:
             self.stop()
         else:
-            self.show_time(min(now, self.timeline.length))
+            self.show_time(min(round(passed * self.speed), whole))
+
+    def lend_player(self, line):
+        """再生のボタンと速さを、line へ移す。None なら、元の場所に戻す。"""
+        for index, widget in enumerate((self.play_button, self.speeds)):
+            if line is None:
+                self.tools.insertWidget(len(self.phases) + index, widget)
+            else:
+                line.addWidget(widget)
+            widget.show()
+
+    def set_speed(self, speed):
+        """再生の途中で変えても、今の時刻から続ける。"""
+        settings.save(tweenSpeed=speed)
+        self.speed = speed
+        self.speeds.setCurrentIndex(self.speeds.findData(speed))
+        if self.timer.isActive():
+            self.started = self.clock() - (self.timeline.now or 0) / 1000 / speed
 
     def stop(self):
         self.timer.stop()
@@ -495,28 +623,33 @@ class TweenPanel(QWidget):
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self.timeline.cancel():
             self.time_label.setText("")
-        elif event.key() == Qt.Key.Key_Delete and self.chosen:
+        elif event.key() == Qt.Key.Key_Delete:
+            # 項目を選んでいないときも受け止め、画面で選んだ部品を消さない
             self.delete()
         else:
             event.ignore()
 
 
 class AlonePanel(TweenPanel):
-    """部品を選ばず、1 組の登場と退場だけを編集する。続くクラスは tweens、subject、titles、store_all を持つ。"""
+    """部品を選ばず、1 組の出現と消失だけを編集する。続くクラスは tweens、subject、titles、store_all を持つ。"""
 
     def __init__(self, desk):
         super().__init__(desk)
         self.preset_button.hide()
         self.add_button.setToolTip("動かす項目を追加します")
 
-    def rows(self):
-        return [(None, index, tween) for index, tween in enumerate(self.tweens[self.phase])]
+    def wanted(self):
+        return [None]
+
+    def groups(self):
+        return [(None, self.tweens[self.phase])]
+
+    def scope(self):
+        # 全体を選んでいるときは、背後の暗さも含めて動かす
+        return super().scope() if self.chosen and self.chosen[1] is not None else None
 
     def source(self, id):
         return self.tweens
-
-    def focus_on(self, id):
-        pass
 
     def target_of_add(self):
         return None, "", True

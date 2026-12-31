@@ -148,7 +148,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 ### 3.6 指示書の出力
 
-`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。比べるのは、登場 Tween を終えた姿と、登場と退場の途中の姿とする。違いがあれば、`IMAGE_DIFFERENCE` のエラーとし、出力しない。
+`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。比べるのは、出現 Tween を終えた姿と、出現と消失の途中の姿とする。違いがあれば、`IMAGE_DIFFERENCE` のエラーとし、出力しない。
 
 - 形式の確認は、`--verify` がなくても行う。
 - 結果の `data` には、変更の結果に加え、出力先 `output`、ファイルの数 `fileCount`、使っている仮の素材 `provisionalAssets` を返す。

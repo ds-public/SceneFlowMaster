@@ -12,7 +12,7 @@ PART_TIPS = dict(
 STATES = dict(Normal="通常", Hover="マウスを重ねた", Pressed="押している", Focused="カーソルがある", Selected="選ばれている", Disabled="無効")
 SIDES = dict(up="上", down="下", left="左", right="右")
 TWEENS = dict(position="位置", rotation="回転", scale="倍率", opacity="不透明度", color="色")
-PHASES = dict(enter="登場", exit="退場")
+PHASES = dict(enter="出現", exit="消失")
 
 # 項目の (表示, 説明)
 LOOKS = dict(
@@ -40,7 +40,7 @@ FIELDS = dict(
     component=("置く部品", "ここに置く、再利用する部品です"),
     background=("背景の色", "画面の背景の色です"), order=("重なる順", "小さいものほど、奥に表示します"), focusable=("カーソルを移せる", "コンソール操作のカーソルを、移せるようにします"),
     backdrop=("背後を覆う色", "ダイアログの背後を覆う色です"), closeOnBackdrop=("外側で閉じる", "外側を押したときも、キャンセルの結果で閉じます"),
-    duration=("表示する時間", "登場と退場を含まない、表示する時間です"))
+    duration=("表示する時間", "出現と消失を含まない、表示する時間です"))
 TEXT = dict(
     value=("テキスト", "表示する文です。改行できます"), font=("フォント", "指定しなければ、プロジェクトの既定のフォントを使います"),
     size=("文字の大きさ", "指定しなければ、プロジェクトの既定の大きさを使います"), align=("横の揃え", "文を寄せる位置です"), verticalAlign=("縦の揃え", "文を寄せる位置です"),

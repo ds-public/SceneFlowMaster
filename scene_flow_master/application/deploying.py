@@ -96,7 +96,7 @@ def build(project):
 
 
 def _moments(project, id):
-    """描き比べる、登場、表示中、退場の時点。"""
+    """描き比べる、出現、表示中、消失の時点。"""
     document = project.model.scenes[id]
     yield "shown", 0
     scenery = rendering.Scenery(project, id)

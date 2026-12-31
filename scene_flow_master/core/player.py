@@ -292,20 +292,20 @@ class Player:
         return {}
 
     def _enter(self, *scenes):
-        """登場を始め、終わるまでの時間を返す。"""
+        """出現を始め、終わるまでの時間を返す。"""
         for shown in scenes:
             shown.phase, shown.since, shown.length = "Enter", self.now, tweening.length(shown.parts, "enter")
         return max((shown.length for shown in scenes), default=0)
 
     def _exit(self, *scenes):
-        """今の姿から、退場を始める。"""
+        """今の姿から、消失を始める。"""
         for shown in scenes:
             shown.held = self.pose(shown)
             shown.phase, shown.since, shown.length = "Exit", self.now, tweening.length(shown.parts, "exit")
         return max((shown.length for shown in scenes), default=0)
 
     def _arrive(self, *scenes):
-        """登場が終わった。タイマーを始め、Shown を発生させる。"""
+        """出現が終わった。タイマーを始め、Shown を発生させる。"""
         for shown in scenes:
             shown.phase = "Shown"
             for trigger in shown.document.data.get("triggers", ()):
@@ -484,7 +484,7 @@ class Player:
         return (yield Quiet(dialog.closed))
 
     def _close_dialogs(self, closing, result=None):
-        """閉じるダイアログの動作を終え、退場の後に、開いた側の続きへ進む。"""
+        """閉じるダイアログの動作を終え、消失の後に、開いた側の続きへ進む。"""
         def leave():
             for dialog in closing:
                 self._note(dialog.id, dialog.focus)

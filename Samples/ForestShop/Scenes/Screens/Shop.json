@@ -21,6 +21,12 @@
 			"type": "Panel",
 			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -8], "sizeDelta": [368, 32] },
 			"style": "Window",
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [0, 40], "duration": 0.2, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "duration": 0.2 }
+				]
+			},
 			"children": [
 				{
 					"id": "Title",
@@ -49,6 +55,12 @@
 			"type": "Panel",
 			"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -48], "sizeDelta": [208, 136] },
 			"style": "Window",
+			"tweens": {
+				"enter": [
+					{ "property": "position", "offset": [-40, 0], "duration": 0.2, "ease": "OutCubic" },
+					{ "property": "opacity", "value": 0, "duration": 0.2 }
+				]
+			},
 			"children": [
 				{
 					"id": "Goods",

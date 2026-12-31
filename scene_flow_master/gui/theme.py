@@ -84,6 +84,9 @@ QPushButton:checked, QTabBar::tab:selected { background:$checked; border-color:$
 QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color:$accent; }
 QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
     color:$off_text; background:$off; border-color:$off_edge; }
+/* 編集画面の右側は、一度に多くの項目が見えるように、1 行の欄を低くする */
+*[tight="true"] QLineEdit, *[tight="true"] QSpinBox, *[tight="true"] QDoubleSpinBox, *[tight="true"] QComboBox, *[tight="true"] QPushButton {
+    padding:0 6px; min-height:21px; }
 /* 画面に収まらないメニューは、列を分けずに、上下に動かせるようにする */
 QMenu { menu-scrollable:1; }
 QListView, QListWidget, QTreeWidget, QTableWidget { background:$field; border:1px solid $off_edge; }

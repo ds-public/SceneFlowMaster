@@ -20,7 +20,7 @@ NAMES = dict(GoToScreen="スクリーンへ移る", GoBack="前のスクリー�
              OpenDialog="ダイアログを開く", OpenCommonDialog="汎用ダイアログを開く", CloseDialog="このダイアログを閉じる", CloseAllDialogs="すべてのダイアログを閉じる", ShowToast="トーストを表示する",
              PlaySe="SE を鳴らす", Branch="分岐", RuntimeCall="ランタイムの処理を呼ぶ", Quit="アプリケーションを終了する")
 TIPS = dict(GoToScreen="指定したスクリーンへ移ります。並びの最後に置きます", GoBack="履歴の最後のスクリーンに戻ります。並びの最後に置きます",
-            OpenLayout="レイアウトを表示し、登場が終わるまで待ちます", CloseLayout="レイアウトを閉じ、退場が終わるまで待ちます",
+            OpenLayout="レイアウトを表示し、出現が終わるまで待ちます", CloseLayout="レイアウトを閉じ、消失が終わるまで待ちます",
             OpenDialog="ダイアログを開き、閉じた後に、結果に対応する動作を続けます", OpenCommonDialog="文とボタンだけを決めて開き、閉じた後に、押したボタンに対応する動作を続けます",
             CloseDialog="結果を付けて閉じます。並びの最後に置きます",
             CloseAllDialogs="すべて閉じて、スクリーンに戻ります。並びの最後に置きます", ShowToast="トーストを表示します。消えるのは待ちません",
@@ -418,7 +418,7 @@ class ActionEditor(QWidget):
             form.add("slot", "スロット", Choice([slot[:2] for slot in self.slots()], item.get("slot", 0), lambda value: self.change("slot", value, default=0),
                                             "場所、見た目、動きの設定です。フロー編集の「トースト…」で決めます"))
             form.add("duration", "表示する時間", Maybe(item.get("duration"), lambda value: self.change("duration", value, default=None),
-                                                 lambda value, changed: _seconds(value, changed, "登場と退場を含まない、表示する時間です"),
+                                                 lambda value, changed: _seconds(value, changed, "出現と消失を含まない、表示する時間です"),
                                                  self.project.model.project.data["toast"]["slots"][str(item.get("slot", 0))]["duration"], tip="外すと、スロットの設定の時間とします"))
         if kind == "OpenCommonDialog":
             self._common(item)
@@ -568,4 +568,4 @@ FADE = dict(
     out=("消える時間", _seconds, "今の画面が、色に覆われるまでの時間です"),
     hold=("覆う時間", _seconds, "画面を色で覆ったままにする時間です"),
     **{"in": ("現れる時間", _seconds, "次の画面が、現れるまでの時間です")},
-    overlapTween=("Tween を重ねる", lambda value, changed, tip: Check("Tween をフェードに重ねる", value, changed, tip), "退場と登場の Tween を、フェードと同時に行うかどうかです"))
+    overlapTween=("Tween を重ねる", lambda value, changed, tip: Check("Tween をフェードに重ねる", value, changed, tip), "消失と出現の Tween を、フェードと同時に行うかどうかです"))

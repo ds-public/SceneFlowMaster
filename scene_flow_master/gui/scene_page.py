@@ -47,7 +47,7 @@ class ScenePage(QWidget):
         self.host, self.id, self.component = host, id, component
         # 背後のスクリーン、一緒に示すレイアウト、広さ。シーンのデータには残さない
         self.screen, self.layouts, self.area = None, None, None
-        self.moment = self.start = None
+        self.moment = self.start = self.moving = None
         self.errors, self.warnings, self.hidden = [], [], []
         self.pastes = 0
         # ヒエラルキーの目の印で、編集の間だけ隠した部品の ID。データには残さない
@@ -79,6 +79,7 @@ class ScenePage(QWidget):
         self.problems.located.connect(self.locate_problem)
         self.below = FoldTabs(190, "Tween と検証を、折り畳むか、開きます")
         self.below.switched.connect(lambda on: settings.save(sceneBelow=on))
+        self.below.turning.connect(lambda on: self.tween_panel.lend_player(None if on else self.below.shelf.layout()))
         self.below.addTab(self.tween_panel, "Tween")
         self.below.addTab(self.problems, "検証")
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
@@ -146,6 +147,7 @@ class ScenePage(QWidget):
         for widget in self.panels:
             column.addWidget(widget)
         self.inspector = QScrollArea(widgetResizable=True)
+        self.inspector.setProperty("tight", True)
         self.inspector.setFrameShape(QScrollArea.Shape.NoFrame)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.inspector.setMinimumWidth(342)
@@ -178,7 +180,7 @@ class ScenePage(QWidget):
         states = {}
         if self.element_panel.state != "Normal" and len(self.canvas.chosen) == 1:
             states = {self.canvas.chosen[0]: {self.element_panel.state}}
-        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled)
+        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled, self.moving)
 
     def refresh(self):
         """今の内容に合わせる。"""
@@ -373,8 +375,9 @@ class ScenePage(QWidget):
         self.canvas.redraw()
         self.element_panel.show_element(self.element_panel.id)
 
-    def show_moment(self, moment):
-        """Tween の途中の姿を示す。None なら、配置した姿に戻す。"""
+    def show_moment(self, moment, only=None):
+        """Tween の途中の姿を示す。None なら、配置した姿に戻す。only は、動かす Tween の (部品の ID, 番号)。"""
+        self.moving = only
         self.moment, self.canvas.still = moment, moment is not None
         self.canvas.redraw()
 

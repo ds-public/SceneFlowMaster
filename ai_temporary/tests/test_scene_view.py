@@ -9,14 +9,16 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QComboBox
 
 from scene_flow_master.adapters import settings
 from scene_flow_master.gui import theme, tips
+from scene_flow_master.gui.anchor_picker import SIDE
 from scene_flow_master.gui.part_icons import DRAW, part_icon
 from scene_flow_master.gui.scene_canvas import BAR, MARGIN
 from scene_flow_master.gui.scene_names import PARTS
 from scene_flow_master.gui.scene_tree import part_tip, part_words
+from gui_sample import Clock
 from test_scene_page import board, hand, shop, window  # noqa: F401
 
 RIGHT, NO = Qt.MouseButton.RightButton, Qt.MouseButton.NoButton
@@ -193,6 +195,59 @@ def test_side_and_below_fold(shop, qtbot):
     assert page.tween_panel.isVisible() and abs(page.side_box.width() - side) < 3 and abs(page.below.height() - below) < 12
 
 
+def test_play_while_folded(shop):
+    page = shop.open("Shop")
+    panel, below = page.tween_panel, page.below
+    order = [panel.tools.indexOf(widget) for widget in (panel.play_button, panel.speeds, panel.stop_button)]
+    clock = panel.clock = Clock()
+    assert not below.shelf.isVisible()
+    below.button.click()
+    QApplication.processEvents()
+    # 再生と速さだけが残り、画面を広くしたまま再生できる
+    assert panel.play_button.isVisible() and panel.speeds.isVisible() and not panel.add_button.isVisible() and not panel.phases["enter"].isVisible()
+    assert below.height() == below.head < 40 and below.rect().contains(panel.play_button.mapTo(below, panel.play_button.rect().bottomRight()))
+    assert all(widget.mapTo(below, QPoint(0, 0)).y() >= 0 for widget in (panel.play_button, panel.speeds))
+    panel.play_button.click()
+    clock.now += 0.1
+    panel.tick()
+    assert page.moment == ("enter", 100) and panel.play_button.text() == "一時停止"
+    panel.stop()
+    below.button.click()
+    QApplication.processEvents()
+    assert [panel.tools.indexOf(widget) for widget in (panel.play_button, panel.speeds, panel.stop_button)] == order
+    assert panel.play_button.isVisible() and panel.isAncestorOf(panel.speeds) and not below.shelf.isVisible()
+
+
+# ---- 重なった部品の選択
+
+def test_click_goes_deeper(shop):
+    page = shop.open("Shop")
+    canvas = page.canvas
+
+    def click(spot, keys=Qt.KeyboardModifier.NoModifier):
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, keys, spot.toPoint())
+        return canvas.chosen
+    title, money, icon = (shop.middle(id) for id in ("Title", "Money", "DetailIcon"))
+    assert [node.element["id"] for node in canvas.all_at(title)] == ["Title", "Head"]
+    # 子、親、子の順に選ぶ
+    assert [list(click(title)) for _ in range(4)] == [["Title"], ["Head"], ["Title"], ["Head"]]
+    # 別のところを押して戻ると、手前から選ぶ。同じ親の、別の子でも同じとする
+    assert click(icon) == ["DetailIcon"] and click(title) == ["Title"] and click(title) == ["Head"]
+    assert click(money) == ["Money"] and click(money) == ["Head"] and click(title) == ["Title"]
+    # 一覧から選んだ後の 1 回目は、手前を選ぶ
+    canvas.choose([])
+    page.locate("Head")
+    canvas.stack = []
+    assert click(title) == ["Title"]
+    # 親を選んでいれば、子の上からのドラッグで親を動かす
+    assert click(title) == ["Head"]
+    before = shop.element("Head")["rect"]["position"], shop.element("Title")["rect"]["position"]
+    shop.pull(title, title + QPointF(40, 0))
+    assert shop.element("Head")["rect"]["position"] != before[0] and shop.element("Title")["rect"]["position"] == before[1] and canvas.chosen == ["Head"]
+    # ドラッグの後は、手前から選ぶ
+    assert click(shop.middle("Title")) == ["Title"]
+
+
 # ---- 目の印
 
 NOTHING = Qt.KeyboardModifier.NoModifier
@@ -232,3 +287,16 @@ def test_eye_hides_while_editing(shop):
     spot = tree.eye_rect(tree.rows["Quit"])
     QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, NOTHING, spot.center() + QPoint(24, 0))
     assert canvas.chosen == ["Quit"] and not page.veiled
+
+
+def test_tight_inspector(shop):
+    """右側の 1 行の欄は、ほかの場所より低い。アンカーを選ぶボタンは、形を保つ。"""
+    page = shop.open("Title")
+    page.canvas.choose(["Logo"])
+    QApplication.processEvents()
+    fields = page.element_panel.fields
+    heights = {fields[name].height() for name in ("id", "name", "anchorX", "pivot", "axisX", "rotation", "scale", "opacity", "style", "background")}
+    assert len(heights) == 1 and heights.pop() <= page.bar.findChild(QComboBox).height() - 3
+    assert fields["pivot"].y() - fields["anchorY"].y() <= 29
+    made = next(iter(fields["anchor"].buttons.values()))
+    assert (made.width(), made.height()) == (SIDE + 10, SIDE + 8)

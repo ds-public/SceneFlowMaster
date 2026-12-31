@@ -115,7 +115,7 @@ STATE = obj({key: optional(part) for key, part in dict(
     borderColor=COLOR, borderWidth=number(0), cornerRadius=number(0), scale=number(0), opacity=RATIO).items()})
 STATES = obj({key: optional(ref("State")) for key in ("Normal", "Selected", "Focused", "Hover", "Pressed", "Disabled")})
 VALUE_TYPES = ("Text", "Integer", "Number", "Boolean", "Image")
-# 登場と退場に、薄れる動きを最初から付けたもの
+# 出現と消失に、薄れる動きを最初から付けたもの
 FADING = [dict(property="opacity", value=0, delay=0, duration=0.15, ease="Linear")]
 SOFT = default(obj(dict.fromkeys(("enter", "exit"), default(array(union("property", [name for name in TWEENS if name != "Tweens"])), FADING))), {})
 DATA = obj(dict(key=KEY, valueType=enum(*VALUE_TYPES, "List"),

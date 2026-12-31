@@ -16,7 +16,7 @@ from .tips import attach
 from .widgets import LABELS, Fold, ListMenu, plain, scene_label, scene_name, scene_tip
 
 ROLE = Qt.ItemDataRole.UserRole
-EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行します", Timer="登場が終わってから、指定した時間が過ぎたときに実行します",
+EVENT_TIPS = dict(Shown="シーンの出現が終わったときに実行します", Timer="出現が終わってから、指定した時間が過ぎたときに実行します",
                   Input="部品が使わなかった入力があったときに実行します", RuntimeEvent="読み込みの完了などを、ランタイムが知らせたときに実行します",
                   Click="押して離したときに実行します", LongPress="決めた時間だけ、押し続けたときに実行します", Selected="このタブに切り替わったときに実行します",
                   ValueChanged="利用者が値を変えたときに実行します", Submit="入力を決定したときに実行します", ItemFocused="カーソルが、別の項目へ移ったときに実行します",
@@ -389,7 +389,7 @@ class StartPanel(QWidget):
             return
         form.add("id", "ID", Line(values["id"], self.rename, "きっかけの ID です。スクリーンごとの上書きに使います", most=64))
         if "seconds" in values:
-            form.add("seconds", "時間", Real(0, 86400, values["seconds"], lambda value: self.set("seconds", value), 0.5, "登場が終わってから、実行するまでの時間です", " 秒"))
+            form.add("seconds", "時間", Real(0, 86400, values["seconds"], lambda value: self.set("seconds", value), 0.5, "出現が終わってから、実行するまでの時間です", " 秒"))
             form.add("repeat", "", Check("繰り返す", values["repeat"], lambda value: self.set("repeat", value), "同じ間隔で、何度も実行します"))
         if "input" in values:
             found = [(id, f"{id}　{item['name']}" if item["name"] else id) for id, item in model.project.data["inputs"].items()]
@@ -501,6 +501,7 @@ class Guide(QWidget):
 class Inspector(QScrollArea):
     def __init__(self, desk):
         super().__init__(widgetResizable=True)
+        self.setProperty("tight", True)
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setMinimumWidth(330)

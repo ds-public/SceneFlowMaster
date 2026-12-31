@@ -265,8 +265,8 @@ COMMANDS = {
         argument("--focus", "カーソルを合わせる部品", metavar="部品"), argument("--hover", "マウスを重ねる部品", metavar="部品"),
         argument("--press", "押している部品", metavar="部品"),
         argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
-        argument("--phase", "登場、表示中、退場のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
-        argument("--time", "登場か退場を始めてからの秒数", type=seconds, default=0, metavar="秒"),
+        argument("--phase", "出現、表示中、消失のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
+        argument("--time", "出現か消失を始めてからの秒数", type=seconds, default=0, metavar="秒"),
         argument("--guides", "部品の枠と ID を重ねる", action="store_true"))),
     "render-toast": Command("トーストの PNG を作る", reads(render_toast), "--slot N --text 文 --output FILE", (
         PROJECT, argument("--slot", "スロットの番号", type=int, choices=range(4), required=True, metavar="N"),

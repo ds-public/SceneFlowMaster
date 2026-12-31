@@ -69,6 +69,8 @@ class SceneCanvas(QWidget):
         self.chosen = []
         self.drag, self.hits, self.over = None, [], None
         self.arrows, self.still = False, False
+        # 前に押したところに重なっていた部品の ID。手前から順に並べる
+        self.stack = []
         # グリッドの大きさ。1 なら、線を示さず、1 ピクセル単位とする
         self.grid = 1
         self.marked, self.message = {}, ""
@@ -242,6 +244,12 @@ class SceneCanvas(QWidget):
         shown = [node for node in self.easel.stage.walk() if node.direct and self.visible(node) and composing.contains(node, point)]
         return shown[::-1]
 
+    def next_pick(self, stack):
+        """押したところで選ぶ部品。同じ重なりを続けて押すと 1 つずつ奥へ進み、最も奥の次は、手前に戻る。"""
+        if stack and stack == self.stack and len(self.chosen) == 1 and self.chosen[0] in stack:
+            return stack[(stack.index(self.chosen[0]) + 1) % len(stack)]
+        return stack[0] if stack else None
+
     def visible(self, node):
         if composing.veiled(node, self.easel.veiled):
             return False
@@ -340,13 +348,16 @@ class SceneCanvas(QWidget):
 
     def _press_part(self, spot, keys, drag):
         """部品か、何もないところを押した。"""
-        node, point = self.at(spot), self.to_scene(spot)
+        found, point = self.all_at(spot), self.to_scene(spot)
+        node, stack = next(iter(found), None), [item.element["id"] for item in found]
         if keys & (M.ShiftModifier | M.ControlModifier):
+            self.stack = []
             if node:
                 id = node.element["id"]
                 self.choose([item for item in self.chosen if item != id] if id in self.chosen else [*self.chosen, id])
             self.drag = drag | dict(kind="band", more=list(self.chosen), now=spot) if node is None else None
             return
+        pick = self.next_pick(stack)
         inside = [found for found in self.nodes() if composing.contains(found, point)]
         if node and not inside:
             self.choose([node.element["id"]])
@@ -354,12 +365,12 @@ class SceneCanvas(QWidget):
             self.choose([])
         nodes = composing.outermost(self.nodes())
         if node and nodes and not self.still and not self.arrows and all(composing.movable(self.easel.stage, found) for found in nodes):
-            # 動かさずに放したら、押したところの部品を選び直す
+            # 動かさずに放したら、押したところに重なる部品を選び直す
             boxes = [layout.bounds(found.matrix, found.size) for found in nodes]
             box = min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes), max(box[3] for box in boxes)
-            self.drag = drag | dict(kind="move", nodes=nodes, box=box, lines=composing.lines(self.easel.stage, nodes, self.easel.veiled), pick=node.element["id"])
+            self.drag = drag | dict(kind="move", nodes=nodes, box=box, lines=composing.lines(self.easel.stage, nodes, self.easel.veiled), pick=pick, stack=stack)
         else:
-            self.drag = drag | dict(kind="band", more=[], now=spot, pick=node and node.element["id"])
+            self.drag = drag | dict(kind="band", more=[], now=spot, pick=pick, stack=stack)
 
     def mouseMoveEvent(self, event):
         spot = event.position()
@@ -465,6 +476,8 @@ class SceneCanvas(QWidget):
             return
         self.drag, self.hits = None, []
         kind = drag["kind"]
+        if kind not in ("pan", "grab"):
+            self.stack = [] if drag["began"] else drag.get("stack", [])
         self.unsetCursor()
         if kind == "pan":
             return

@@ -127,7 +127,7 @@ MyGame/
 | `align` | `Center` | 行の寄せ方。`Left`、`Center`、`Right` |
 | `lineSpacing` | 0 | 行の間に加える量。書かれた改行にも、自動の折り返しにも使う |
 | `style` | `null` | 背景、枠、文字の色などに使うスタイル。`Normal` の見た目だけを使う。`null` なら、`#E0202020` の地に白い文字とする |
-| `tweens` | 登場と退場とも、不透明度 0、0.15 秒 | 登場と退場の動き。形はシーンの `tweens` と同じ |
+| `tweens` | 出現と消失とも、不透明度 0、0.15 秒 | 出現と消失の動き。形はシーンの `tweens` と同じ |
 | `duration` | 2 | 表示時間の既定。Tween を含まない |
 | `overlap`、`direction`、`spacing` | `Queue`、`Down`、4 | 重なったときの動作、`Stack` でずらす向きと間隔 |
 
@@ -150,7 +150,7 @@ MyGame/
 | `titleSpacing` | 8 | タイトルとメッセージの間 |
 | `buttonsSpacing` | 16 | メッセージとボタンの間 |
 | `style` | `null` | 地に使うスタイル。`Normal` の見た目だけを使う。`null` なら、`#F0202020` の地とする |
-| `tweens` | 登場と退場とも、不透明度 0、0.15 秒 | 登場と退場の動き |
+| `tweens` | 出現と消失とも、不透明度 0、0.15 秒 | 出現と消失の動き |
 | `title`、`message` | - | それぞれ、`font`、`size`（プロジェクトの設定）、`color`（`#FFFFFFFF`）、`lineSpacing`（0） |
 | `button.style` | `null` | ボタンのスタイル。状態ごとの見た目を使う。`null` なら、枠と文字だけで示す |
 | `button.height` | 24 | ボタンの縦幅 |
@@ -261,7 +261,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `style` | `null` | スタイルの ID |
 | `styleOverrides` | `{}` | スタイルの一部の上書き。スタイルの `states` と同じ形 |
 | `data` | `null` | ランタイムで表示する情報。[第 5.5 節](#55-ランタイムで表示する情報) |
-| `tweens` | なし | 登場と退場の Tween |
+| `tweens` | なし | 出現と消失の Tween |
 | `interactions` | `[]` | 操作と動作。操作のない種類では使えない |
 | `navigation` | すべて `Auto` | `up`、`down`、`left`、`right`。値は `Auto`、`None`、部品の ID |
 | `focusable` | `true` | カーソルを合わせられるか。操作のある種類だけで使える |

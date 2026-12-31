@@ -30,7 +30,7 @@ def align_buttons(desk, ids):
     many = len(ids) > 1
     for index, (mode, text, tip) in enumerate(ALIGNS + (SPREADS if many else ())):
         made = button(text, tip if many else tip.replace("選んだものの、", "親の"), lambda mode=mode: desk.align(mode))
-        made.setStyleSheet("padding: 3px;")
+        made.setStyleSheet("padding: 0 3px;")
         if mode in ("Horizontal", "Vertical") and len(ids) < 3:
             made.setEnabled(False)
         grid.addWidget(made, *((index // 3, index % 3) if index < 6 else (2 + (index - 6) // 2, (index - 6) % 2)))

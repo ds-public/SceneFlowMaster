@@ -43,15 +43,19 @@ def save(image, output):
     return path
 
 
-def composed_items(project, made, size, phase="shown", time=0, live=None, focus=None):
-    """トーストか汎用ダイアログだけの、描く順の一覧。time はミリ秒。focus は、カーソルを合わせる部品の ID。"""
+def composed_items(project, made, size, phase="shown", time=0, live=None, focus=None, only=None):
+    """トーストか汎用ダイアログだけの、描く順の一覧。time はミリ秒。focus は、カーソルを合わせる部品の ID。
+
+    only は、動かす Tween の (名前, 番号)。None なら、すべてを動かす。
+    """
     stage = Stage(project.model, made.document, size, live)
     pose, share = {}, 1.0
     if phase != "shown":
-        parts = tweening.parts(stage)
+        parts = tweening.only(tweening.parts(stage), phase, only)
         pose, whole = tweening.pose(parts, phase, time), tweening.length(parts, phase)
         share = min(1.0, time / whole) if whole else 1.0
         share = 1 - share if phase == "exit" else share
+        share = share if only is None else 1.0
     return showing.items(images.painter(project), size, [showing.View(stage, pose, share)], focus and stage.find(focus))
 
 
@@ -140,7 +144,7 @@ class Scenery:
         return None
 
     def _view(self, document):
-        """1 つのシーンの見せ方。Tween の途中は、描く対象と、同時に登場するレイアウトだけに当てはめる。"""
+        """1 つのシーンの見せ方。Tween の途中は、描く対象と、同時に出現するレイアウトだけに当てはめる。"""
         phase, time = self.moment
         if phase == "shown" or not (document is self.target or self.target.kind == "Screen" and document.kind == "Layout"):
             return showing.View(self.stage(document))

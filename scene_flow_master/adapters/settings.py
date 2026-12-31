@@ -16,6 +16,8 @@ ZOOMS = (0, 1, 2, 3, 4)
 # シーン編集のグリッドの大きさ。1 は、グリッドなし
 GRIDS = (1, 8, 16, 24, 32)
 SPEEDS = (0.1, 0.25, 0.5, 1, 2, 4)
+# Tween の再生の速さ
+TWEEN_SPEEDS = (0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 10)
 # 折り畳んだグループを覚える、制作プロジェクトの数
 FOLDED = 20
 
@@ -64,6 +66,12 @@ def speed():
     """プレビューの速さ。"""
     found = load().get("previewSpeed")
     return found if type(found) in (int, float) and found in SPEEDS else 1
+
+
+def tween_speed():
+    """Tween の再生の速さ。"""
+    found = load().get("tweenSpeed")
+    return found if type(found) in (int, float) and found in TWEEN_SPEEDS else 1
 
 
 def sound():

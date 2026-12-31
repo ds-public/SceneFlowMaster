@@ -115,7 +115,7 @@ def test_tween_values():
     assert tweening.pose(items, "enter", 50)["A"] == dict(position=(0, -40), scale=(0.5, 1.5), color="#80FF8080")
     assert tweening.pose(items, "enter", 200)["A"] == dict(position=(0, -20))
     assert tweening.pose(items, "enter", 300) == {}
-    # 途中の姿から退場する。退場の指定がない項目は、その姿のままとする
+    # 途中の姿から消失する。消失の指定がない項目は、その姿のままとする
     assert tweening.pose(items, "exit", 100, {"A": dict(position=(0, -20), opacity=0.8)})["A"] == dict(position=(0, -20), opacity=0.4)
 
 
@@ -131,7 +131,7 @@ def plate(id, color, tweens=None, **more):
 
 
 def moving(tmp_path, **fade):
-    """A は退場 0.1 秒、B は登場 0.1 秒。フェードは 0.2、0.05、0.2 秒。"""
+    """A は消失 0.1 秒、B は出現 0.1 秒。フェードは 0.2、0.05、0.2 秒。"""
     tweens = lambda phase: {phase: [fade_in(0.1)]}
     return project(tmp_path, dict(
         A=screen(plate("P", RED, tweens("exit")), button("Go", [go("B")], at(0, 80)), background="#FF0000FF"),
@@ -186,7 +186,7 @@ def test_cursor_is_hidden_behind_fade(tmp_path, fade, hidden):
     result = simulating.run(saving.load(root), simulating.read(script(*steps)), tmp_path / "Out")["steps"]
     shown = {time: step["cursor"] for time, step in zip(times, result[-len(times):])}
     if not fade.get("overlapTween"):
-        # 退場の間は、まだ覆っていない
+        # 消失の間は、まだ覆っていない
         assert shown[20]
     assert shown[1000] and result[-1]["screen"] == "B"
     assert not any(shown[time] for time in hidden)

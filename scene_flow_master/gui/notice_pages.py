@@ -54,7 +54,7 @@ class NoticePage(SettingDesk):
 
     def __init__(self, host):
         super().__init__(host)
-        self.compositor = self.moment = self.behind_key = None
+        self.compositor = self.moment = self.moving = self.behind_key = None
         self.behind_items, self.started, self.clock = [], 0, perf_counter
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
@@ -181,7 +181,7 @@ class NoticePage(SettingDesk):
             made = self.make(size)
             self.behind_layers(size)
             phase, now = self.moment or ("shown", 0)
-            items = rendering.composed_items(self.project, made, size, phase, now, *self.live(made, size))
+            items = rendering.composed_items(self.project, made, size, phase, now, *self.live(made, size), only=self.moving)
             painter = rendering.images.painter(self.project)
             if self.compositor is None or self.canvas.smooth != painter.smooth:
                 self.compositor, self.canvas.smooth = Compositor(painter.smooth), painter.smooth
@@ -209,18 +209,19 @@ class NoticePage(SettingDesk):
 
     # ---- 再生
 
-    def show_moment(self, moment):
-        """Tween の途中の姿。時間の軸から呼ばれる。"""
+    def show_moment(self, moment, only=None):
+        """Tween の途中の姿。時間の軸から呼ばれる。only は、動かす Tween。"""
         self.timer.stop()
-        self.moment = moment
+        self.moment, self.moving = moment, only
         self.draw()
 
     def span(self, phase):
         return max((milliseconds(tween["delay"] + tween["duration"]) for tween in self.values["tweens"][phase]), default=0)
 
     def play(self):
-        """登場、表示、退場を、続けて示す。"""
+        """出現、表示、消失を、続けて示す。"""
         self.tweens.stop()
+        self.moving = None
         self.started = self.clock()
         self.timer.start()
         self.tick()
@@ -266,7 +267,7 @@ class ToastPage(NoticePage):
         room.addWidget(self.text)
 
     def build_tools(self, tools):
-        self.play_button = button("登場から退場まで再生", "登場、表示、退場を、続けて示します", self.play)
+        self.play_button = button("出現から消失まで再生", "出現、表示、消失を、続けて示します", self.play)
         tools.addWidget(self.play_button)
 
     def show_slot(self, slot):
@@ -313,7 +314,7 @@ class ToastPage(NoticePage):
 
     def build_time(self):
         words = "トーストの扱いを変える"
-        self.number("duration", "表示する時間", words, "登場と退場を含まない、表示する時間です。動作で、別の時間も指定できます", 0, 600, 0.05, " 秒")
+        self.number("duration", "表示する時間", words, "出現と消失を含まない、表示する時間です。動作で、別の時間も指定できます", 0, 600, 0.05, " 秒")
         self.choose(f"{self.path}.overlap", "重なったとき", words, "このスロットで表示している間に、次のものを表示するときの扱いです",
                     [("Queue", "前のものが消えるまで待つ"), ("Replace", "前のものと入れ替える"), ("Stack", "並べて表示する")])
         self.choose(f"{self.path}.direction", "並べる向き", words, "並べて表示するときに、前のものを送る向きです", [("Up", "上"), ("Down", "下"), ("Left", "左"), ("Right", "右")])

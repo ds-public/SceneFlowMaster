@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFormLayout, QLabel, QMenu
 
@@ -24,6 +24,7 @@ from scene_flow_master.application import composing, rendering, saving
 from scene_flow_master.cli import execute
 from scene_flow_master.gui import preview
 from scene_flow_master.gui import window as window_module
+from scene_flow_master.gui.tween_panel import ROW, TOP
 from scene_flow_master.gui.window import Window
 from test_flow_page import begin
 
@@ -503,18 +504,17 @@ def test_timeline(shop):
     app.processEvents()
 
     def pull(start, end, keys=NONE):
-        from PySide6.QtGui import QMouseEvent
         for kind, spot, button, buttons in ((QEvent.Type.MouseButtonPress, start, LEFT, LEFT), (QEvent.Type.MouseMove, (start + end) / 2, Qt.MouseButton.NoButton, LEFT),
                                             (QEvent.Type.MouseMove, end, Qt.MouseButton.NoButton, LEFT), (QEvent.Type.MouseButtonRelease, end, LEFT, Qt.MouseButton.NoButton)):
             QApplication.sendEvent(line, QMouseEvent(kind, spot, line.mapToGlobal(spot), button, buttons, keys))
 
     def times():
         return [float(shop.element("Menu")["tweens"]["enter"][0][name]) for name in ("delay", "duration")]
-    row = next(index for index, (id, _, _) in enumerate(line.rows) if id == "Menu")
+    row = next(index for index, (id, number, _) in enumerate(line.rows) if (id, number) == ("Menu", 0))
     second = line.x(1) - line.x(0)
     assert times() == [0.15, 0.25]
     pull(line.bar(row).center(), line.bar(row).center() + QPointF(second * 0.1, 0))
-    assert times() == [0.25, 0.25] and page.canvas.chosen == ["Menu"]
+    assert times() == [0.25, 0.25] and panel.chosen == ("Menu", 0) and page.canvas.chosen == []
     second, bar = line.x(1) - line.x(0), line.bar(row)
     pull(QPointF(bar.right() - 1, bar.center().y()), QPointF(bar.right() - 1 + second * 0.05, bar.center().y()))
     assert times() == [0.25, 0.3]
@@ -522,12 +522,123 @@ def test_timeline(shop):
     # 左端は、終わりの時刻を保つ
     pull(QPointF(bar.left() + 1, bar.center().y()), QPointF(bar.left() + 1 + second * 0.1, bar.center().y()))
     assert times() == [0.35, 0.2]
+    # 帯は左右にだけ動く
+    for x, shape in ((line.bar(row).center().x(), Qt.CursorShape.SizeHorCursor), (line.bar(row).right() - 1, Qt.CursorShape.SplitHCursor)):
+        spot = QPointF(x, line.bar(row).center().y())
+        QApplication.sendEvent(line, QMouseEvent(QEvent.Type.MouseMove, spot, line.mapToGlobal(spot), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, NONE))
+        assert line.cursor().shape() == shape
+    panel.pick(None)
     # 時刻のドラッグで、途中の姿を示す
     still = page.canvas.front.frame.copy()
     pull(QPointF(line.x(0), 5), QPointF(line.x(0.1), 5))
     assert page.moment == ("enter", 100) and page.canvas.still and page.canvas.front.frame != still and not page.canvas.grips()
     shop.click(panel, "配置に戻す")
     assert page.moment is None and page.canvas.front.frame == still
+
+
+def test_tween_groups(shop):
+    page = shop.open("Shop")
+    panel, line = page.tween_panel, page.tween_panel.timeline
+    QApplication.instance().processEvents()
+
+    def rows():
+        return [(id, number) for id, number, _ in line.rows]
+
+    def click(row, x):
+        QTest.mouseClick(line, LEFT, NONE, QPoint(x, TOP + row * ROW + ROW // 2))
+    every = [("Head", None), ("Head", 0), ("Head", 1), ("GoodsBack", None), ("GoodsBack", 0), ("GoodsBack", 1)]
+    assert [row for row in rows() if row[0] in ("Head", "GoodsBack")] == every and panel.chosen is None and panel.scope() is None
+    # 部品の行を選ぶと、追加だけができる。画面の選択は変えない
+    head = rows().index(("Head", None))
+    click(head, 80)
+    assert panel.chosen == ("Head", None) and page.canvas.chosen == [] and not panel.delete_button.isEnabled() and not panel.form.fields
+    assert panel.target_of_add() == ("Head", "Head に追加", True) and panel.scope() == {("Head", 0), ("Head", 1)}
+    # 項目の行を選ぶと、編集と削除ができる
+    click(head + 1, 80)
+    assert panel.chosen == ("Head", 0) and panel.delete_button.isEnabled() and "duration" in panel.form.fields and panel.scope() == {("Head", 0)}
+    # 左の印で折り畳む。選んでいた項目の代わりに、部品を選ぶ
+    span = line.span
+    click(head, 8)
+    assert ("Head", 0) not in rows() and ("GoodsBack", 0) in rows() and panel.chosen == ("Head", None) and line.span == span
+    QTest.mouseDClick(line, LEFT, NONE, QPoint(80, TOP + head * ROW + 5))
+    assert ("Head", 0) in rows()
+    # 何もない所で、選択を外す
+    panel.pick(("Head", 0))
+    line.resize(line.width(), line.height() + 60)
+    QTest.mouseClick(line, LEFT, NONE, QPoint(80, line.height() - 3))
+    assert panel.chosen is None
+    # 画面で選ぶと、その部品だけを示す。Tween がなくても追加できる
+    page.canvas.choose(["GoodsBack"])
+    assert rows() == every[3:] and panel.chosen == ("GoodsBack", None)
+    panel.pick(None)
+    assert panel.chosen == ("GoodsBack", None)
+    plain = next(id for id in composing.names(page.document) if not any(composing.tweens_of(page.document, id).values()))
+    page.canvas.choose([plain])
+    assert rows() == [(plain, None)] and not panel.play_button.isEnabled()
+    shop.choose(panel.add_menu, "不透明度")
+    assert rows() == [(plain, None), (plain, 0)] and panel.chosen == (plain, 0)
+    # 部品の行を選んで Delete を押しても、画面の部品は消えない
+    panel.pick((plain, None))
+    QTest.keyClick(line, Qt.Key.Key_Delete)
+    assert page.canvas.chosen == [plain] and rows() == [(plain, None), (plain, 0)]
+    panel.pick((plain, 0))
+    QTest.keyClick(line, Qt.Key.Key_Delete)
+    assert rows() == [(plain, None)] and page.canvas.chosen == [plain]
+    page.canvas.choose(["Head", "GoodsBack"])
+    assert rows() == every and panel.chosen is None and len(panel.scope()) == 4 and not panel.target_of_add()[2]
+    page.canvas.choose([])
+    assert {id for id, _ in rows()} == {"Head", "GoodsBack", "Detail"}
+
+
+def test_play_scope_and_speed(shop):
+    page = shop.open("Shop")
+    panel, clock = page.tween_panel, Clock()
+    panel.clock = clock
+
+    def moved():
+        """動かしている部品と項目。"""
+        found = {}
+        for node in page.canvas.easel.shown().walk():
+            still = page.canvas.easel.stage.find(node.key)
+            if node.parent is None and node.matrix != still.matrix:
+                found.setdefault(node.key, set()).add("position")
+            if node.parent is None and node.opacity != still.opacity:
+                found.setdefault(node.key, set()).add("opacity")
+        return found
+    both = {"position", "opacity"}
+    for key, wanted in ((None, dict(Head=both, GoodsBack=both, Detail=both)), (("Head", None), {"Head": {"position", "opacity"}}),
+                        (("Head", 1), {"Head": {"opacity"}}), (("GoodsBack", 0), {"GoodsBack": {"position"}})):
+        panel.pick(key)
+        panel.show_time(50)
+        assert moved() == wanted
+        panel.stop()
+        assert moved() == {}
+    # 0.1 倍では、0.2 秒の動きに 2 秒かかる
+    panel.set_speed(0.1)
+    assert settings.tween_speed() == 0.1 and panel.speeds.currentText() == "0.1 倍"
+    panel.pick(("Head", None))
+    shop.click(panel, "▶ 再生")
+    clock.now += 1
+    panel.tick()
+    assert panel.timeline.now == 100
+    # 途中で変えても、今の時刻から続ける
+    panel.set_speed(0.5)
+    panel.tick()
+    assert panel.timeline.now == 100
+    clock.now += 0.1
+    panel.tick()
+    assert panel.timeline.now == 150
+    # 終わりの姿を示す時間は、速さによらない
+    clock.now += 0.1 + 0.45
+    panel.tick()
+    assert panel.timer.isActive() and panel.timeline.now == 200
+    clock.now += 0.1
+    panel.tick()
+    assert not panel.timer.isActive() and page.moment is None
+    # ほかの行を選ぶと、再生をやめる
+    shop.click(panel, "▶ 再生")
+    panel.pick(("GoodsBack", None))
+    assert not panel.timer.isActive() and page.moment is None
 
 
 def test_play_and_presets(shop):
