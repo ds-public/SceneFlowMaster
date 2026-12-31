@@ -118,7 +118,7 @@ class Number(QSpinBox):
 
 
 def scene_name(document):
-    """表示名。なければ ID。"""
+    """名前。なければ ID。"""
     return document.data.get("name") or document.id
 
 

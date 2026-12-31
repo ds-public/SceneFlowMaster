@@ -301,7 +301,7 @@ COMMANDS = {
                                argument("--mode", "解像度の種類", choices=["fixed", "variable"], required=True),
                                argument("--size", "解像度", type=size, required=True, metavar="WxH"),
                                argument("--min-size", "最小の広さ。variable だけで使う", type=size, metavar="WxH"),
-                               argument("--name", "表示名", default="", metavar="名前"), DRY_RUN)),
+                               argument("--name", "名前", default="", metavar="名前"), DRY_RUN)),
     "apply": Command("一括操作を適用する", apply, "--input FILE",
                      (*CHANGE, argument("--input", "操作列の JSON。- は標準入力", required=True, metavar="FILE"),
                       argument("--message", "保存の履歴に付ける説明", default="", metavar="TEXT"))),

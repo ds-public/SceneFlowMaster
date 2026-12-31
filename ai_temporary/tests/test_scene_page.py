@@ -14,7 +14,7 @@ pytest.importorskip("pytestqt")
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMenu
+from PySide6.QtWidgets import QApplication, QFormLayout, QLabel, QMenu
 
 from gui_sample import LEFT, NONE, Clock, Pad, Silent
 from sample import build
@@ -281,6 +281,31 @@ def test_menu_lists_parts_under_cursor(shop, monkeypatch):
 
 
 # ---- プロパティ
+
+def test_anchor_numbers(shop):
+    """軸ごとに、最小と最大で入力する。"""
+    page = shop.open("Title")
+    page.canvas.choose(["Logo"])
+    panel = page.element_panel
+    marks = lambda name: [label.text() for label in panel.fields[name].findChildren(QLabel)]
+    assert marks("anchorX") == ["XMin", "XMax"] and marks("anchorY") == ["YMin", "YMax"]
+    # 倍率は、見た目の倍率と同じ名前のため、欄の並びから探す
+    lines = panel.fields["rotation"].parentWidget().layout()
+    after = lines.itemAt(lines.getWidgetPosition(panel.fields["rotation"])[0] + 1, QFormLayout.ItemRole.FieldRole).widget()
+    assert [label.text() for label in after.findChildren(QLabel)] == ["X", "Y"]
+    assert marks("axisX") == ["X", "W"] and marks("axisY") == ["Y", "H"]
+    QTest.mouseClick(panel.fields["anchor"].buttons["Stretch", "Stretch"], LEFT)
+    assert [float(value) for name in ("anchorX", "anchorY") for value in panel.fields[name].known] == [0, 1, 0, 1]
+    ranges = lambda: (rect(shop, "Logo")["anchorMin"], rect(shop, "Logo")["anchorMax"])
+    panel.fields["anchorX"].parts[0].setValue(0.25)
+    panel.fields["anchorY"].parts[1].setValue(0.75)
+    assert ranges() == ([0.25, 0], [1, 0.75])
+    # 追い越したら、もう一方も合わせる
+    panel.fields["anchorX"].parts[1].setValue(0.1)
+    assert ranges() == ([0.1, 0], [0.1, 0.75])
+    panel.fields["anchorX"].parts[0].setValue(0.5)
+    assert ranges() == ([0.5, 0], [0.5, 0.75])
+
 
 def test_look_override_and_reset(shop):
     page = shop.open("Title")

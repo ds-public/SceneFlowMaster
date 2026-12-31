@@ -51,7 +51,7 @@ def test_groups_and_words(window):
     window.edit([dict(op="SetScene", id="Title", values=dict(name="表紙", memo="一行目\n二行目"))], "x")
     title = scenes.rows["Title"]
     assert title.text(0) == "表紙" and title.toolTip(0).startswith("ID: Title\n一行目\n二行目")
-    # 表示名がなければ、ID を示す
+    # 名前がなければ、ID を示す
     assert scenes.rows["Alpha"].text(0) == "Alpha" and scenes.rows["Alpha"].toolTip(0) == "ID: Alpha"
     # 開始スクリーンだけに、印を付ける
     marked = lambda: [id for id, row in scenes.rows.items() if not row.icon(0).isNull()]

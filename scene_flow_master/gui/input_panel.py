@@ -116,7 +116,7 @@ class InputPanel(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         self.table = QTableWidget(0, 4, toolTip="押すと、下で割り当てを変えられます")
-        self.table.setHorizontalHeaderLabels(["入力", "表示名", "キーボード", "ゲームパッド"])
+        self.table.setHorizontalHeaderLabels(["入力", "名前", "キーボード", "ゲームパッド"])
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -128,7 +128,7 @@ class InputPanel(QWidget):
         self.title = head("")
         column.addWidget(self.title)
         self.form = Form()
-        self.form.add("name", "表示名", Line("", lambda value: self.set("入力の表示名を変える", name=value), "一覧に示す名前です。日本語を使えます"))
+        self.form.add("name", "名前", Line("", lambda value: self.set("入力の名前を変える", name=value), "一覧に示す名前です。日本語を使えます"))
         self.chips, self.menus = {}, {}
         for group, title, tip in (("keys", "キーボード", "一覧から、割り当てるキーを選びます"), ("buttons", "ゲームパッド", "一覧から、割り当てるボタンを選びます。機種によって刻印が違うため、位置で示します")):
             chips = self.chips[group] = Chips(group, self.remove)
@@ -143,7 +143,7 @@ class InputPanel(QWidget):
         column.addWidget(self.press_button)
         self.notice = plain(objectName="warning")
         column.addWidget(self.notice)
-        self.first_button = button("既定に戻す", "この入力の表示名と割り当てを、最初の内容に戻します", self.restore)
+        self.first_button = button("既定に戻す", "この入力の名前と割り当てを、最初の内容に戻します", self.restore)
         self.rename_button = button("ID を変える", "ID を変え、参照している箇所もすべて直します", self.rename)
         self.delete_button = button("消す", "この入力を消します。使っていると、消せません", self.delete)
         self.places_button = button("使っている場所…", "この入力を使っている場所の一覧を示します", lambda: show_places(desk.host, "input", self.id))

@@ -166,7 +166,7 @@ MyGame/
 | 項目 | 既定 | 内容 |
 | --- | --- | --- |
 | `type` | 必須 | `Screen`、`Layout`、`Dialog` |
-| `name`、`memo` | 空文字 | 表示名と説明 |
+| `name`、`memo` | 空文字 | 名前と説明 |
 | `locked` | `false` | ロック |
 | `tweens` | なし | シーン全体の Tween。[第 7 章](#7-tween) |
 | `triggers` | `[]` | シーンのきっかけ。[第 6 章](#6-きっかけと動作) |
@@ -189,7 +189,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | Layout | `group` | `null` | 1 つだけを表示するグループの名前 |
 | Layout | `focusable` | `true` | カーソルの移動の範囲に含めるか |
 | Dialog | `backdrop` | `#80000000` | 背後を覆う色 |
-| Dialog | `results` | `[]` | `{ "id", "name" }` の配列。`name` は「はい」などの表示名 |
+| Dialog | `results` | `[]` | `{ "id", "name" }` の配列。`name` は「はい」などの名前 |
 | Dialog | `cancelResult` | `null` | キャンセルの入力で閉じるときの結果 |
 | Dialog | `closeOnBackdrop` | `false` | 外側を押したときも、`cancelResult` で閉じるか |
 
@@ -253,7 +253,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | --- | --- | --- |
 | `id` | 必須 | 部品の ID |
 | `type` | 必須 | 種類 |
-| `name`、`memo` | 空文字 | 表示名と説明 |
+| `name`、`memo` | 空文字 | 名前と説明 |
 | `locked` | `false` | ロック |
 | `visible`、`enabled` | `true` | 最初の表示と、有効か |
 | `opacity` | 1 | 不透明度 |
@@ -563,7 +563,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `kind` | 必須 | `Image`、`Bgm`、`Se`、`Font` |
 | `path` | 必須 | 制作プロジェクトからの相対パス。`Assets/` の中に限る |
 | `provisional` | `false` | 仮の素材か。取り込んだときは `true` を書く |
-| `name`、`memo` | 空文字 | 表示名と説明 |
+| `name`、`memo` | 空文字 | 名前と説明 |
 | `border` | `null` | 9 スライスの四辺。`Image` だけで使う |
 | `filter` | `Nearest` | 拡大の方法。`Nearest`、`Linear`。`Image` だけで使う |
 | `render` | `Smooth` | `Smooth`、`Bitmap`。`Font` だけで使う |

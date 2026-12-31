@@ -252,31 +252,31 @@ class ElementPanel(QWidget):
             self.note("親が自動で整列しているため、位置は変えられません。順は、ヒエラルキーで変えられます。")
         else:
             self.build_anchor()
-        for axis, (place, size, low, high) in enumerate((("位置 X", "幅", "左の余白", "右の余白"), ("位置 Y", "高さ", "下の余白", "上の余白"))):
+        for axis, (place, size, mark, low, high) in enumerate((("位置 X", "幅", "W", "左の余白", "右の余白"), ("位置 Y", "高さ", "H", "下の余白", "上の余白"))):
             if self.root or self.arranged:
-                self.add(("width", "height")[axis], size, self.real(axis, "sizeDelta", 0), lambda element, axis=axis: element["rect"]["sizeDelta"][axis])
+                self.add(("width", "height")[axis], mark, self.real(axis, "sizeDelta", 0, f"部品の{size}です"), lambda element, axis=axis: element["rect"]["sizeDelta"][axis])
             elif self.stretch[axis]:
                 field = Several((low[0], high[0]), [0, 0], lambda values, axis=axis: self.set("余白を変える", f"inset{axis}", rect=composing.from_insets(
                     self.element["rect"], axis, *values)), tips=(f"親の端からの、{low}です", f"親の端からの、{high}です"))
                 self.add(("insetX", "insetY")[axis], ("左右の余白", "上下の余白")[axis], field, lambda element, axis=axis: composing.insets(element["rect"], axis))
             else:
-                field = Several(("X", "幅") if axis == 0 else ("Y", "高さ"), [0, 0], lambda values, axis=axis: self.set_axis(axis, values), tips=(
+                field = Several(("XY"[axis], mark), [0, 0], lambda values, axis=axis: self.set_axis(axis, values), tips=(
                     f"アンカーからピボットまでの距離です（{place}）", f"部品の{size}です"))
                 field.parts[1].setMinimum(0)
                 self.add(("axisX", "axisY")[axis], ("横", "縦")[axis], field, lambda element, axis=axis: (element["rect"]["position"][axis], element["rect"]["sizeDelta"][axis]))
         if not self.root:
             self.add("rotation", "角度", Real(-360, 360, 0, lambda value: self.set("角度を変える", "rotation", rect=dict(rotation=value)), 1, "ピボットを中心に、左回りに回します", "°"),
                      lambda element: element["rect"]["rotation"])
-            self.add("scale", "倍率", Several(("横", "縦"), [1, 1], lambda values: self.set("倍率を変える", "scale", rect=dict(scale=values)), 0, 1000, 0.1, "ピボットを中心に、拡大か縮小をします。子にも及びます"),
+            self.add("scale", "倍率", Several(("X", "Y"), [1, 1], lambda values: self.set("倍率を変える", "scale", rect=dict(scale=values)), 0, 1000, 0.1, "ピボットを中心に、拡大か縮小をします。子にも及びます"),
                      lambda element: element["rect"]["scale"])
             self.desk.build_align(self.section.form.lines, [self.id]) if not self.arranged else None
 
-    def real(self, axis, name, low):
+    def real(self, axis, name, low, tip):
         def store(value):
             values = list(self.element["rect"][name])
             values[axis] = value
             return self.set("大きさを変える", f"{name}{axis}", rect={name: values})
-        return Real(low, 100000, 0, store, 1, "部品の大きさです")
+        return Real(low, 100000, 0, store, 1, tip)
 
     def set_axis(self, axis, values):
         rect = self.element["rect"]
@@ -294,24 +294,29 @@ class ElementPanel(QWidget):
         both = Check("ピボットも合わせる", self.with_pivot, lambda on: setattr(self, "with_pivot", on), "アンカーを選んだときに、ピボットも同じ位置にします")
         self.fields |= dict(keep=keep, with_pivot=both)
         self.section.form.lines.addRow(line(keep, both))
-        for name, label, tip in (("anchorMin", "左下の基準", "親の左下を 0、右上を 1 とする、アンカーの範囲の左下です"), ("anchorMax", "右上の基準", "親の左下を 0、右上を 1 とする、アンカーの範囲の右上です"),
-                                 ("pivot", "ピボット", "部品の左下を 0、右上を 1 とする、位置と回転の中心です")):
-            low, high = (-100, 100) if name == "pivot" else (0, 1)
-            self.add(name, label, Several(("X", "Y"), [0, 0], lambda values, name=name: self.set_anchor(**{name: values}), low, high, 0.5, tip),
-                     lambda element, name=name: element["rect"][name])
+        for axis, (letter, label, start, end) in enumerate((("X", "アンカー(X)", "左", "右"), ("Y", "アンカー(Y)", "下", "上"))):
+            self.add(f"anchor{letter}", label, Several((f"{letter}Min", f"{letter}Max"), [0, 0], lambda values, axis=axis: self.set_range(axis, values), 0, 1, 0.5, tips=(
+                f"アンカーの範囲の{start}端です。親の{start}端を 0、{end}端を 1 とします", f"アンカーの範囲の{end}端です。親の{start}端を 0、{end}端を 1 とします")),
+                lambda element, axis=axis: (element["rect"]["anchorMin"][axis], element["rect"]["anchorMax"][axis]))
+        self.add("pivot", "ピボット", Several(("X", "Y"), [0, 0], lambda values: self.set_anchor("ピボットを変える", pivot=values), -100, 100, 0.5, "部品の左下を 0、右上を 1 とする、位置と回転の中心です"),
+                 lambda element: element["rect"]["pivot"])
 
     def pick_anchor(self, across, down):
         self.apply([composing.set_anchor(self.document, self.id, across, down, self.with_pivot, self.keep)], "アンカーを変える")
 
-    def set_anchor(self, **values):
-        rect = self.element["rect"]
-        # 左下が右上を追い越したら、もう一方も合わせる
-        if "anchorMin" in values:
-            values["anchorMax"] = [max(a, b) for a, b in zip(values["anchorMin"], rect["anchorMax"])]
-        elif "anchorMax" in values:
-            values["anchorMin"] = [min(a, b) for a, b in zip(rect["anchorMin"], values["anchorMax"])]
+    def set_range(self, axis, values):
+        """1 つの軸の、アンカーの範囲。"""
+        low, high = (list(self.element["rect"][name]) for name in ("anchorMin", "anchorMax"))
+        first, last = values
+        if first > last:
+            # 追い越したら、変えていないほうを合わせる
+            first = last = first if float(first) != float(low[axis]) else last
+        low[axis], high[axis] = first, last
+        return self.set_anchor("アンカーを変える", anchorMin=low, anchorMax=high)
+
+    def set_anchor(self, label, **values):
         item = dict(op="SetAnchor", **composing.key_of(self.document), id=self.id, keepPosition=self.keep)
-        return self.apply([item | values], "ピボットを変える" if "pivot" in values else "アンカーを変える")
+        return self.apply([item | values], label)
 
     # ---- 見た目
 
@@ -450,7 +455,7 @@ class ElementPanel(QWidget):
     # ---- 選択肢
 
     def build_options(self):
-        table = Table(["ID", "文"], self.option_changed, "開いたときに並べる選択肢です。押して書き換えられます")
+        table = Table(["ID", "テキスト"], self.option_changed, "開いたときに並べる選択肢です。押して書き換えられます")
         self.fields["options"] = table
         self.section.form.lines.addRow(QLabel("選択肢"))
         self.section.form.lines.addRow(table)

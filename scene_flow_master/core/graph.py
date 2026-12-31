@@ -86,7 +86,7 @@ def _results(model, item):
 
 
 def _result(model, dialog, id):
-    """ダイアログの結果の表示名。なければ ID。"""
+    """ダイアログの結果の名前。なければ ID。"""
     items = model.scenes[dialog].data["results"] if dialog in model.scenes and model.scenes[dialog].kind == "Dialog" else ()
     return next((item["name"] for item in items if item["id"] == id and item["name"]), id)
 

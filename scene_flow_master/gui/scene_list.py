@@ -249,7 +249,7 @@ class SceneList(QTreeWidget):
         return [id for id, row in self.rows.items() if not row.isHidden()]
 
     def search(self, text):
-        """ID か表示名に、すべての言葉を含むものだけを示す。合うものがある種類とグループは開く。"""
+        """ID か名前に、すべての言葉を含むものだけを示す。合うものがある種類とグループは開く。"""
         self.words = text.casefold().split()
         found = set()
         for id, row in self.rows.items():

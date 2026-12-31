@@ -335,7 +335,7 @@ class StylePage(Desk):
     def _build_common(self, kind):
         self.title = head("")
         self.form.lines.addRow(self.title)
-        self.form.add("name", "表示名", Line("", lambda value: self.set("表示名を変える", name=value), "一覧に示す名前です。日本語を使えます"))
+        self.form.add("name", "名前", Line("", lambda value: self.set("名前を変える", name=value), "一覧に示す名前です。日本語を使えます"))
         self.form.add("memo", "説明", Memo("", lambda value: self.set("説明を変える", memo=value), "使う目的を、AI に伝えます" if kind == "style" else "使う目的を書き残せます。指示書には出力しません"))
 
     def _build_style(self):

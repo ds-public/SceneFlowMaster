@@ -100,7 +100,7 @@ class CommonPage(SettingDesk):
                 ("共通の SE", self.build_se), ("カーソル", self.build_cursor))
 
     def build_project(self):
-        self.add("name", "表示名", Line("", lambda value: self.set("name", value, "プロジェクトの表示名を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))
+        self.add("name", "名前", Line("", lambda value: self.set("name", value, "プロジェクトの名前を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))
         self.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "プロジェクトの説明を変える"), "目的や、想定する利用者と操作を、AI に伝えます"))
         self.choose("startScreen", "開始スクリーン", "開始スクリーンを変える", "起動したときに、最初に表示するスクリーンです", choices(self.model, "screen", "決めていません"))
 

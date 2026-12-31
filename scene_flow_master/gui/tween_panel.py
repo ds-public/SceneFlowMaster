@@ -29,7 +29,7 @@ ADDING = dict(position="配置した位置からの差で動かします", rotat
 
 
 class PresetDialog(Asking):
-    """登録する Tween の、ID と表示名。"""
+    """登録する Tween の、ID と名前。"""
 
     def __init__(self, parent, used, first):
         super().__init__(parent, "Tween を登録する", "登録")
@@ -38,7 +38,7 @@ class PresetDialog(Asking):
         self.name = Line("", lambda _: True, "一覧に示す名前です。日本語を使えます")
         self.line.textChanged.connect(self.check)
         self.form.addRow("ID", self.line)
-        self.form.addRow("表示名", self.name)
+        self.form.addRow("名前", self.name)
         self.close_form()
         self.line.selectAll()
 
@@ -350,7 +350,7 @@ class TweenPanel(QWidget):
         elif name == "rotation":
             form.add("offset", side, Real(-36000, 36000, 0, lambda value: self.set("offset", value), 5, "配置した角度からの差です。左回りが正です", "°"))
         elif name == "scale":
-            form.add("value", side, Several(("横", "縦"), [1, 1], lambda values: self.set("value", values), 0, 1000, 0.1, "倍率です。1 で、配置した大きさになります"))
+            form.add("value", side, Several(("X", "Y"), [1, 1], lambda values: self.set("value", values), 0, 1000, 0.1, "倍率です。1 で、配置した大きさになります"))
         elif name == "opacity":
             form.add("value", side, Real(0, 1, 0, lambda value: self.set("value", value), 0.1, "不透明度です。0 で見えなくなります"))
         else:

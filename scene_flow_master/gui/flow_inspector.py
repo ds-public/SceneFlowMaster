@@ -178,7 +178,7 @@ class ScenePanel(QWidget):
     def _build_results(self, column):
         column.addWidget(head("結果"))
         self.results = QTableWidget(0, 2, toolTip="閉じるときに、開いた側へ伝える結果です。ID を変えると、使っている動作もすべて直します")
-        self.results.setHorizontalHeaderLabels(["ID", "表示名"])
+        self.results.setHorizontalHeaderLabels(["ID", "名前"])
         self.results.verticalHeader().hide()
         self.results.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.results.setFixedHeight(110)
@@ -211,7 +211,7 @@ class ScenePanel(QWidget):
         before = items[row]["id"]
         if column == 1:
             items[row] = dict(id=before) | (dict(name=text[:100]) if text else {})
-            done = self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果の表示名を変える")
+            done = self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果の名前を変える")
         elif reason := id_problem(text, [item["id"] for index, item in enumerate(items) if index != row], "結果"):
             done = False
             self.desk.tell(reason)

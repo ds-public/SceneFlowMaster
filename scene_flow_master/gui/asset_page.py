@@ -55,7 +55,7 @@ class AssetPage(Desk):
         box, column = panel("素材")
         column.addWidget(button("取り込む…", "画像、音、フォントのファイルを選んで加えます。ファイルのドラッグでも加えられます", self.import_files))
         self.kind_box = Choice([(None, "すべての種類"), *KINDS.items()], None, self.set_filter, "この種類の素材だけを示します")
-        self.search = Line("", lambda _: True, "ID か表示名で絞り込みます", "ID か表示名で探す")
+        self.search = Line("", lambda _: True, "ID か名前で絞り込みます", "ID か名前で探す")
         self.search.textChanged.connect(lambda _: self.filter())
         self.only_provisional = Check("仮だけ", False, self.set_filter, "仮の素材だけを示します。本番の素材に差し替えるものを、確かめられます")
         self.only_unused = Check("使っていないものだけ", False, self.set_filter, "どこからも使っていない素材だけを示します")
@@ -243,7 +243,7 @@ class AssetPage(Desk):
         self.title = head("")
         form.lines.addRow(self.title)
         form.add("id", "ID", Line("", self.rename_one, "素材を見分ける名前です。変えると、参照している箇所もすべて直します", most=64))
-        form.add("name", "表示名", Line("", lambda value: self.set("表示名を変える", name=value), "一覧に示す名前です。日本語を使えます"))
+        form.add("name", "名前", Line("", lambda value: self.set("名前を変える", name=value), "一覧に示す名前です。日本語を使えます"))
         form.add("memo", "説明", Memo("", lambda value: self.set("説明を変える", memo=value), "使う目的や、本番の素材への希望を、AI に伝えます"))
         form.add("provisional", "", Check("仮の素材", False, lambda on: self.set("仮の印を変える", provisional=on), "本番の素材に差し替える予定のものに付けます。指示書にも印を付けます"))
         if kind == "Image":
