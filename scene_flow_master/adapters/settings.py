@@ -134,6 +134,11 @@ def flow_problems():
     return load().get("flowProblems") is not False
 
 
+def scene_shelf(name):
+    """シーン編集の左の、「UI」（Parts）と「ヒエラルキー」（Tree）を開いておくか。"""
+    return load().get(f"scene{name}") is not False
+
+
 def scene_grid():
     """シーン編集で、部品を揃えるグリッドの大きさ。"""
     found = load().get("sceneGrid")

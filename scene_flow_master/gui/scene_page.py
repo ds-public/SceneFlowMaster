@@ -20,15 +20,17 @@ from ..core.problem import Problem
 from .canvas_bar import CanvasBar
 from .element_panel import ElementPanel
 from .flow_inspector import StartPanel, button
+from .part_icons import part_icon
 from .problem_list import ProblemList
 from .scene_canvas import SceneCanvas
 from .scene_dialogs import NameDialog, id_problem
 from .scene_settings import ComponentPanel, ManyPanel, SettingPanel, align_buttons
-from .scene_tree import Palette, SceneTree
+from .scene_tree import Palette, SceneTree, part_tip, part_words
 from .schema_fields import choices
+from .shelves import Shelves
 from .tips import attach
 from .tween_panel import TweenPanel
-from .widgets import Number, panel, scene_label
+from .widgets import Number, scene_label
 
 K, CONTROL = Qt.Key, Qt.KeyboardModifier.ControlModifier
 # 写した部品の目印。独自の形式で置くと、PySide6 が終了時に落ちるため、文字として置く
@@ -65,12 +67,10 @@ class ScenePage(QWidget):
         self.tree.moved.connect(self.move_into)
         self.tree.menu_wanted.connect(lambda spot: self.show_menu(None, spot))
         self.palette_list.wanted.connect(self.add_part)
-        left = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
-        for title, widget in (("加える部品", self.palette_list), ("階層", self.tree)):
-            box, inner = panel(title)
-            inner.addWidget(widget)
-            left.addWidget(box)
-        left.setSizes([230, 400])
+        self.shelves = left = Shelves((
+            ("Parts", "UI", "加えられる UI の一覧を、開くか折り畳みます", self.palette_list, 230),
+            ("Tree", "ヒエラルキー", "このシーンに置いた UI の一覧を、開くか折り畳みます", self.tree, 400)))
+        left.switched.connect(lambda name, on: settings.save(**{f"scene{name}": on}))
         self.tween_panel, self.problems = TweenPanel(self), ProblemList(self.host)
         self.problems.located.connect(self.locate_problem)
         self.below = QTabWidget()
@@ -196,7 +196,10 @@ class ScenePage(QWidget):
         self._load_tools(resolution)
         self.canvas.show_document(document)
         self.filter_problems()
-        self.tree.show_document(document, self.canvas.chosen, self.canvas.marked)
+        self.tree.show_document(document, self.canvas.chosen, self.canvas.marked, model)
+        # ほかのタブで変えた開閉に合わせる
+        for name in self.shelves.folds:
+            self.shelves.show_opened(name, settings.scene_shelf(name))
         self.show_chosen(True)
 
     def _load_tools(self, resolution):
@@ -266,6 +269,7 @@ class ScenePage(QWidget):
     def recolor(self):
         """配色が変わった。"""
         self.element_panel.key = None
+        self.palette_list.clear()
         if self.exists:
             self.refresh()
         self.problems.fill()
@@ -566,8 +570,8 @@ class ScenePage(QWidget):
 
     def move_into(self, ids, parent, index):
         items = composing.move_into(self.document, ids, parent, index)
-        if not items or not self.apply(items, "階層を変える"):
-            self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked)
+        if not items or not self.apply(items, "ヒエラルキーを変える"):
+            self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked, self.project.model)
 
     def reorder(self, step):
         """重なりの順を変える。step は 1（手前）、-1（奥）か、大きな数（端まで）とする。"""
@@ -693,13 +697,13 @@ class ScenePage(QWidget):
             entry.triggered.connect(lambda _: action())
             menu.addAction(entry)
         if point is not None:
-            under = [node.element["id"] for node in self.canvas.all_at(self.canvas.to_view(point))]
+            under = [node.element for node in self.canvas.all_at(self.canvas.to_view(point))]
             if len(under) > 1:
                 inner = menu.addMenu("ここにある部品を選ぶ")
-                for id in under:
-                    entry = inner.addAction(id)
-                    entry.setToolTip("重なっている部品のうち、これを選びます")
-                    entry.triggered.connect(lambda _, id=id: self.canvas.choose([id]))
+                for element in under:
+                    entry = inner.addAction(part_icon(element["type"]), part_words(element, self.project.model).replace("&", "&&"))
+                    entry.setToolTip(f"{part_tip(element)}\n押すと、重なっている部品のうち、これを選びます")
+                    entry.triggered.connect(lambda _, id=element["id"]: self.canvas.choose([id]))
                 menu.addSeparator()
         some = bool(self.usable())
         add("切り取り\tCtrl+X", "選んだ部品を、写してから消します", self.cut, some)

@@ -159,7 +159,7 @@ class FlowPage(QWidget):
 
     def _build_list(self):
         box, column = panel("シーン")
-        self.search = QLineEdit(placeholderText="ID か表示名で探す", clearButtonEnabled=True, toolTip="合うシーンだけを一覧に示します。Enter で、そのノードへ移ります  Ctrl+F")
+        self.search = QLineEdit(placeholderText="ID か名前で探す", clearButtonEnabled=True, toolTip="合うシーンだけを一覧に示します。Enter で、そのノードへ移ります  Ctrl+F")
         self.search.textChanged.connect(self.filter)
         self.search.returnPressed.connect(self.next_found)
         column.addWidget(self.search)
@@ -329,7 +329,7 @@ class FlowPage(QWidget):
             menu.addSeparator()
             if kind == "Screen":
                 add("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), self.project.model.project.data["startScreen"] != id)
-            add("名前を変更", "表示名を、一覧の中で書き換えます  F2", lambda: self.list.rename(self.list.rows[id]))
+            add("名前を変更", "名前を、一覧の中で書き換えます  F2", lambda: self.list.rename(self.list.rows[id]))
             add("名前と説明を設定…", "一覧とノードに示す名前と、AI に伝える説明を変えます", lambda: self.describe_scene(id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))

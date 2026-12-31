@@ -169,6 +169,8 @@ def test_zoom(shop):
     page = shop.open("Title")
     canvas = page.canvas
     assert canvas.zoom == 2 and canvas.fitting
+    # 収まる間は中央に置く。収まらなくなってからは、マウスの下の点を動かさない
+    canvas.zoom_to(6)
     spot = QPointF(200, 210)
     point = canvas.to_scene(spot)
     for _ in range(20):
@@ -271,7 +273,10 @@ def test_menu_lists_parts_under_cursor(shop, monkeypatch):
     page = shop.open("Title")
     seen = []
     monkeypatch.setattr(shop.window, "hold", lambda run: seen.append([entry.text() for entry in page.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly)[-1].actions()]))
-    shop.move(QEvent.Type.MouseButtonPress, shop.middle("Start"), Qt.MouseButton.RightButton, Qt.MouseButton.RightButton)
+    right = Qt.MouseButton.RightButton
+    shop.move(QEvent.Type.MouseButtonPress, shop.middle("Start"), right, right)
+    assert not seen and not page.canvas.chosen
+    shop.move(QEvent.Type.MouseButtonRelease, shop.middle("Start"), right, Qt.MouseButton.NoButton)
     assert seen[0][0] == "ここにある部品を選ぶ" and page.canvas.chosen == ["Start"]
 
 

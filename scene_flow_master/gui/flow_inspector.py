@@ -79,7 +79,7 @@ class ScenePanel(QWidget):
         self.title = head("")
         column.addWidget(self.title)
         column.addWidget(self.form)
-        self.form.add("name", "表示名", Line("", lambda value: self.set("name", value, "表示名を変える"), "一覧とノードに示す名前です。日本語を使えます"))
+        self.form.add("name", "名前", Line("", lambda value: self.set("name", value, "名前を変える"), "一覧とノードに示す名前です。日本語を使えます"))
         self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "説明を変える"), "画面の目的や、条件による違いを、AI に伝えます"))
         self.form.add("locked", "", Check("ロックする", False, self.lock, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
         self.first_button = button("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))

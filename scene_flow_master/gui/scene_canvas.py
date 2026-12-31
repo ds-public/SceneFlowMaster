@@ -9,7 +9,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QScrollBar, QWidget
 
 from ..application import composing
 from ..application.easel import edge_point
@@ -24,6 +24,8 @@ SIDES = ((-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))
 # 大きさだけを変えられる部品のつまみ
 GROWING = ((1, 0), (0, -1), (1, -1))
 # 画面の上での、つまみの半径と、角度のつまみまでの距離
+# 仮想画面の周りの余白と、スクロールバーの太さ
+MARGIN, BAR = 32, 12
 GRIP, STEM = 5, 24
 # 吸い付ける距離と、ドラッグとみなす距離
 REACH, START = 6, 4
@@ -71,6 +73,14 @@ class SceneCanvas(QWidget):
         self.grid = 1
         self.marked, self.message = {}, ""
         self.moves = [], []
+        # 広さを変えないように、キャンバスの上に重ねる
+        self.bars = [QScrollBar(way, self) for way in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical)]
+        for axis, bar in enumerate(self.bars):
+            bar.setCursor(Qt.CursorShape.ArrowCursor)
+            bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+            bar.setSingleStep(40)
+            bar.hide()
+            bar.valueChanged.connect(lambda value, axis=axis: self._scrolled(axis, value))
 
     # ---- 内容
 
@@ -99,8 +109,8 @@ class SceneCanvas(QWidget):
             found = exc.items[0] if isinstance(exc, Problems) else exc
             self.message = f"描けません。{found.message}"
         # ドラッグの途中で倍率が変わると、動かした量が分からなくなる
-        if self.fitting and not self.drag:
-            self.fit()
+        if not self.drag:
+            self.fit() if self.fitting else self.settle()
         self.update()
 
     def node(self, id):
@@ -136,7 +146,7 @@ class SceneCanvas(QWidget):
             return
         self.fitting = True
         width, height = self.easel.area
-        ratio, margin = self.devicePixelRatioF(), 32
+        ratio, margin = self.devicePixelRatioF(), MARGIN
         zoom = min((self.width() - margin * 2) * ratio / width, (self.height() - margin * 2) * ratio / height)
         # 1 倍より大きいときは、画素がそのまま見える整数倍にする
         self.zoom = min(HIGH, max(LOW, math.floor(zoom) if zoom >= 1 else zoom))
@@ -147,7 +157,49 @@ class SceneCanvas(QWidget):
         width, height = (value * self.scale for value in self.easel.area)
         ratio = self.devicePixelRatioF()
         self.corner = QPointF(round((self.width() - width) / 2 * ratio) / ratio, round((self.height() - height) / 2 * ratio) / ratio)
+        self.settle()
+
+    def settle(self):
+        """収まらない向きだけスクロールバーを示し、余白より外へは動かないようにする。収まる向きは、中央に置く。"""
+        if self.easel is None:
+            return
+        whole, ratio = (self.width(), self.height()), self.devicePixelRatioF()
+        needs = [value * self.scale + MARGIN * 2 for value in self.easel.area]
+        across = needs[0] > whole[0] + 1
+        down = needs[1] > whole[1] - BAR * across + 1
+        across = needs[0] > whole[0] - BAR * down + 1
+        down = needs[1] > whole[1] - BAR * across + 1
+        rooms = whole[0] - BAR * down, whole[1] - BAR * across
+        found = []
+        for bar, shown, room, need, now in zip(self.bars, (across, down), rooms, needs, (self.corner.x(), self.corner.y())):
+            now = min(MARGIN, max(room - need + MARGIN, now)) if shown else (room - need) / 2 + MARGIN
+            found.append(round(now * ratio) / ratio)
+            bar.blockSignals(True)
+            bar.setRange(0, math.ceil(need - room) if shown else 0)
+            bar.setPageStep(room)
+            bar.setValue(round(MARGIN - now))
+            bar.blockSignals(False)
+            bar.setVisible(shown)
+        self.bars[0].setGeometry(0, whole[1] - BAR, rooms[0], BAR)
+        self.bars[1].setGeometry(whole[0] - BAR, 0, BAR, rooms[1])
+        self.corner = QPointF(*found)
         self.update()
+
+    @property
+    def scrollable(self):
+        return any(not bar.isHidden() for bar in self.bars)
+
+    def _scrolled(self, axis, value):
+        """スクロールバーで動かした。"""
+        place = [self.corner.x(), self.corner.y()]
+        place[axis] = float(MARGIN - value)
+        self._go(QPointF(*place))
+
+    def _go(self, corner):
+        """見える範囲を動かす。動かせなければ、何もしない。"""
+        if self.scrollable:
+            self.corner, self.fitting = corner, False
+            self.settle()
 
     def zoom_to(self, zoom, spot=None):
         """spot の下の点を動かさずに、倍率を変える。"""
@@ -159,8 +211,8 @@ class SceneCanvas(QWidget):
         share, ratio = self.scale / before, self.devicePixelRatioF()
         moved = spot - (spot - self.corner) * share
         self.corner = QPointF(round(moved.x() * ratio) / ratio, round(moved.y() * ratio) / ratio)
+        self.settle()
         self.zoomed.emit()
-        self.update()
 
     def to_view(self, point):
         return QPointF(self.corner.x() + point[0] * self.scale, self.corner.y() + (self.easel.area[1] - point[1]) * self.scale)
@@ -174,8 +226,7 @@ class SceneCanvas(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if self.fitting:
-            self.fit()
+        self.fit() if self.fitting else self.settle()
 
     # ---- 当たり判定
 
@@ -266,10 +317,8 @@ class SceneCanvas(QWidget):
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         if event.button() == Qt.MouseButton.RightButton:
-            node = self.at(spot)
-            if node and node.element["id"] not in self.chosen:
-                self.choose([node.element["id"]])
-            self.menu_wanted.emit(self.to_scene(spot), event.globalPosition().toPoint())
+            # 動かせばスクロール、動かさずに離せばメニューとする
+            self.drag = dict(kind="grab", start=spot, corner=self.corner, began=False)
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
@@ -320,8 +369,13 @@ class SceneCanvas(QWidget):
             return
         drag = self.drag
         if drag["kind"] == "pan":
-            self.corner, self.fitting = drag["corner"] + spot - drag["start"], False
-            self.update()
+            self._go(drag["corner"] + spot - drag["start"])
+            return
+        if drag["kind"] == "grab":
+            if drag["began"] or distance(spot, drag["start"]) >= START:
+                drag["began"] = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                self._go(drag["corner"] + spot - drag["start"])
             return
         if not drag["began"]:
             if distance(spot, drag["start"]) < START:
@@ -406,14 +460,16 @@ class SceneCanvas(QWidget):
 
     def mouseReleaseEvent(self, event):
         drag = self.drag
-        if drag is None or event.button() not in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
-            return
-        if (event.button() == Qt.MouseButton.MiddleButton) != (drag["kind"] == "pan"):
+        if drag is None or event.button() != dict(pan=Qt.MouseButton.MiddleButton, grab=Qt.MouseButton.RightButton).get(drag["kind"], Qt.MouseButton.LeftButton):
             return
         self.drag, self.hits = None, []
         kind = drag["kind"]
         self.unsetCursor()
         if kind == "pan":
+            return
+        if kind == "grab":
+            if not drag["began"]:
+                self._open_menu(event)
             return
         if kind == "band":
             self._finish_band(drag)
@@ -433,7 +489,15 @@ class SceneCanvas(QWidget):
         elif kind == "edge" and self.fitting:
             self.fit()
         self.told.emit("")
-        self.update()
+        # ドラッグの間に、広さが変わったことがある
+        self.settle()
+
+    def _open_menu(self, event):
+        """右クリック。押した部品を選んでから、メニューを求める。"""
+        node = self.at(event.position())
+        if node and node.element["id"] not in self.chosen:
+            self.choose([node.element["id"]])
+        self.menu_wanted.emit(self.to_scene(event.position()), event.globalPosition().toPoint())
 
     def _finish_band(self, drag):
         if not drag["began"]:
@@ -559,6 +623,9 @@ class SceneCanvas(QWidget):
         painter.drawRect(frame)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._overlay(painter)
+        if not any(bar.isHidden() for bar in self.bars):
+            # スクロールバーの間の角
+            painter.fillRect(self.width() - BAR, self.height() - BAR, BAR, BAR, theme.color("track"))
         if self.message:
             box = QRectF(0, 0, self.width(), 26)
             painter.fillRect(box, QColor(0, 0, 0, 190))

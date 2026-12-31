@@ -58,6 +58,15 @@ def start_icon():
     return icon
 
 
+def draw_fold(painter, x, y, opened, chosen):
+    """木の形の一覧の、開閉の印。"""
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(theme.color("selected_text" if chosen else "weak"))
+    painter.drawPolygon(QPolygonF([QPointF(x - 4, y - 2), QPointF(x + 4, y - 2), QPointF(x, y + 3)] if opened
+                                  else [QPointF(x - 2, y - 4), QPointF(x + 3, y), QPointF(x - 2, y + 4)]))
+
+
 def folder_icon():
     """グループの印。フォルダの形にする。"""
     def draw(painter):
@@ -316,12 +325,7 @@ class SceneList(QTreeWidget):
                 painter.drawLine(QLineF(x, top, x, bottom if more else middle))
                 painter.drawLine(QLineF(x, middle, rect.left() + depth * step + (3 if parts else step - 2), middle))
         if parts:
-            x = rect.left() + depth * step + step / 2
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(theme.color("selected_text" if chosen else "weak"))
-            painter.drawPolygon(QPolygonF([QPointF(x - 4, middle - 2), QPointF(x + 4, middle - 2), QPointF(x, middle + 3)] if chain[-1].isExpanded()
-                                          else [QPointF(x - 2, middle - 4), QPointF(x + 3, middle), QPointF(x - 2, middle + 4)]))
+            draw_fold(painter, rect.left() + depth * step + step / 2, middle, chain[-1].isExpanded(), chosen)
         painter.restore()
 
     def paintEvent(self, event):

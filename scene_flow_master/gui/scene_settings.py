@@ -179,7 +179,7 @@ class ComponentPanel(QWidget):
         self.title = head("")
         column.addWidget(self.title)
         self.form = Form()
-        self.form.add("name", "表示名", Line("", lambda value: self.set("表示名を変える", name=value), "一覧に示す名前です。日本語を使えます"))
+        self.form.add("name", "名前", Line("", lambda value: self.set("名前を変える", name=value), "一覧に示す名前です。日本語を使えます"))
         self.form.add("memo", "説明", Memo("", lambda value: self.set("説明を変える", memo=value), "使う目的を、AI に伝えます"))
         self.form.add("locked", "", Check("ロックする", False, self.desk.lock_document, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
         column.addWidget(self.form)

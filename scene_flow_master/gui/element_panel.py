@@ -231,9 +231,9 @@ class ElementPanel(QWidget):
 
     def build_basic(self, element):
         self.add("id", "ID", Line(self.id, self.rename, "このシーンの中で、部品を見分ける名前です。変えると、参照している箇所もすべて直します", most=64), lambda element: element["id"])
-        self.add("name", "表示名", Line("", lambda value: self.set("表示名を変える", name=value), "人が見分けるための名前です。日本語を使えます"), lambda element: element["name"])
+        self.add("name", "名前", Line("", lambda value: self.set("名前を変える", name=value), "ヒエラルキーに示す名前です。日本語を使えます。空にすると、ID を示します"), lambda element: element["name"])
         self.add("memo", "説明", Memo("", lambda value: self.set("説明を変える", memo=value), "目的や、条件による違いを、AI に伝えます"), lambda element: element["memo"])
-        self.add("visible", "", Check("最初から表示する", True, lambda on: self.set("表示を変える", visible=on), "外すと、最初は表示しません。階層では、薄く示します"), lambda element: element["visible"])
+        self.add("visible", "", Check("最初から表示する", True, lambda on: self.set("表示を変える", visible=on), "外すと、最初は表示しません。ヒエラルキーでは、薄く示します"), lambda element: element["visible"])
         self.add("enabled", "", Check("有効にする", True, lambda on: self.set("有効かどうかを変える", enabled=on), "外すと、最初は無効とし、操作を受け付けません"), lambda element: element["enabled"])
         self.add("locked", "", Check("ロックする", False, lambda on: self.desk.lock([self.id], on), "ロックすると、画面からも AI からも、変更と削除ができなくなります  Ctrl+L"), lambda element: element["locked"])
 
@@ -249,7 +249,7 @@ class ElementPanel(QWidget):
         if self.root:
             self.note("根の部品です。大きさが、置いたときの元の大きさになります。")
         elif self.arranged:
-            self.note("親が自動で整列しているため、位置は変えられません。順は、階層で変えられます。")
+            self.note("親が自動で整列しているため、位置は変えられません。順は、ヒエラルキーで変えられます。")
         else:
             self.build_anchor()
         for axis, (place, size, low, high) in enumerate((("位置 X", "幅", "左の余白", "右の余白"), ("位置 Y", "高さ", "下の余白", "上の余白"))):

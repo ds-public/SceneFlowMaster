@@ -83,7 +83,7 @@ class NameDialog(Asking):
 
 
 class SceneDialog(Asking):
-    """新しいシーンの、種類、ID、表示名、説明。"""
+    """新しいシーンの、種類、ID、名前、説明。"""
 
     def __init__(self, parent, project, kind, fixed=False):
         super().__init__(parent, "シーンを加える", "加える")
@@ -100,7 +100,7 @@ class SceneDialog(Asking):
         self.line.textChanged.connect(self.check)
         self.memo.textChanged.connect(self.check)
         self.kinds.activated.connect(self.renew)
-        for label, widget in (("種類", self.kinds), ("ID", self.line), ("表示名", self.name), ("説明", self.memo)):
+        for label, widget in (("種類", self.kinds), ("ID", self.line), ("名前", self.name), ("説明", self.memo)):
             self.form.addRow(label, widget)
         self.close_form()
         self.line.selectAll()
@@ -131,7 +131,7 @@ class PartDialog(Asking):
         for value, label in PARTS.items():
             self.kinds.addItem(label, value)
         self.line = QLineEdit(maxLength=64, toolTip="このシーンの中で、重ならないようにします。半角英数字、_、- の 1〜64 文字です")
-        self.text = QLineEdit(maxLength=100, toolTip="ボタンなどに示す文です。文のない部品では、表示名にします")
+        self.text = QLineEdit(maxLength=100, toolTip="ボタンなどに示す文です。文のない部品では、名前にします")
         self.item = QComboBox(toolTip="リストビューの項目として並べる、再利用する部品です")
         self.item.addItems(sorted(project.model.components))
         self.line.textChanged.connect(self.check)

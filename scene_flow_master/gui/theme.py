@@ -36,6 +36,8 @@ COLORS = dict(
     swatch_edge=("#66798F", "#5D6B7A"), chosen=("#FFCE65", "#D45500"),
     # 仮想画面の外側と、そこに示す文
     outside=("#13181F", "#D6DCE4"), message=("#A8B6C5", "#3D4A58"),
+    # UI の種類の印
+    part=("#9CC4F2", "#2C5F94"),
     # シーンの種類
     screen=("#66B8FF", "#0B5FA5"), layout=("#68E6CF", "#0A7F74"), dialog=("#FFB454", "#A04E00"),
     # 一覧の 1 行ごとの下地と、グループの印
@@ -87,7 +89,7 @@ QMenu { menu-scrollable:1; }
 QListView, QListWidget, QTreeWidget, QTableWidget { background:$field; border:1px solid $off_edge; }
 QListView::indicator { width:13px; height:13px; border:1px solid $check_edge; border-radius:2px; background:$field; }
 QListView::indicator:checked { background:$selected; image:url("$check"); }
-QTreeWidget { alternate-background-color:$stripe; }
+QTreeWidget, QListWidget { alternate-background-color:$stripe; }
 QTreeWidget::item { padding:2px; }
 QTreeWidget::item:selected, QTableWidget::item:selected { background:$selected; color:$selected_text; }
 QHeaderView::section { background:$button; border:1px solid $button_edge; padding:2px; }

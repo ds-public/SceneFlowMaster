@@ -146,7 +146,7 @@ class Window(QMainWindow):
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         self.history_action = add(menu, "保存の履歴…", self.show_history, None, "保存した一覧を示し、前の保存に戻せます。シーンや素材の削除も戻せます")
         menu.addSeparator()
-        add(menu, "シーンを探す", self.find_scene, "Ctrl+F", "シーンの一覧を、ID か表示名で絞り込みます")
+        add(menu, "シーンを探す", self.find_scene, "Ctrl+F", "シーンの一覧を、ID か名前で絞り込みます")
         menu = self.menuBar().addMenu("表示")
         self.themes, group = {}, QActionGroup(self)
         for text, name, tip in (("ライトモード", theme.LIGHT, "明るい配色にします"), ("ダークモード", theme.DARK, "暗い配色にします")):

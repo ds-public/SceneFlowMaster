@@ -8,7 +8,7 @@ Qt 標準のツールチップは表示が遅れ、下の部品への操作も�
 """
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QCursor, QGuiApplication
+from PySide6.QtGui import QCursor, QGuiApplication, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDialog, QLabel, QMenu, QPushButton, QTabBar, QWidget)
 from shiboken6 import isValid
@@ -16,6 +16,8 @@ from shiboken6 import isValid
 SWITCH = "マウスを重ねた部品の説明を、表示するか切り替えます"
 SHOW_TIME, GAP, WIDTH = 12000, 3, 640
 ROLE = Qt.ItemDataRole.ToolTipRole
+# 項目の説明の、最初の行の前に示す印
+PICTURE, PICTURE_SIZE = Qt.ItemDataRole.UserRole + 100, 16
 E = QEvent.Type
 HIDING = {E.Leave, E.Hide, E.MouseButtonPress, E.Wheel, E.KeyPress}
 CHANGING = {E.ToolTipChange, E.EnabledChange}
@@ -28,6 +30,26 @@ BUTTONS = {
     "プロジェクト作成": "フォルダを作り、このプロジェクトを開きます",
     "強制解除": "AI の作業を待たずに、操作できるように戻します", "解除する": "AI の作業を打ち切ります",
 }
+
+
+class Words(QLabel):
+    """説明の文。picture があれば、最初の行の前に描く。"""
+
+    picture = None
+
+    def show_words(self, text, picture):
+        self.picture = picture
+        # 印の場所を、文字と同じ書式の空白で空ける
+        blank = "\u00a0"
+        gap = blank * -(-(PICTURE_SIZE + 4) // max(1, self.fontMetrics().horizontalAdvance(blank))) if picture else ""
+        self.setText(gap + text)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.picture:
+            box = self.contentsRect()
+            top = box.top() + (self.fontMetrics().height() - PICTURE_SIZE) // 2
+            self.picture.paint(QPainter(self), QRect(box.left(), top, PICTURE_SIZE, PICTURE_SIZE))
 
 
 class Tips(QObject):
@@ -100,7 +122,7 @@ class Tips(QObject):
         rect = menu.actionGeometry(action) if action else QRect()
         self.show(menu, text, QRect(menu.mapToGlobal(QPoint(0, rect.y())), QSize(menu.width(), rect.height())), True)
 
-    def show(self, target, text, rect=None, side=False):
+    def show(self, target, text, rect=None, side=False, picture=None):
         """rect は、説明を添える画面上の四角。side なら右に、ほかは下に出す。"""
         if target is self.target and text == self.text and rect is None:
             return
@@ -113,7 +135,7 @@ class Tips(QObject):
         # 前に決めた大きさが残っていると、測る大きさに影響する。
         label.setMinimumSize(0, 0)
         label.setWordWrap(False)
-        label.setText(text)
+        label.show_words(text, picture)
         size = label.sizeHint()
         if size.width() > WIDTH:
             label.setWordWrap(True)
@@ -152,7 +174,7 @@ def label_of(window):
     label = window.findChild(QLabel, "tips", Qt.FindChildOption.FindDirectChildrenOnly)
     if label is None:
         kind = Qt.WindowType
-        label = QLabel(window, kind.ToolTip | kind.WindowTransparentForInput | kind.WindowDoesNotAcceptFocus)
+        label = Words(window, kind.ToolTip | kind.WindowTransparentForInput | kind.WindowDoesNotAcceptFocus)
         label.setObjectName("tips")
         label.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         # 利用者と AI が書いた説明を、書式として解釈させない。
@@ -210,7 +232,7 @@ def watch(widget):
         if not isValid(port):
             return
         rect = widget.visualRect(index)
-        tips.show(port, index.data(ROLE) or widget.toolTip(), QRect(port.mapToGlobal(rect.topLeft()), rect.size()))
+        tips.show(port, index.data(ROLE) or widget.toolTip(), QRect(port.mapToGlobal(rect.topLeft()), rect.size()), picture=index.data(PICTURE))
 
     widget.entered.connect(enter)
     widget.viewportEntered.connect(tips.hide)

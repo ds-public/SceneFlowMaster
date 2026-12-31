@@ -1,16 +1,58 @@
-"""シーン編集の左側。加える部品の一覧と、部品の階層。"""
+"""シーン編集の左側。加える UI の種類の一覧と、置いた UI のヒエラルキー。"""
 
-from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
-from PySide6.QtGui import QBrush, QDrag, QColor
+from PySide6.QtCore import QLineF, QMimeData, QPoint, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QDrag, QPen
 from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem
 
 from ..application import composing
 from ..core.model import elements
 from . import theme
 from .scene_canvas import MIME, palette_data
-from .scene_names import PART_TIPS, PARTS
+from .part_icons import part_icon
+from .scene_list import draw_fold
+from .scene_names import PART_TIPS, PARTS, value_name
+from .tips import PICTURE
+from .widgets import scene_name
 
 ROLE = Qt.ItemDataRole.UserRole
+
+
+def digest(element, model):
+    """種類ごとの、代表的な情報。なければ空とする。"""
+    kind, text = element["type"], element.get("text")
+    if isinstance(text, dict):
+        found = text["value"]
+    elif kind == "Image":
+        asset = model.assets.data["assets"].get(element["image"])
+        found = asset and asset["name"] or element["image"]
+    elif kind in ("ListView", "Component"):
+        id = element["itemComponent" if kind == "ListView" else "component"]
+        found = scene_name(model.components[id]) if id in model.components else id
+    elif kind == "Panel":
+        found = value_name("arrange", element["arrange"]) if element["arrange"] != "None" else ""
+    elif kind == "Placeholder":
+        found = value_name("content", element["content"])
+    elif kind in ("Slider", "ProgressBar"):
+        found = f"{element['min']:g}～{element['max']:g}"
+    elif kind == "TextInput":
+        found = element["value"] or element["hint"]
+    elif kind == "DropDown":
+        options = element["options"]
+        found = next((item["text"] for item in options if item["id"] == element["selected"]), options[0]["text"] if options else "")
+    else:
+        found = ""
+    return " ".join(str(found).split())[:30]
+
+
+def part_words(element, model):
+    """名前。なければ ID。続けて、代表的な情報を示す。"""
+    name, more = element["name"] or element["id"], digest(element, model)
+    return f"{'🔒 ' if element['locked'] else ''}{name}{'：' + more if more and more != name else ''}"
+
+
+def part_tip(element):
+    """種類、ID、説明を、1 行ずつ示す説明。種類の前には、印を付ける。"""
+    return "\n".join(filter(None, (PARTS[element["type"]], f"ID: {element['id']}", element["memo"])))
 
 
 class Palette(QListWidget):
@@ -21,6 +63,7 @@ class Palette(QListWidget):
 
     def __init__(self):
         super().__init__(toolTip="キャンバスへドラッグすると、部品を加えます。ダブルクリックでも加えられます")
+        self.setAlternatingRowColors(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
         self.itemActivated.connect(lambda item: self.wanted.emit(item.data(ROLE)))
@@ -28,7 +71,7 @@ class Palette(QListWidget):
     def show_kinds(self, kinds):
         self.clear()
         for kind in kinds:
-            item = QListWidgetItem(PARTS[kind])
+            item = QListWidgetItem(part_icon(kind), PARTS[kind])
             item.setData(ROLE, kind)
             item.setToolTip(PART_TIPS[kind])
             self.addItem(item)
@@ -54,7 +97,9 @@ class SceneTree(QTreeWidget):
     menu_wanted = Signal(object)
 
     def __init__(self):
-        super().__init__(headerHidden=True, toolTip="部品の階層です。下にあるものほど、手前に描きます。ドラッグで、順と親を変えられます")
+        super().__init__(headerHidden=True, toolTip="置いた UI の親子です。下にあるものほど、手前に描きます。ドラッグで、順と親を変えられます")
+        self.setAlternatingRowColors(True)
+        self.setIndentation(16)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
@@ -65,7 +110,7 @@ class SceneTree(QTreeWidget):
         self.itemExpanded.connect(lambda item: self.shut.discard(item.data(0, ROLE)))
         self.rows, self.shut, self.quiet, self.document = {}, set(), False, None
 
-    def show_document(self, document, chosen, marked):
+    def show_document(self, document, chosen, marked, model):
         self.quiet = True
         try:
             self.document = document
@@ -76,7 +121,9 @@ class SceneTree(QTreeWidget):
             paths = {}
             for path, element in elements(document):
                 parent = paths.get(path[:-2])
-                row = QTreeWidgetItem(parent or self.invisibleRootItem(), [self.words(element)])
+                row = QTreeWidgetItem(parent or self.invisibleRootItem(), [part_words(element, model)])
+                row.setIcon(0, part_icon(element["type"]))
+                row.setData(0, PICTURE, part_icon(element["type"]))
                 row.setData(0, ROLE, element["id"])
                 flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsDragEnabled
                 if element["type"] in composing.HOLDERS:
@@ -92,19 +139,13 @@ class SceneTree(QTreeWidget):
             self.quiet = False
         self.choose(chosen)
 
-    @staticmethod
-    def words(element):
-        text = element.get("text")
-        name = element["name"] or (text["value"].replace("\n", " ") if isinstance(text, dict) else "")
-        return f"{'🔒 ' if element['locked'] else ''}{element['id']}　{PARTS[element['type']]}{'：' + name[:30] if name else ''}"
-
     def mark(self, marked):
         """検証の問題がある部品と、表示しない部品の色を替える。"""
         for _, element in elements(self.document):
             row, level = self.rows[element["id"]], marked.get(element["id"])
             color = QColor("#E5484D") if level == "error" else theme.color("warning") if level else theme.color("weak") if not element["visible"] else None
             row.setForeground(0, QBrush(color) if color else QBrush())
-            row.setToolTip(0, row.text(0) + ({"error": "\nエラーがあります", "warning": "\n警告があります"}.get(level, "")) + ("" if element["visible"] else "\n最初は表示しません"))
+            row.setToolTip(0, part_tip(element) + ({"error": "\nエラーがあります", "warning": "\n警告があります"}.get(level, "")) + ("" if element["visible"] else "\n最初は表示しません"))
 
     def choose(self, ids):
         self.quiet = True
@@ -121,6 +162,34 @@ class SceneTree(QTreeWidget):
     def _picked(self):
         if not self.quiet:
             self.chosen_changed.emit([row.data(0, ROLE) for row in self.selectedItems()])
+
+    # ---- 描画
+
+    def drawBranches(self, painter, rect, index):
+        """親子を示す線と、開閉の印。印は、線の上に重ねる。"""
+        row, step, middle = self.itemFromIndex(index), self.indentation(), rect.center().y() + 0.5
+        top, bottom, chosen = float(rect.top()), rect.bottom() + 1.0, row.isSelected()
+        chain = [row]
+        while outer := chain[0].parent():
+            chain.insert(0, outer)
+        painter.save()
+        painter.setPen(QPen(theme.color("selected_text" if chosen else "handle"), 1))
+        for level, item in enumerate(chain):
+            outer = item.parent() or self.invisibleRootItem()
+            x, more = rect.left() + level * step + step // 2 + 0.5, outer.indexOfChild(item) < outer.childCount() - 1
+            if item is not row:
+                if more:
+                    painter.drawLine(QLineF(x, top, x, bottom))
+                continue
+            gap = 6 if row.childCount() else 0
+            if item.parent() or outer.indexOfChild(item):
+                painter.drawLine(QLineF(x, top, x, middle - gap))
+            if more:
+                painter.drawLine(QLineF(x, middle + gap, x, bottom))
+            painter.drawLine(QLineF(x + gap, middle, x + step // 2, middle))
+            if gap:
+                draw_fold(painter, x, middle, row.isExpanded(), chosen)
+        painter.restore()
 
     # ---- ドラッグ
 

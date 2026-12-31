@@ -446,7 +446,7 @@ def test_undo_redo_save_and_title(window):
     root = window.project.root
     before = tree(root)
     rename(window, "Title", "はじめ")
-    assert window.windowTitle().startswith("●") and window.save_action.isEnabled() and "表示名" in window.undo_action.text() and tree(root) == before
+    assert window.windowTitle().startswith("●") and window.save_action.isEnabled() and "名前" in window.undo_action.text() and tree(root) == before
     QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert not window.windowTitle().startswith("●") and window.flow.inspector.scene_panel.form.fields["name"].text() == "タイトル"
     QTest.keyClick(window, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
