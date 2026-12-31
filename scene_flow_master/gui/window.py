@@ -24,6 +24,7 @@ from .deploy_dialog import DeployDialog
 from .desk import Audition
 from .flow_page import FlowPage
 from .help import MANUAL, NOTES, AboutDialog, open_page
+from .notice_pages import CommonDialogPage, NoticePage, ToastPage
 from .preview import PreviewWindow
 from .record_dialogs import AutosaveDialog, HistoryDialog
 from .scene_dialogs import SuppressDialog
@@ -132,7 +133,7 @@ class Window(QMainWindow):
             return entry
         menu = self.menuBar().addMenu("ファイル")
         add(menu, "プロジェクトを開く…", self.choose_project, "Ctrl+O", "プロジェクトを選ぶ画面を開きます。新しく作ることもできます")
-        self.save_action = add(menu, "保存", self.save, "Ctrl+S", "変更したシーンと設定を、まとめて保存します")
+        self.save_action = add(menu, "プロジェクトを保存", self.save, "Ctrl+S", "変更したシーンと設定を、まとめて保存します")
         menu.addSeparator()
         self.deploy_action = add(menu, "指示書を出力…", self.deploy, "Ctrl+E", "ランタイムの画面の実装を指示するデータを、Output フォルダに書き出します")
         self.autosave_action = add(menu, "退避したデータ…", self.show_autosaves, None, "保存せずに終わった変更を、復旧するか、捨てます")
@@ -145,9 +146,6 @@ class Window(QMainWindow):
         self.history_action = add(menu, "保存の履歴…", self.show_history, None, "保存した一覧を示し、前の保存に戻せます。シーンや素材の削除も戻せます")
         menu.addSeparator()
         add(menu, "シーンを探す", self.find_scene, "Ctrl+F", "シーンの一覧を、ID か表示名で絞り込みます")
-        menu = self.menuBar().addMenu("プレビュー")
-        self.start_action = add(menu, "最初から", self.preview_start, "F5", "最初のスクリーンから再生します")
-        self.scene_action = add(menu, "選んだシーンから", self.preview_scene, "Shift+F5", "選んでいるシーンから再生します")
         menu = self.menuBar().addMenu("表示")
         self.themes, group = {}, QActionGroup(self)
         for text, name, tip in (("ライトモード", theme.LIGHT, "明るい配色にします"), ("ダークモード", theme.DARK, "暗い配色にします")):
@@ -159,6 +157,9 @@ class Window(QMainWindow):
         self.tips_action = QAction("TIPS を表示", self, checkable=True, checked=Tips.enabled, toolTip=SWITCH)
         self.tips_action.triggered.connect(self.set_tips)
         menu.addAction(self.tips_action)
+        menu = self.menuBar().addMenu("プレビュー")
+        self.start_action = add(menu, "最初から", self.preview_start, "F5", "最初のスクリーンから再生します")
+        self.scene_action = add(menu, "選んだシーンから", self.preview_scene, "Shift+F5", "選んでいるシーンから再生します")
         menu = self.menuBar().addMenu("ヘルプ")
         add(menu, "マニュアル", lambda: open_page(MANUAL), "F1", "使い方の説明を、ブラウザで開きます")
         add(menu, "リリースノート", lambda: open_page(NOTES), None, "更新の履歴を、ブラウザで開きます")
@@ -180,7 +181,7 @@ class Window(QMainWindow):
         self.themes[theme.current].setChecked(True)
         self.setStyleSheet(theme.style())
         self.preview.setStyleSheet(theme.style())
-        for page in (self.flow, self.assets, self.styles, self.common, *self.pages()):
+        for page in (self.flow, self.assets, self.styles, self.common, *self.notices(), *self.pages()):
             page.recolor()
 
     def set_tips(self, on):
@@ -262,7 +263,7 @@ class Window(QMainWindow):
         self.session, self.stamp, self.behind, self.played = Session(project), stamp, False, None
         self.inform("")
         settings.remember(root)
-        for page in self.pages():
+        for page in (*self.notices(), *self.pages()):
             self.drop_tab(self.tabs.indexOf(page))
         self.tabs.setCurrentIndex(0)
         for page in (self.flow, self.assets, self.styles, self.common):
@@ -683,6 +684,10 @@ class Window(QMainWindow):
         """開いている、シーンと再利用する部品のタブ。"""
         return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), ScenePage)]
 
+    def notices(self):
+        """開いている、トーストと汎用ダイアログのタブ。"""
+        return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), NoticePage)]
+
     def selected(self):
         """選んでいるシーン。シーンのタブを開いていれば、そのシーンとする。"""
         page = self.tabs.currentWidget()
@@ -710,6 +715,23 @@ class Window(QMainWindow):
     def open_component(self, id):
         """再利用する部品のタブを開く。"""
         return self._open(id, True)
+
+    def open_toast(self):
+        """トーストのタブを開く。"""
+        return self._open_notice(ToastPage, "4 つのスロットの、場所、見た目、動きの編集")
+
+    def open_common_dialog(self):
+        """汎用ダイアログのタブを開く。"""
+        return self._open_notice(CommonDialogPage, "どのシーンからも開けるダイアログの、見た目の編集")
+
+    def _open_notice(self, kind, tip):
+        self.settle_fields()
+        page = next((page for page in self.notices() if type(page) is kind), None)
+        if page is None:
+            page = kind(self)
+            self.tabs.setTabToolTip(self.tabs.addTab(page, kind.TITLE), tip)
+        self.tabs.setCurrentWidget(page)
+        return page
 
     def _open(self, id, component):
         self.settle_fields()
@@ -751,15 +773,16 @@ class Window(QMainWindow):
             self.tabs.setCurrentWidget(self.styles)
             self.styles.select(*((None, id) if group == "tweenPresets" else (id,)))
         elif file == self.project.model.project.file:
-            self.tabs.setCurrentWidget(self.common)
-            self.common.show_place(path)
+            page = self.open_toast() if group == "toast" else self.open_common_dialog() if group == "commonDialog" else self.common
+            self.tabs.setCurrentWidget(page)
+            page.show_place(path)
 
     def later(self, run):
         """ドラッグの処理を終えてから行う。"""
         QTimer.singleShot(0, self, lambda: self.guard(run))
 
     def close_tab(self, index):
-        if isinstance(self.tabs.widget(index), ScenePage):
+        if isinstance(self.tabs.widget(index), (ScenePage, NoticePage)):
             self.drop_tab(index)
 
     def drop_tab(self, index):

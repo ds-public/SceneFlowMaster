@@ -706,7 +706,7 @@ class ElementPanel(QWidget):
         return found
 
     def build_moves(self, element):
-        if "navigation" not in element or self.document.kind == "Toast":
+        if "navigation" not in element:
             return False
         if "focusable" in element:
             self.add("focusable", "", Check("カーソルを合わせられる", True, lambda on: self.set("カーソルを合わせられるかを変える", focusable=on), "外すと、コンソール操作のカーソルが止まりません"), lambda element: element["focusable"])

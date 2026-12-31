@@ -90,16 +90,9 @@
 												"cases": [
 													{
 														"name": "買えた",
-														"actions": [
-															{ "action": "PlaySe", "asset": "Buy" },
-															{ "action": "ShowToast", "toast": "Message", "text": { "Text": "お買い上げ ありがとう！" } }
-														]
+														"actions": [ { "action": "PlaySe", "asset": "Buy" }, { "action": "ShowToast", "text": "お買い上げ ありがとう！" } ]
 													},
-													{
-														"name": "持ちきれない",
-														"memo": "持ち物の数が上限に達している",
-														"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "これ以上は持てません" } } ]
-													}
+													{ "name": "持ちきれない", "memo": "持ち物の数が上限に達している", "actions": [ { "action": "ShowToast", "text": "これ以上は持てません" } ] }
 												]
 											}
 										]

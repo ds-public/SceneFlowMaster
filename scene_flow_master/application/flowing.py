@@ -2,7 +2,6 @@
 
 import copy
 from dataclasses import dataclass
-from decimal import Decimal
 
 from ..core import graph
 from ..core.flow import screen_transitions
@@ -12,9 +11,9 @@ from ..core.structure import FINAL, starts
 from .editing import numbered
 
 # 端子からシーンへ引いた線の動作と、移る先の項目
-OPENING = dict(Screen=("GoToScreen", "screen"), Layout=("OpenLayout", "layout"), Dialog=("OpenDialog", "dialog"), Toast=("ShowToast", "toast"))
+OPENING = dict(Screen=("GoToScreen", "screen"), Layout=("OpenLayout", "layout"), Dialog=("OpenDialog", "dialog"))
 # 同じ並びには、ほかの移る動作と並べず、置き換えるか分岐にするもの
-MOVING = {"GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "Quit"}
+MOVING = {"GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "OpenCommonDialog", "CloseDialog", "CloseAllDialogs", "Quit"}
 REPLACE, BRANCH = "replace", "branch"
 SCENE_EVENTS = ("Shown", "Timer", "Input", "RuntimeEvent")
 
@@ -36,7 +35,7 @@ def place_of(scene, port, screen=None):
 
 def branches(item):
     """続きの動作の並び。既定値を省いた形でも使える。"""
-    if item["action"] == "OpenDialog":
+    if item["action"] in ("OpenDialog", "OpenCommonDialog"):
         return list(item.get("results", {}).items())
     if item["action"] == "Branch":
         return [(index, case["actions"]) for index, case in enumerate(item["cases"]) if "actions" in case]
@@ -110,7 +109,7 @@ def inner(items, path):
 def events(project, scene, element):
     """部品か、シーンに加えられるきっかけ。すでに使っているものは除く。"""
     if element is None:
-        return list(SCENE_EVENTS) if project.model.scenes[scene].kind != "Toast" else []
+        return list(SCENE_EVENTS)
     document = project.model.scenes[scene]
     item = next(item for _, item in elements(document) if item["id"] == element)
     if "interactions" not in item:
@@ -197,9 +196,9 @@ def new_action(kind, target):
     return {"action": action, key: target}
 
 
-def crowded(project, place, path, kind):
+def crowded(project, place, path):
     """線を加えるときに、置き換えるか分岐にするかを、選ぶ必要があるか。"""
-    return kind != "Toast" and any(item["action"] in MOVING or item["action"] == "Branch" for item in inner(actions(project, place), path))
+    return any(item["action"] in MOVING or item["action"] == "Branch" for item in inner(actions(project, place), path))
 
 
 def connect(project, place, path, target, how=None, kind=None):
@@ -210,10 +209,7 @@ def connect(project, place, path, target, how=None, kind=None):
     whole = actions(project, place)
     items, action = inner(whole, path), new_action(kind, target)
     first = next((index for index, item in enumerate(items) if item["action"] in MOVING or item["action"] == "Branch"), None)
-    if kind == "Toast":
-        # 移った後には実行できないので、最後の動作の前に入れる
-        items.insert(len(items) - 1 if items and items[-1]["action"] in FINAL else len(items), action)
-    elif first is None:
+    if first is None:
         items.append(action)
     elif how == REPLACE:
         items[first:] = [action, *(item for item in items[first + 1:] if item["action"] not in MOVING | {"Branch"})]
@@ -332,15 +328,9 @@ def disconnect(project, place, spot):
 # ---- シーンと配置
 
 
-def create_scene(kind, id, name="", area=(384, 216)):
+def create_scene(kind, id, name="", memo=""):
     """空のシーンを作る操作。"""
-    values = dict(name=name) if name else {}
-    if kind == "Toast":
-        # 上の端の中央に、文を 1 つ置いた大きさで始める
-        width, height = max(8, round(area[0] * 0.5)), max(8, round(area[1] * 0.12))
-        values["rect"] = dict(anchorMin=[Decimal("0.5"), 1], anchorMax=[Decimal("0.5"), 1], pivot=[Decimal("0.5"), 1],
-                              position=[0, -round(area[1] * 0.05)], sizeDelta=[width, height])
-        values["elements"] = [dict(id="Text", type="Label", rect=dict(anchorMin=[0, 0], anchorMax=[1, 1], sizeDelta=[0, 0]))]
+    values = {key: value for key, value in dict(name=name, memo=memo).items() if value}
     return dict(op="CreateScene", kind=kind, id=id, values=values)
 
 
@@ -354,23 +344,45 @@ def move_node(id, position):
     return dict(op="SetNodePosition", id=id, position=[round(value) for value in position])
 
 
-def free_place(project, place):
-    """place に最も近い、ほかのノードと重ならない位置。"""
+def free_place(project, place, inside=None):
+    """place に最も近い、ほかのノードと、番号が inside のもののほかのコンテナに、重ならない位置。"""
     shapes = graph.nodes(project.model)
-    boxes = [(x, y, *shapes[id].size) for id, (x, y) in graph.places(project.model, shapes).items()]
-    across, down = graph.GAP
+    places = graph.places(project.model, shapes)
+    boxes = [(x, y, *shapes[id].size) for id, (x, y) in places.items()]
+    boxes += [graph.frame(members, shapes, places) for index, _, members in graph.containers(project.model, shapes) if index != inside]
     # 新しいノードの高さは、まだ端子がないので、低めに見る
     width, height = graph.WIDTH, graph.HEADER + graph.PICTURE
+    # グリッドに揃えた位置から始めれば、ずらした先も揃う
+    across, down = width + graph.GAP[0], graph.step(height)
 
     def free(x, y):
         return all(x + width + 20 <= left or left + wide + 20 <= x or y - height - 20 >= top or top - tall - 20 >= y for left, top, wide, tall in boxes)
     steps = range(-12, 13)
-    near = sorted((((i * (width + across)) ** 2 + (j * (height + down)) ** 2, -i, j) for i in steps for j in steps))
+    near = sorted((((i * across) ** 2 + (j * down) ** 2, -i, j) for i in steps for j in steps))
     for _, i, j in near:
-        spot = place[0] - i * (width + across), place[1] + j * (height + down)
+        spot = place[0] - i * across, place[1] + j * down
         if free(*spot):
             return spot
     return place
+
+
+def containers(project):
+    return copy.deepcopy(project.model.view.data["containers"])
+
+
+def container_of(project, id):
+    """シーンの入っているコンテナの番号。なければ None。"""
+    return next((index for index, item in enumerate(project.model.view.data["containers"]) if id in item["scenes"]), None)
+
+
+def regroup(project, ids, index=None, **new):
+    """シーンを、番号が index のコンテナに移す操作。index がなければ外に出し、new があれば新しいコンテナに入れる。"""
+    found = containers(project)
+    for number, item in enumerate(found):
+        item["scenes"] = [id for id in item["scenes"] if id not in ids] + (list(ids) if number == index else [])
+    if new:
+        found.append(dict(new, scenes=list(ids)))
+    return dict(op="SetContainers", containers=[item for item in found if item["scenes"]])
 
 
 def counted(name, used):

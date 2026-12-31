@@ -61,7 +61,7 @@
 				},
 				"wrap": {
 					"type": "boolean",
-					"default": false
+					"default": true
 				},
 				"remember": {
 					"type": "boolean",
@@ -6737,6 +6737,153 @@
 			],
 			"additionalProperties": false
 		},
+		"Action_OpenCommonDialog": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "OpenCommonDialog"
+				},
+				"title": {
+					"type": [
+						"object",
+						"null"
+					],
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"key": {
+							"type": [
+								"string",
+								"null"
+							],
+							"maxLength": 100,
+							"minLength": 1,
+							"default": null
+						},
+						"align": {
+							"type": "string",
+							"enum": [
+								"Left",
+								"Center",
+								"Right"
+							],
+							"default": "Center"
+						}
+					},
+					"required": [
+						"text"
+					],
+					"additionalProperties": false,
+					"default": null
+				},
+				"message": {
+					"type": "object",
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"key": {
+							"type": [
+								"string",
+								"null"
+							],
+							"maxLength": 100,
+							"minLength": 1,
+							"default": null
+						},
+						"align": {
+							"type": "string",
+							"enum": [
+								"Left",
+								"Center",
+								"Right"
+							],
+							"default": "Center"
+						}
+					},
+					"required": [
+						"text"
+					],
+					"additionalProperties": false
+				},
+				"buttons": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string"
+							},
+							"key": {
+								"type": [
+									"string",
+									"null"
+								],
+								"maxLength": 100,
+								"minLength": 1,
+								"default": null
+							}
+						},
+						"required": [
+							"text"
+						],
+						"additionalProperties": false
+					},
+					"minItems": 1
+				},
+				"buttonAlign": {
+					"type": "string",
+					"enum": [
+						"Left",
+						"Center",
+						"Right"
+					],
+					"default": "Center"
+				},
+				"initialButton": {
+					"type": "integer",
+					"minimum": 0,
+					"default": 0
+				},
+				"cancelButton": {
+					"type": [
+						"integer",
+						"null"
+					],
+					"minimum": 0,
+					"default": null
+				},
+				"closeOnBackdrop": {
+					"type": "boolean",
+					"default": false
+				},
+				"backdrop": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb",
+					"default": "#80000000"
+				},
+				"results": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^(-1|0|[1-9][0-9]*)(?![\\s\\S])"
+					},
+					"additionalProperties": {
+						"$ref": "#/$defs/Actions"
+					},
+					"default": {}
+				}
+			},
+			"required": [
+				"action",
+				"message",
+				"buttons"
+			],
+			"additionalProperties": false
+		},
 		"Action_ShowToast": {
 			"type": "object",
 			"properties": {
@@ -6744,28 +6891,37 @@
 					"type": "string",
 					"const": "ShowToast"
 				},
-				"toast": {
-					"type": "string",
-					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
-					"x-id": true,
-					"x-ref": "toast"
-				},
 				"text": {
-					"type": "object",
-					"propertyNames": {
-						"type": "string",
-						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
-						"x-id": true
-					},
-					"additionalProperties": {
-						"type": "string"
-					},
-					"default": {}
+					"type": "string"
+				},
+				"key": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1,
+					"default": null
+				},
+				"slot": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": [
+						"number",
+						"null"
+					],
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": null
 				}
 			},
 			"required": [
 				"action",
-				"toast"
+				"text"
 			],
 			"additionalProperties": false
 		},
@@ -6899,6 +7055,9 @@
 						"$ref": "#/$defs/Action_CloseAllDialogs"
 					},
 					{
+						"$ref": "#/$defs/Action_OpenCommonDialog"
+					},
+					{
 						"$ref": "#/$defs/Action_ShowToast"
 					},
 					{
@@ -6922,6 +7081,7 @@
 					"CloseLayout",
 					"OpenDialog",
 					"CloseAllDialogs",
+					"OpenCommonDialog",
 					"ShowToast",
 					"PlaySe",
 					"Branch",

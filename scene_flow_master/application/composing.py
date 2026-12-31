@@ -62,14 +62,12 @@ def replaced(document, rects):
         data = document.data | dict(root=changed(document.data["root"]))
     else:
         data = document.data | dict(elements=[changed(item) for item in document.data["elements"]])
-        if None in rects:
-            data["rect"] = data["rect"] | rects[None]
     return Document(document.kind, document.file, data, document.id)
 
 
 def set_rects(document, rects):
-    """配置を変える操作。None は、トーストの範囲とする。"""
-    return [set_document(document, rect=values) if id is None else set_element(document, id, rect=values) for id, values in rects.items()]
+    """配置を変える操作。"""
+    return [set_element(document, id, rect=values) for id, values in rects.items()]
 
 
 # ---- 動かす、大きさ、角度

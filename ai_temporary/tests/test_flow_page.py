@@ -12,11 +12,12 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from flow_driver import Hand
 from gui_sample import LEFT, NONE, Clock, Pad, Silent
 from sample import build, tree
-from scene_flow_master.adapters import autosaves
+from scene_flow_master.adapters import autosaves, settings
 from scene_flow_master.application import flowing, saving
 from scene_flow_master.cli import execute
 from scene_flow_master.gui import preview
@@ -114,10 +115,116 @@ def test_zoom_and_scroll(window, hand):
     assert view.zoom == 2
 
 
+def test_right_button_grabs_or_opens_menu(window, hand, monkeypatch):
+    """右ボタンは、動かせば図の移動、動かさずに離せばメニューとする。"""
+    view, right, none = window.flow.view, Qt.MouseButton.RightButton, Qt.MouseButton.NoButton
+    menus = []
+    view.menu_wanted.disconnect()
+    view.menu_wanted.connect(lambda item, spot: menus.append(getattr(item, "id", None)))
+    view.show_all()
+    start, end = hand.head("Shop"), hand.head("Shop") + QPoint(60, 40)
+    under = view.mapToScene(start)
+    hand.mouse(QEvent.Type.MouseButtonPress, start, right, right)
+    assert not menus and not view.chosen_nodes
+    hand.mouse(QEvent.Type.MouseMove, end, none, right)
+    assert view.viewport().cursor().shape() == Qt.CursorShape.ClosedHandCursor
+    # 途中で左ボタンを押しても、続ける
+    hand.mouse(QEvent.Type.MouseButtonPress, end, LEFT, LEFT | right)
+    hand.mouse(QEvent.Type.MouseButtonRelease, end, LEFT, right)
+    assert view.drag
+    hand.mouse(QEvent.Type.MouseButtonRelease, end, right, none)
+    moved = view.mapToScene(end)
+    assert not menus and not view.drag and view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert abs(moved.x() - under.x()) < 3 and abs(moved.y() - under.y()) < 3 and not window.session.dirty and not view.chosen_nodes
+    spot = hand.head("Shop")
+    hand.mouse(QEvent.Type.MouseButtonPress, spot, right, right)
+    assert not menus
+    hand.mouse(QEvent.Type.MouseButtonRelease, spot, right, none)
+    assert menus == ["Shop"] and view.chosen_nodes == {"Shop"}
+
+
+def test_snap_to_grid(window, hand):
+    view, page = window.flow.view, window.flow
+    window.edit([dict(op="SetNodePosition", id="Shop", position=[407, -33]), dict(op="SetNodePosition", id="Title", position=[3, 5]),
+                 dict(op="SetNotes", notes=[dict(text="注", position=[-400, 7], size=[101, 47])])], "")
+    view.show_all()
+
+    def pull(start, shift, keys=NONE):
+        hand.mouse(QEvent.Type.MouseButtonPress, start)
+        hand.mouse(QEvent.Type.MouseMove, start + shift, Qt.MouseButton.NoButton, LEFT, keys)
+        hand.mouse(QEvent.Type.MouseButtonRelease, start + shift, LEFT, Qt.MouseButton.NoButton, keys)
+
+    def place(id):
+        return [int(value) for value in window.project.model.view.data["nodes"][id]["position"]]
+    pull(hand.head("Shop"), QPoint(31, 23))
+    assert place("Shop") != [407, -33] and all(value % 20 == 0 for value in place("Shop"))
+    # まとめて動かすときは、つかんだものを揃え、互いの間を変えない
+    window.edit([dict(op="SetNodePosition", id="Shop", position=[407, -33])], "")
+    view.choose(["Shop", "Title"])
+    pull(hand.head("Title"), QPoint(31, 23))
+    title, shop = place("Title"), place("Shop")
+    assert all(value % 20 == 0 for value in title) and [shop[0] - title[0], shop[1] - title[1]] == [404, -38]
+    # 揃えた結果が同じ位置なら、変更としない
+    many = len(window.session.undo_stack)
+    view.zoom_to(1)
+    pull(hand.head("Title"), QPoint(6, 0))
+    assert len(window.session.undo_stack) == many and place("Title") == title
+    pull(hand.head("Title"), QPoint(6, 0), Qt.KeyboardModifier.AltModifier)
+    assert place("Title") == [title[0] + 6, title[1]]
+    # 注釈は、位置も大きさも揃える
+    view.centerOn(view.note_items[0])
+    pull(view.mapFromScene(view.note_items[0].pos() + QPointF(20, 20)), QPoint(33, 9))
+    pull(view.mapFromScene(view.note_items[0].pos() + QPointF(98, 44)), QPoint(33, 9))
+    note = window.project.model.view.data["notes"][0]
+    assert all(int(value) % 20 == 0 for value in (*note["position"], *note["size"])) and [int(value) for value in note["size"]] == [140, 60]
+    window.edit([dict(op="ArrangeNodes")], "")
+    hand.scene("Screen", "Next")
+    assert all(value % 20 == 0 for value in place("Next"))
+    page.snap.click()
+    assert not settings.flow_snap()
+    pull(hand.head("Next"), QPoint(7, 0))
+    assert place("Next")[0] % 20 == 7
+
+
+def test_grid_is_drawn(window):
+    view = window.flow.view
+    view.choose()
+    for zoom, step in ((1, 20), (0.2, 100)):
+        view.zoom_to(zoom)
+        view.centerOn(-3000, -3000)
+        image = view.viewport().grab().toImage()
+        point = view.mapFromScene(QPointF(-3000, -3000 + step / 2))
+        row = [image.pixelColor(point.x() + x, point.y()).name() for x in range(-3, 4)]
+        assert len(set(row)) == 2 and row.count(row[0]) == 6, row
+
+
+def test_folding(window):
+    page = window.flow
+    # 操作の説明は、最初は畳んである。選んでいるときも開ける
+    assert page.guide.isVisible() and not page.guide.text.isVisible()
+    page.guide.title.click()
+    page.view.choose(["Shop"])
+    assert page.guide.text.isVisible() and settings.flow_help()
+    page.guide.title.click()
+    assert not page.guide.text.isVisible() and not settings.flow_help()
+    window.check_problems()
+    list_, room, high = page.problems, page.middle_split.sizes()[1], page.view.height()
+    list_.title.click()
+    assert not list_.list.isVisible() and "エラー" in list_.title.text() and not settings.flow_problems()
+    QApplication.processEvents()
+    assert list_.height() < 50 and page.view.height() > high + 50
+    window.edit([dict(op="SetProject", values=dict(startScreen=None))], "")
+    window.check_problems()
+    assert "エラー 1 件" in list_.title.text() and not list_.reason_button.isVisible()
+    list_.title.click()
+    QApplication.processEvents()
+    assert list_.list.isVisible() and abs(list_.height() - room) < 3 and settings.flow_problems()
+
+
 def test_search(window):
     QTest.keyClick(window, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     window.flow.search.setText("タイ")
-    assert [row for row in range(window.scenes.count()) if not window.scenes.item(row).isHidden()] == [0]
+    assert window.scenes.shown() == ["Title"]
     QTest.keyClick(window.flow.search, Qt.Key.Key_Return)
     assert window.flow.view.chosen_nodes == {"Title"}
     window.flow.search.clear()
@@ -197,8 +304,6 @@ def test_replace_branch_or_give_up(window, hand):
     hand.picks.append(1)
     hand.wire("Goods", "Close_Click", (), "Shop")
     assert [case["name"] for case in actions(window, *key)[0]["cases"]] == ["行き先 1", "行き先 2"]
-    hand.wire("Goods", "Close_Click", (0, "cases", 0, "actions"), "Saved")
-    assert [item["action"] for item in actions(window, *key)[0]["cases"][0]["actions"]] == ["CloseLayout", "ShowToast"]
     hand.picks.append(0)
     hand.wire("Goods", "Close_Click", (), "Title")
     assert actions(window, *key) == [dict(action="GoToScreen", screen="Title")]

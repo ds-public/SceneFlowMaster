@@ -35,7 +35,9 @@ COLORS = dict(
     # 仮想画面の外側と、そこに示す文
     outside=("#13181F", "#D6DCE4"), message=("#A8B6C5", "#3D4A58"),
     # シーンの種類
-    screen=("#66B8FF", "#0B5FA5"), layout=("#68E6CF", "#0A7F74"), dialog=("#FFB454", "#A04E00"), toast=("#D79BFF", "#7A3BB0"),
+    screen=("#66B8FF", "#0B5FA5"), layout=("#68E6CF", "#0A7F74"), dialog=("#FFB454", "#A04E00"),
+    # シーンをまとめるコンテナ。シーンのどの種類とも違う色とする
+    container=("#A98BFF", "#7443C4"),
 )
 
 STYLE = Template("""
@@ -54,6 +56,8 @@ QWidget#panel QStackedWidget { background:$panel; }
 QWidget#panel { border-radius:6px; }
 QLabel { padding:2px; }
 QLabel#title { color:$title; font-weight:600; }
+QPushButton#side { padding:0; border-radius:3px; color:$title; }
+QPushButton#fold { color:$title; font-weight:600; text-align:left; }
 QLabel#warning { color:$warning; }
 QLabel#weak { color:$weak; }
 QPushButton, QLineEdit, QPlainTextEdit, QTabBar::tab, QSpinBox, QDoubleSpinBox, QComboBox {

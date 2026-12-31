@@ -152,6 +152,10 @@
 				"touch": {
 					"type": "boolean"
 				},
+				"button": {
+					"type": "integer",
+					"minimum": 0
+				},
 				"choose": {
 					"type": "array",
 					"items": {
@@ -483,12 +487,28 @@
 						"x-id": true
 					}
 				},
+				"commonDialog": {
+					"type": "boolean"
+				},
 				"toasts": {
 					"type": "array",
 					"items": {
-						"type": "string",
-						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
-						"x-id": true
+						"type": "object",
+						"properties": {
+							"slot": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 3
+							},
+							"text": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"slot",
+							"text"
+						],
+						"additionalProperties": false
 					}
 				},
 				"focus": {

@@ -9,7 +9,7 @@ from gui_sample import LEFT, NONE
 from scene_flow_master.gui.action_editor import NAMES
 from scene_flow_master.gui.fields import Check, Choice, Line, Memo, Tint
 
-MOVES = dict(GoToScreen="screen", OpenLayout="layout", OpenDialog="dialog", ShowToast="toast")
+MOVES = dict(GoToScreen="screen", OpenLayout="layout", OpenDialog="dialog")
 
 
 class Hand:
@@ -122,7 +122,7 @@ class Hand:
             dialog.line.setText(id)
             dialog.name.setText(name)
         self.answers.append(answer)
-        self.choose(self.page.add_button.menu(), dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ", Toast="トースト")[kind])
+        self.choose(self.page.add_button.menu(), dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")[kind])
         assert id in self.model.scenes and not self.overlap()
 
     def overlap(self):
@@ -213,8 +213,21 @@ class Hand:
 
     def detail(self, editor, item, spot):
         values = {name: item[name] for name in ("history", "result", "asset", "volume", "name", "memo", "wait") if name in item}
-        values |= {f"text-{id}": text for id, text in item.get("text", {}).items()}
+        if item["action"] == "ShowToast":
+            values |= {name: item[name] for name in ("text", "key", "slot", "duration") if name in item}
+        if item["action"] == "OpenCommonDialog":
+            values |= self.common_dialog(editor, item)
         self.fill(editor.form, **values)
+
+    def common_dialog(self, editor, item):
+        """欄の数を合わせ、残りの値を返す。"""
+        if item.get("title"):
+            self.fill(editor.form, title=True)
+        while len(editor.value(editor.path)["buttons"]) < len(item["buttons"]):
+            self.click(editor, "ボタンを加える")
+        values = {f"{part}.{name}": value for part in ("title", "message") for name, value in (item.get(part) or {}).items()}
+        values |= {f"button.{index}" + ("" if name == "text" else f".{name}"): value for index, button in enumerate(item["buttons"]) for name, value in button.items()}
+        return values | {name: item[name] for name in ("buttonAlign", "initialButton", "cancelButton", "closeOnBackdrop", "backdrop") if name in item}
 
     def override(self, screen, layout, start, actions):
         """レイアウトの端子で、そのスクリーンだけの動作に替えて、線を引き直す。"""

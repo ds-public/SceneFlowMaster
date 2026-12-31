@@ -29,11 +29,29 @@ def action_lists(actions, path):
 
 def branches(action):
     """1 つの動作の中にある、続きの動作の並び。"""
-    if action["action"] == "OpenDialog":
+    if action["action"] in ("OpenDialog", "OpenCommonDialog"):
         return [(("results", name), inner) for name, inner in action["results"].items()]
     if action["action"] == "Branch":
         return [(("cases", index, "actions"), case["actions"]) for index, case in enumerate(action["cases"])]
     return []
+
+
+def all_actions(document):
+    """文書のすべての動作を (部品, 場所, 並び) で返す。レイアウトの上書きも含む。"""
+    for element, path, _, actions in starts(document):
+        inside = path[path.index("interactions"):] if element else path
+        yield element, (*inside, "actions"), actions
+    for index, item in enumerate(document.data.get("layouts", ())):
+        for name, actions in item["overrides"].items():
+            yield None, ("layouts", index, "overrides", name), actions
+
+
+def placed_actions(document):
+    """文書のすべての動作を、入れ子も含めて (診断の場所, 動作) で返す。"""
+    for element, path, actions in all_actions(document):
+        for spot, items in action_lists(actions, path):
+            for index, item in enumerate(items):
+                yield document.place | ({} if element is None else dict(element=element["id"])) | dict(path=joined((*spot, index))), item
 
 
 def starts(document):
@@ -62,7 +80,14 @@ def check(document):
             yield from _keys(data[group], (group,), problem)
         for name, preset in data["tweenPresets"].items():
             yield from _tweens(preset["tweens"], ("tweenPresets", name), None, problem)
-    elif document.kind != "FlowView":
+    elif document.kind == "FlowView":
+        seen = set()
+        for index, item in enumerate(data["containers"]):
+            for id in item["scenes"]:
+                if id in seen:
+                    yield problem("INVALID_VALUE", f"シーン {id} を、コンテナに 2 回入れています。", ("containers", index, "scenes"), value=id)
+                seen.add(id)
+    else:
         yield from _scene(document, problem)
 
 
@@ -82,6 +107,13 @@ def _project(data, problem):
         elif any(low > size for low, size in zip(resolution["minSize"], resolution["size"])):
             yield problem("INVALID_VALUE", "minSize は、size 以下にしてください。", ("resolution", "minSize"))
     yield from _keys(data["inputs"], ("inputs",), problem)
+    limits = [(("toast", "slots", name), item) for name, item in data["toast"]["slots"].items()]
+    limits += [(("commonDialog",), data["commonDialog"]), (("commonDialog", "button"), data["commonDialog"]["button"])]
+    for path, item in limits:
+        if item["maxWidth"] is not None and item["minWidth"] > item["maxWidth"]:
+            yield problem("INVALID_VALUE", "minWidth は、maxWidth 以下にしてください。", (*path, "minWidth"))
+    for path, item in limits[:-1]:
+        yield from _tweens(item["tweens"], path, None, problem)
 
 
 def _assets(data, problem):
@@ -111,10 +143,25 @@ def _actions(actions, path, element, problem):
         for index, item in enumerate(items):
             if item["action"] in FINAL and index < len(items) - 1:
                 yield problem("INVALID_VALUE", f"{item['action']} は、並びの最後にだけ書けます。", (*spot, index), element)
+            if item["action"] == "OpenCommonDialog":
+                yield from common_dialog(item, (*spot, index), element, problem)
             if item["action"] == "Branch":
                 names = [case["name"] for case in item["cases"]]
                 for name in sorted({name for name in names if names.count(name) > 1}):
                     yield problem("DUPLICATE_ID", f"分岐の行き先 {name} が重複しています。", (*spot, index, "cases"), element, value=name)
+
+
+def common_dialog(item, path, element, problem):
+    """ボタンの番号と、結果の番号が、開く動作に合うか。"""
+    many = len(item["buttons"])
+    for key in ("initialButton", "cancelButton"):
+        if item[key] is not None and item[key] >= many:
+            yield problem("INVALID_VALUE", f"{key} は、{many - 1} 以下にしてください。ボタンは {many} 個です。", (*path, key), element, value=item[key])
+    for name in item["results"]:
+        if name == "-1" and not item["closeOnBackdrop"]:
+            yield problem("INVALID_VALUE", "-1 は、closeOnBackdrop が true のときだけ書けます。", (*path, "results"), element, value=name)
+        elif int(name) >= many:
+            yield problem("INVALID_VALUE", f"ボタン {name} はありません。ボタンは {many} 個です。", (*path, "results"), element, value=name)
 
 
 def _scene(document, problem):

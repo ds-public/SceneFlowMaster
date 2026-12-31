@@ -397,14 +397,15 @@ def plainly(value):
 
 def test_every_setting(shop):
     window, page = shop.window, show(shop, shop.window.common)
-    wanted = set(leaves(shop.model.schemas["SceneFlowProject"]))
+    # トーストと汎用ダイアログは、それぞれの画面で編集する
+    wanted = {name for name in leaves(shop.model.schemas["SceneFlowProject"]) if not name.startswith(("toast.", "commonDialog."))}
     assert wanted == {name for name in page.fields if not name.endswith("-play")}
     window.replies[:] = [0]
     shop.fill(page, **{"resolution.mode": "Variable"})
     assert len(window.asked) == 1
-    values = {"name": "森", "memo": "試し", "startScreen": "Shop", "resolution.size": [400, 300], "resolution.minSize": [200, 100], "snap.mode": "Grid", "snap.size": [4, 16],
+    values = {"name": "森", "memo": "試し", "startScreen": "Shop", "resolution.size": [400, 300], "resolution.minSize": [220, 150], "snap.mode": "Grid", "snap.size": [4, 16],
               "font.asset": "DefaultFont", "font.size": 24, "fade.enabled": True, "fade.color": "#FF112233", "fade.out": 0.5, "fade.hold": 0.25, "fade.in": 0.75, "fade.overlapTween": True,
-              "se.focus": "Buy", "se.submit": "Buy", "se.cancel": None, "se.disabled": "Buy", "toast.overlap": "Stack", "toast.direction": "Up", "toast.spacing": 9,
+              "se.focus": "Buy", "se.submit": "Buy", "se.cancel": None, "se.disabled": "Buy",
               "cursor.hover": "Pointer", "cursor.pointer.image": "Hand", "cursor.pointer.hotspot": [0.5, 0.5], "cursor.focus.image": "Window",
               "cursor.focus.anchor": [1, 1], "cursor.focus.pivot": [0, 0], "cursor.focus.offset": [3, -4], "cursor.focus.fit": "Frame", "cursor.focus.padding": [1, 2, 3, 4]}
     assert wanted - {"resolution.mode"} == set(values)
@@ -493,9 +494,11 @@ def test_go_to_every_reference(shop):
             assert page.component and page.id == Path(file).stem
         elif file == "Styles.json":
             assert page is window.styles and page.style == place["path"].split(".")[1]
+        elif place["path"].startswith(("toast.", "commonDialog.")):
+            assert page in window.notices() and page.path == ("commonDialog" if place["path"].startswith("c") else "toast.slots.0")
         else:
             assert page is window.common
-    assert seen == {"ScenePage", "FlowPage", "StylePage", "CommonPage"} and not window.asked
+    assert seen == {"ScenePage", "FlowPage", "StylePage", "CommonPage", "ToastPage", "CommonDialogPage"} and not window.asked
     window.go(dict(file="Assets.json", path="assets.Hand.path"))
     assert window.assets.chosen == ["Hand"]
     window.go(dict(file=shop.model.project.file, path="inputs.Menu.keys[0]"))

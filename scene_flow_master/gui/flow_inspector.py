@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout, QHeaderView, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from ..adapters import settings
 from ..application import flowing
 from ..core import graph
 from ..core.model import elements
@@ -11,7 +12,7 @@ from .action_editor import ActionEditor
 from .fields import Check, Choice, Form, Line, Memo, Real, head
 from .scene_dialogs import id_problem
 from .tips import attach
-from .widgets import LABELS, plain, scene_label
+from .widgets import LABELS, Fold, plain, scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行します", Timer="登場が終わってから、指定した時間が過ぎたときに実行します",
@@ -21,10 +22,12 @@ EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行しま�
                   ItemSubmit="項目を押したか、決定したときに実行します", Focused="カーソルが、この部品へ移ったときに実行します")
 # 再利用する部品が公開した操作
 OWN_EVENT = "再利用する部品が公開している操作が、行われたときに実行します"
-HINT = ("ノードか端子を選ぶと、ここで内容を編集できます。\n\n"
-        "・端子の右端の丸から、ノードへドラッグ: 遷移を加える\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
+HINT = "ノードか端子を選ぶと、ここで内容を編集できます。"
+HELP = ("・端子の右端の丸から、ノードへドラッグ: 遷移を加える\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
         "・線を選んで Delete: 遷移を消す\n・レイアウトを、スクリーンに重ねて放す: 使うレイアウトに加える\n"
-        "・ノードをダブルクリック: シーンを開く\n・ホイール: 拡大と縮小　・中ボタンのドラッグ: 移動\n・何もない所を右クリック: シーンや注釈を加える")
+        "・シーンを選んで Ctrl + G: コンテナにまとめる\n・コンテナの枠の中へドラッグ: 入れる　・外へドラッグ: 出す\n"
+        "・ノードをダブルクリック: シーンを開く\n・ホイール: 拡大と縮小\n・右ボタンか中ボタンのドラッグ: 図を移動\n"
+        "・Alt を押しながらドラッグ: グリッドに揃えない\n・何もない所を右クリック: シーンや注釈を加える")
 
 
 def button(text, tip, action):
@@ -86,8 +89,7 @@ class ScenePanel(QWidget):
             self._build_layouts(column)
         if self.kind == "Dialog":
             self._build_results(column)
-        if self.kind != "Toast":
-            self._build_starts(column)
+        self._build_starts(column)
         column.addStretch(1)
         self.layout_box.replaceWidget(old, self.body)
         self.body.show()
@@ -107,8 +109,7 @@ class ScenePanel(QWidget):
             self._load_layouts(data)
         if self.kind == "Dialog":
             self._load_results(data)
-        if self.kind != "Toast":
-            self._load_starts()
+        self._load_starts()
 
     def set(self, name, value, label):
         return self.desk.apply([dict(op="SetScene", id=self.scene, values={name: value})], label)
@@ -432,6 +433,72 @@ class StartPanel(QWidget):
         self.desk.apply(flowing.delete_start(self.place), "きっかけを消す")
 
 
+class ContainerPanel(QWidget):
+    """1 つのコンテナの設定。"""
+
+    def __init__(self, desk):
+        super().__init__(objectName="group")
+        self.desk, self.index = desk, None
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(head("コンテナ"))
+        self.form = Form()
+        self.form.add("name", "名前", Line("", lambda value: self.set("name", value, "コンテナの名前を変える"), "見出しに示す名前です。日本語を使えます"))
+        self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "コンテナの説明を変える"), "まとめた目的などのメモです。マウスを重ねると示します"))
+        column.addWidget(self.form)
+        self.fold_button = button("", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.desk.toggle_container(self.index))
+        column.addWidget(line(self.fold_button, button("コンテナを解く", "枠だけを消します。中のシーンは残ります", lambda: self.desk.delete_container(self.index))))
+        column.addWidget(head("中のシーン"))
+        self.list = QListWidget(toolTip="ダブルクリックすると、そのシーンを選びます")
+        self.list.setFixedHeight(150)
+        self.list.itemActivated.connect(lambda item: self.desk.select(item.data(ROLE)))
+        self.list.currentItemChanged.connect(lambda *_: self.show_button())
+        column.addWidget(self.list)
+        self.out_button = button("コンテナから出す", "選んだシーンを、このコンテナから出します。位置は変わりません", lambda: self.desk.regroup([self.list.currentItem().data(ROLE)]))
+        column.addWidget(self.out_button)
+        column.addStretch(1)
+
+    def set(self, name, value, label):
+        return self.desk.set_container(self.index, {name: value}, label)
+
+    def show_button(self):
+        self.out_button.setEnabled(self.list.currentItem() is not None)
+
+    def show_container(self, index):
+        self.index = index
+        model = self.desk.project.model
+        data = model.view.data["containers"][index]
+        self.form.load(dict(name=data["name"], memo=data["memo"]))
+        self.fold_button.setText("開く" if data["closed"] else "折り畳む")
+        self.list.clear()
+        for id in data["scenes"]:
+            if id in model.scenes:
+                item = QListWidgetItem(scene_label(model.scenes[id]))
+                item.setData(ROLE, id)
+                self.list.addItem(item)
+        self.show_button()
+
+
+class Guide(QWidget):
+    """折り畳める、操作の説明。選んでいるものに関わらず、いつでも開ける。"""
+
+    def __init__(self):
+        super().__init__(objectName="panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 4, 8, 6)
+        self.title = Fold("操作の説明", settings.flow_help(), "押すと、フロー編集の操作の説明を開くか、折り畳みます")
+        self.text = QLabel(HELP, wordWrap=True)
+        self.title.switched.connect(self.show_opened)
+        column.addWidget(self.title)
+        column.addWidget(self.text)
+        self.text.setVisible(self.title.opened)
+
+    def show_opened(self, on):
+        settings.save(flowHelp=on)
+        self.text.setVisible(on)
+
+
 class Inspector(QScrollArea):
     def __init__(self, desk):
         super().__init__(widgetResizable=True)
@@ -441,14 +508,15 @@ class Inspector(QScrollArea):
         body = QWidget(objectName="panel")
         column = QVBoxLayout(body)
         self.hint = QLabel(HINT, wordWrap=True, alignment=Qt.AlignmentFlag.AlignTop)
-        self.scene_panel, self.start_panel = ScenePanel(desk), StartPanel(desk)
-        for widget in (self.hint, self.scene_panel, self.start_panel):
+        self.scene_panel, self.start_panel, self.container_panel = ScenePanel(desk), StartPanel(desk), ContainerPanel(desk)
+        self.pages = self.hint, self.scene_panel, self.start_panel, self.container_panel
+        for widget in self.pages:
             column.addWidget(widget)
         self.setWidget(body)
         self.show_nothing()
 
     def _only(self, shown):
-        for widget in (self.hint, self.scene_panel, self.start_panel):
+        for widget in self.pages:
             widget.setVisible(widget is shown)
 
     def show_nothing(self, text=HINT):
@@ -458,6 +526,10 @@ class Inspector(QScrollArea):
     def show_scene(self, id):
         self.scene_panel.show_scene(id)
         self._only(self.scene_panel)
+
+    def show_container(self, index):
+        self.container_panel.show_container(index)
+        self._only(self.container_panel)
 
     def show_port(self, scene, port, screen=None, spot=None):
         self.start_panel.show_port(scene, port, screen, spot)

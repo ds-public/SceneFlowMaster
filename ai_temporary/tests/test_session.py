@@ -93,7 +93,7 @@ def test_save_is_one_unit_and_can_be_undone_after(session, root):
 def test_same_file_as_cli(session, root, tmp_path):
     other = build(tmp_path / "Other")
     items = [dict(op="CreateScene", kind="Layout", id="Menu", values=dict(name="一覧")), dict(op="SetScreenLayout", screen="Shop", layout="Menu", initial=True),
-             dict(op="RenameScene", id="Saved", to="Notice"), dict(op="ArrangeNodes")]
+             dict(op="RenameScene", id="Confirm", to="Ask"), dict(op="ArrangeNodes")]
     for item in items:
         session.edit([item], "")
     session.save([])
@@ -189,13 +189,12 @@ def test_connect_each_kind(session):
     run(session, flowing.connect(session.project, where, (), "Shop"))
     where = place("Title", "Go", "Go_Click")
     assert acts(session, where) == [dict(action="GoToScreen", screen="Shop")]
-    # トーストは、移る前に表示する
-    run(session, flowing.connect(session.project, where, (), "Saved"))
+    run(session, flowing.store(session.project, where, [dict(action="ShowToast", text="文"), *acts(session, where)]))
     assert [item["action"] for item in acts(session, where)] == ["ShowToast", "GoToScreen"]
-    assert flowing.crowded(session.project, where, (), "Dialog") and not flowing.crowded(session.project, where, (), "Toast")
+    assert flowing.crowded(session.project, where, ())
     assert code(lambda: flowing.connect(session.project, where, (), "Confirm")) == "INVALID_VALUE"
     run(session, flowing.connect(session.project, where, (), "Confirm", flowing.REPLACE))
-    assert acts(session, where) == [dict(action="ShowToast", toast="Saved"), dict(action="OpenDialog", dialog="Confirm")]
+    assert acts(session, where) == [dict(action="ShowToast", text="文"), dict(action="OpenDialog", dialog="Confirm")]
     run(session, flowing.connect(session.project, where, (1, "results", "Yes"), "Shop"))
     assert acts(session, where)[1]["results"] == {"Yes": [dict(action="GoToScreen", screen="Shop")]}
     run(session, flowing.disconnect(session.project, where, (1, "results", "Yes", 0)))
@@ -204,7 +203,6 @@ def test_connect_each_kind(session):
 
 def test_connect_as_branch(session):
     run(session, flowing.connect(session.project, CLOSE, (), "Confirm", flowing.BRANCH))
-    run(session, flowing.connect(session.project, CLOSE, (), "Saved"))
     run(session, flowing.connect(session.project, CLOSE, (), "Shop", flowing.BRANCH))
     items = acts(session, CLOSE)
     cases = next(item for item in items if item["action"] == "Branch")["cases"]
@@ -226,7 +224,6 @@ def test_new_scene_in_same_operations(session):
     items = [flowing.create_scene("Layout", "Extra"), *flowing.connect(session.project, where, (), "Extra", flowing.REPLACE, "Layout")]
     run(session, items)
     assert acts(session, where) == [dict(action="OpenLayout", layout="Extra")] and flowing.used_layout(session.project, "Shop", "Extra")
-    run(session, [flowing.create_scene("Toast", "Hello")])
     assert not session.validate()[0]
 
 

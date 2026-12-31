@@ -219,11 +219,7 @@ class Artist(Hand):
     def paint(self, id, data):
         """何もないシーンに、見本の部品と設定を作る。"""
         self.open(id)
-        if composing.names(self.sheet.document):
-            # トーストには、最初から文字がある
-            QTest.keyClick(self.canvas, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-            QTest.keyClick(self.canvas, Qt.Key.Key_Delete)
-            assert not composing.names(self.sheet.document)
+        assert not composing.names(self.sheet.document)
         for item in data.get("elements", ()):
             self.add(item)
         self.settings(data)

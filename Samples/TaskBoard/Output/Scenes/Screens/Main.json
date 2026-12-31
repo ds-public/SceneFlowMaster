@@ -10,7 +10,7 @@
 		{ "layout": "Preference", "initial": false, "overrides": {} }
 	],
 	"tweens": { "enter": [], "exit": [] },
-	"focus": { "initial": "NavTasks", "wrap": false, "remember": true },
+	"focus": { "initial": "NavTasks", "wrap": true, "remember": true },
 	"triggers": [],
 	"elements": [
 		{

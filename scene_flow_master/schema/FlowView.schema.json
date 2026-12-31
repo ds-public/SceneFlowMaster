@@ -72,6 +72,51 @@
 				"additionalProperties": false
 			},
 			"default": []
+		},
+		"containers": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 100,
+						"default": ""
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000,
+						"default": ""
+					},
+					"closed": {
+						"type": "boolean",
+						"default": false
+					},
+					"scenes": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true
+						},
+						"minItems": 1
+					}
+				},
+				"required": [
+					"scenes"
+				],
+				"additionalProperties": false
+			},
+			"default": []
+		},
+		"order": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"default": []
 		}
 	},
 	"required": [

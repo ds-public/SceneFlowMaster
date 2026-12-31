@@ -493,3 +493,27 @@ class TweenPanel(QWidget):
             self.delete()
         else:
             event.ignore()
+
+
+class AlonePanel(TweenPanel):
+    """部品を選ばず、1 組の登場と退場だけを編集する。続くクラスは tweens、subject、titles、store_all を持つ。"""
+
+    def __init__(self, desk):
+        super().__init__(desk)
+        self.preset_button.hide()
+        self.add_button.setToolTip("動かす項目を加えます")
+
+    def rows(self):
+        return [(None, index, tween) for index, tween in enumerate(self.tweens[self.phase])]
+
+    def source(self, id):
+        return self.tweens
+
+    def focus_on(self, id):
+        pass
+
+    def target_of_add(self):
+        return None, "", True
+
+    def store(self, id, items, label, merge=None):
+        return self.store_all({phase: copy.deepcopy(self.tweens[phase]) for phase in ("enter", "exit")} | {self.phase: items}, label, merge)

@@ -10,8 +10,7 @@ MyGame/
 ├─ Scenes/
 │  ├─ Screens/{ID}.json
 │  ├─ Layouts/{ID}.json
-│  ├─ Dialogs/{ID}.json
-│  └─ Toasts/{ID}.json
+│  └─ Dialogs/{ID}.json
 ├─ Components/{ID}.json       再利用する部品
 ├─ Styles.json                共通のスタイルと、登録した Tween
 ├─ Assets.json                素材の一覧
@@ -20,7 +19,7 @@ MyGame/
 │  ├─ Bgm/
 │  ├─ Se/
 │  └─ Fonts/
-├─ FlowView.json              フロー編集のノードの位置と注釈
+├─ FlowView.json              フロー編集のノードの位置、注釈、シーンの一覧の順
 ├─ Output/                    指示書
 └─ .SceneFlowMaster/          ロック、履歴、自動保存。Git で管理しない
 ```
@@ -76,7 +75,8 @@ MyGame/
 	"font": { "asset": "DefaultFont", "size": 12 },
 	"fade": { "enabled": true, "color": "#FF000000", "out": 0.15, "hold": 0, "in": 0.15, "overlapTween": false },
 	"se": { "focus": "Cursor", "submit": "Decide", "cancel": "Cancel", "disabled": "Buzzer" },
-	"toast": { "overlap": "Queue", "direction": "Down", "spacing": 4 },
+	"toast": { "slots": { "0": { "name": "上", "minWidth": 208, "maxWidth": 320, "style": "Window", "duration": 1.5 } } },
+	"commonDialog": { "minWidth": 256, "maxWidth": 320, "style": "Window", "button": { "style": "Button", "minWidth": 80 } },
 	"cursor": {
 		"hover": "Focus",
 		"pointer": { "image": null, "hotspot": [0, 1] },
@@ -100,9 +100,8 @@ MyGame/
 | `font` | - | 必須 | 既定のフォントと大きさ |
 | `fade` | - | 上の例の値 | スクリーンの切り替えの、既定のフェード |
 | `se` | 素材の ID | すべて `null` | 共通の SE |
-| `toast.overlap` | `Queue`、`Replace`、`Stack` | `Queue` | トーストが重なるときの動作 |
-| `toast.direction` | `Up`、`Down`、`Left`、`Right` | `Down` | `Stack` で、前のものをずらす方向 |
-| `toast.spacing` | 数値 | 4 | `Stack` での間隔 |
+| `toast` | - | スロット 0 だけを使う | トースト。[第 3.1 節](#31-トースト) |
+| `commonDialog` | - | 下の節の値 | 汎用ダイアログ。[第 3.2 節](#32-汎用ダイアログ) |
 | `cursor.hover` | `Pointer`、`Focus` | `Pointer` | マウスを重ねたときに使うカーソル |
 | `cursor.pointer.image` | 画像の ID | `null` | ポインター専用のカーソル。`null` なら、OS の、指の形のカーソル |
 | `cursor.pointer.hotspot` | 座標 | `[0, 1]` | 指す点。画像の左下を (0, 0)、右上を (1, 1) とする |
@@ -114,19 +113,68 @@ MyGame/
 
 `buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight`、`LeftStickUp`、`LeftStickDown`、`LeftStickLeft`、`LeftStickRight` とする。
 
+### 3.1 トースト
+
+`toast.slots` の `0`〜`3` に、スロットごとの設定を書く。
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `enabled` | 0 は `true`、1〜3 は `false` | 使うか |
+| `name` | 空文字 | 編集画面に示す名前 |
+| `anchor`、`pivot` | 下の表 | 仮想画面の基準点と、トーストの中心点。左下を (0, 0)、右上を (1, 1) とする |
+| `position` | 下の表 | 基準点から `pivot` までの距離 |
+| `minWidth` | 0 | 最小の横幅 |
+| `maxWidth` | `null` | 最大の横幅。`null` なら、仮想画面の横幅 |
+| `padding` | `[8, 4, 8, 4]` | 内側の余白。`[左, 下, 右, 上]` |
+| `font`、`size` | プロジェクトの設定 | フォントと、文字の大きさ |
+| `align` | `Center` | 行の寄せ方。`Left`、`Center`、`Right` |
+| `lineSpacing` | 0 | 行の間に加える量。書かれた改行にも、自動の折り返しにも使う |
+| `style` | `null` | 背景、枠、文字の色などに使うスタイル。`Normal` の見た目だけを使う。`null` なら、`#E0202020` の地に白い文字とする |
+| `tweens` | 登場と退場とも、不透明度 0、0.15 秒 | 登場と退場の動き。形はシーンの `tweens` と同じ |
+| `duration` | 2 | 表示時間の既定。Tween を含まない |
+| `overlap`、`direction`、`spacing` | `Queue`、`Down`、4 | 重なったときの動作、`Stack` でずらす向きと間隔 |
+
+| スロット | `anchor` と `pivot` の既定 | `position` の既定 |
+| --- | --- | --- |
+| 0 | `[0.5, 1]`（上の中央） | `[0, -8]` |
+| 1 | `[0.5, 0]`（下の中央） | `[0, 8]` |
+| 2 | `[1, 1]`（右上） | `[-8, -8]` |
+| 3 | `[1, 0]`（右下） | `[-8, 8]` |
+
+### 3.2 汎用ダイアログ
+
+`commonDialog` に書く。
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `minWidth`、`maxWidth` | 0、`null` | 横幅の範囲。`null` なら、仮想画面の横幅 |
+| `maxHeight` | `null` | 縦幅の上限。`null` なら、仮想画面の縦幅 |
+| `padding` | `[16, 16, 16, 16]` | 外周の余白。`[左, 下, 右, 上]` |
+| `titleSpacing` | 8 | タイトルとメッセージの間 |
+| `buttonsSpacing` | 16 | メッセージとボタンの間 |
+| `style` | `null` | 地に使うスタイル。`Normal` の見た目だけを使う。`null` なら、`#F0202020` の地とする |
+| `tweens` | 登場と退場とも、不透明度 0、0.15 秒 | 登場と退場の動き |
+| `title`、`message` | - | それぞれ、`font`、`size`（プロジェクトの設定）、`color`（`#FFFFFFFF`）、`lineSpacing`（0） |
+| `button.style` | `null` | ボタンのスタイル。状態ごとの見た目を使う。`null` なら、枠と文字だけで示す |
+| `button.height` | 24 | ボタンの縦幅 |
+| `button.minWidth`、`button.maxWidth` | 64、160 | ボタンの横幅の範囲 |
+| `button.padding` | `[8, 4, 8, 4]` | ボタンの内側の余白 |
+| `button.spacing` | 8 | ボタンの間 |
+| `button.font`、`button.size` | プロジェクトの設定 | ラベルのフォントと、文字の大きさ |
+
 ## 4. シーン
 
 ### 4.1 共通の項目
 
 | 項目 | 既定 | 内容 |
 | --- | --- | --- |
-| `type` | 必須 | `Screen`、`Layout`、`Dialog`、`Toast` |
+| `type` | 必須 | `Screen`、`Layout`、`Dialog` |
 | `name`、`memo` | 空文字 | 表示名と説明 |
 | `locked` | `false` | ロック |
 | `tweens` | なし | シーン全体の Tween。[第 7 章](#7-tween) |
-| `triggers` | `[]` | シーンのきっかけ。[第 6 章](#6-きっかけと動作)。Toast では使えない |
-| `focus.initial` | `null` | 最初にカーソルを置く部品。Toast では `focus` を使えない |
-| `focus.wrap` | `false` | 端で反対側に移るか |
+| `triggers` | `[]` | シーンのきっかけ。[第 6 章](#6-きっかけと動作) |
+| `focus.initial` | `null` | 最初にカーソルを置く部品 |
+| `focus.wrap` | `true` | 端で反対側に移るか |
 | `focus.remember` | `true`。ダイアログは `false` | 前の位置を復元するか |
 | `elements` | `[]` | UI 部品。親はシーンの範囲とする |
 | `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
@@ -147,8 +195,6 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | Dialog | `results` | `[]` | `{ "id", "name" }` の配列。`name` は「はい」などの表示名 |
 | Dialog | `cancelResult` | `null` | キャンセルの入力で閉じるときの結果 |
 | Dialog | `closeOnBackdrop` | `false` | 外側を押したときも、`cancelResult` で閉じるか |
-| Toast | `duration` | 2 | 表示する時間。Tween を含まない |
-| Toast | `rect` | 必須 | 表示する位置と大きさ。部品の親は、この範囲とする |
 
 `overrides` は、レイアウトのきっかけの ID をキー、置き換える `actions` を値とする。
 
@@ -161,7 +207,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	"name": "タイトル",
 	"background": "#FF102030",
 	"bgm": { "mode": "Play", "asset": "TitleTheme", "fade": 0.5 },
-	"focus": { "initial": "Start", "wrap": true },
+	"focus": { "initial": "Start" },
 	"layouts": [
 		{
 			"layout": "Footer",
@@ -353,7 +399,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `OpenDialog` | `dialog`（必須）、`results`（`{}`）: 結果の ID をキーとする動作の配列 |
 | `CloseDialog` | `result`（`null`） |
 | `CloseAllDialogs` | なし |
-| `ShowToast` | `toast`（必須）、`text`（`{}`）: 部品の ID をキーとする、置き換える文 |
+| `OpenCommonDialog` | [第 6.3 節](#63-トーストと汎用ダイアログの動作) |
+| `ShowToast` | [第 6.3 節](#63-トーストと汎用ダイアログの動作) |
 | `PlaySe` | `asset`（必須）、`volume`（1） |
 | `Branch` | `cases`（必須）: `{ "name", "memo", "actions" }` の配列。`name` は、その分岐の中で一意とする |
 | `RuntimeCall` | `name`（必須）、`memo`、`wait`（`true`） |
@@ -362,6 +409,50 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 - `fade` は、管理ファイルの `fade` と同じ形とする。書かなかった項目は、共通設定に従う。
 - `CloseLayout` の `layout` は、Layout の中でだけ省略できる。
 - `CloseDialog` は、Dialog の中でだけ使える。
+
+### 6.3 トーストと汎用ダイアログの動作
+
+トーストを表示する。
+
+```json
+{ "action": "ShowToast", "text": "お買い上げ ありがとう！", "slot": 0, "duration": 3 }
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `text` | 必須 | 文。改行できる |
+| `key` | `null` | 実行時に文を決めるとき、ランタイムの、どの情報かを表す名前。`text` は見本とする |
+| `slot` | 0 | スロットの番号 |
+| `duration` | スロットの設定 | 表示時間 |
+
+汎用ダイアログを開く。
+
+```json
+{
+	"action": "OpenCommonDialog",
+	"title": { "text": "購入の確認" },
+	"message": { "text": "薬草を 買いますか？", "key": "shop.confirm" },
+	"buttons": [ { "text": "はい" }, { "text": "いいえ" } ],
+	"cancelButton": 1,
+	"results": {
+		"0": [ { "action": "ShowToast", "text": "お買い上げ ありがとう！" } ]
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `title` | `null` | `text`（必須）、`key`（`null`）、`align`（`Center`） |
+| `message` | 必須 | `title` と同じ |
+| `buttons` | 必須 | 1 つ以上。`text`（必須）、`key`（`null`） |
+| `buttonAlign` | `Center` | ボタンの列の寄せ方 |
+| `initialButton` | 0 | 最初にカーソルを置くボタンの番号 |
+| `cancelButton` | `null` | キャンセル用のボタンの番号 |
+| `closeOnBackdrop` | `false` | 外側を押して閉じられるか |
+| `backdrop` | `#80000000` | 背後を覆う色。不透明度が 0 なら描かない。描かなくても、背後の操作は止める |
+| `results` | `{}` | 戻り値をキーとする動作の配列。`-1` は、`closeOnBackdrop` が `true` のときだけ書ける。書かなければ、閉じるだけとする |
+
+`key` の意味は、トーストと同じとする。ボタンの数は、動作に書いた数とする。数も実行時に変える場合は、ランタイムのプログラムから直接開く。
 
 ## 7. Tween
 
@@ -489,11 +580,17 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	"type": "FlowView",
 	"formatVersion": 1,
 	"nodes": { "Title": { "position": [0, 0] }, "Opening": { "position": [400, 0] } },
-	"notes": [ { "text": "ここから本編", "position": [400, 200], "size": [240, 60] } ]
+	"notes": [ { "text": "ここから本編", "position": [400, 200], "size": [240, 60] } ],
+	"containers": [ { "name": "序盤", "memo": "遊び始めるまで", "scenes": [ "Title", "Opening" ] } ],
+	"order": [ "Title", "Opening" ]
 }
 ```
 
 ここだけは編集画面の座標とし、単位は等倍で表示したときのピクセル、Y は上を正とする。`position` は、左上の角とする。位置のないノードは、自動で並べ、位置のあるノードの下に表示する。
+
+`containers` は、図を整理するためのまとまりとする。`name`（既定は空文字）、`memo`（空文字）、`closed`（`false`。折り畳むか）、`scenes`（必須。1 つ以上のシーンの ID）を持つ。同じシーンを、2 つのコンテナには入れられない。枠の位置と大きさは、中のノードから決まる。
+
+`order` は、シーンの一覧に示す順の ID とする。順は種類ごとに数える。ここにないシーンは、その種類の最後に置き、最初のスクリーン、ID の順とする。指示書には含めない。
 
 ## 12. 指示書の遷移の一覧
 
@@ -521,8 +618,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 ```
 
 - `screen` は、そのとき表示しているスクリーンとする。共有するレイアウトの遷移は、使うスクリーンごとに並べる。ダイアログでは、開く元になるスクリーンごとに並べる。
-- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）とダイアログの結果（`DialogResult`）を、外側から順に並べる。
-- 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`ShowToast`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
+- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）を、外側から順に並べる。
+- 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`OpenCommonDialog`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
 - シーンのきっかけでは、`element` を `null` とする。
 - 動作として書かない遷移も並べ、`trigger` を `null` とする。`TabButton` の `layout` は `event` が `Selected` の `OpenLayout`、ダイアログの `cancelResult` は `event` が `Cancel` の `CloseDialog` とする。
 - 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順（部品、シーンのきっかけ、`cancelResult`）とする。

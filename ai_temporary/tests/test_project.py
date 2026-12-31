@@ -9,7 +9,7 @@ from scene_flow_master.cli import execute
 
 TITLE, SHOP = "Scenes/Screens/Title.json", "Scenes/Screens/Shop.json"
 FOOTER, GOODS, CONFIRM = "Scenes/Layouts/Footer.json", "Scenes/Layouts/Goods.json", "Scenes/Dialogs/Confirm.json"
-TOAST, ITEM, GAME = "Scenes/Toasts/Saved.json", "Components/ShopItem.json", "Game.sfm.json"
+ITEM, GAME = "Components/ShopItem.json", "Game.sfm.json"
 
 
 def run(root, *argv):
@@ -48,7 +48,6 @@ def test_flow_matches_expected(tmp_path):
         ("Title", "Confirm", None, None, "Cancel", [], "CloseDialog", None, False),
         ("Title", "Footer", "Back", "Back_Click", "Click", [], "Quit", None, True),
         ("Title", "Title", "Start", "Start_Click", "Click", [have], "OpenDialog", "Confirm", False),
-        ("Title", "Title", "Start", "Start_Click", "Click", [have, yes], "ShowToast", "Saved", False),
         ("Title", "Title", "Start", "Start_Click", "Click", [have, yes], "GoToScreen", "Shop", False),
         ("Title", "Title", "Start", "Start_Click", "Click", [none], "GoToScreen", "Shop", False),
         ("Title", "Title", None, "Wait", "Timer", [], "GoToScreen", "Shop", False),
@@ -79,6 +78,10 @@ def actions(file, *items):
     return add(file, **{key: value for key, value in button("New", list(items)).items() if key != "rect"})
 
 
+def common(**values):
+    return dict(action="OpenCommonDialog", message=dict(text="文"), buttons=[dict(text="はい"), dict(text="いいえ")]) | values
+
+
 def rect(**values):
     return add(TITLE, id="A", type="Panel") if not values else edit(TITLE, lambda d: d["elements"][0].update(rect=RECT | values))
 
@@ -101,7 +104,13 @@ ERRORS = {
     "移動の後の動作": (actions(TITLE, go("Shop"), dict(action="Quit")), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0]")),
     "分岐の名前の重複": (actions(TITLE, dict(action="Branch", cases=[dict(name="x"), dict(name="x")])), "DUPLICATE_ID",
                  dict(element="New", path="interactions[0].actions[0].cases")),
-    "トーストのボタン": (add(TOAST, id="A", type="Button"), "INVALID_VALUE", dict(scene="Saved", element="A", path="type")),
+    "ないスロット": (actions(TITLE, dict(action="ShowToast", text="文", slot=4)), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0].slot")),
+    "最小が最大より大きい": (edit(GAME, lambda d: d.update(toast=dict(slots={"1": dict(minWidth=90, maxWidth=80)}))), "INVALID_VALUE",
+                    dict(file=GAME, path="toast.slots.1.minWidth")),
+    "ないボタンから始める": (actions(TITLE, common(initialButton=2)), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0].initialButton")),
+    "ないボタンの結果": (actions(TITLE, common(results={"2": []})), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0].results")),
+    "閉じない外側の結果": (actions(TITLE, common(results={"-1": []})), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0].results")),
+    "ボタンのない汎用ダイアログ": (actions(TITLE, common(buttons=[])), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0].buttons")),
     "ダイアログ以外で閉じる": (actions(TITLE, dict(action="CloseDialog")), "INVALID_VALUE",
                     dict(element="New", path="interactions[0].actions[0].action")),
     "スクリーンで省いた相手": (actions(TITLE, dict(action="CloseLayout")), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0]")),
@@ -139,14 +148,16 @@ ERRORS = {
     "ない上書き": (edit(TITLE, lambda d: d["layouts"][0]["overrides"].update(X=[])), "UNKNOWN_ID", dict(scene="Title", path="layouts[0].overrides.X")),
     "ない結果": (actions(TITLE, dict(dialog("Confirm"), results={"X": []})), "UNKNOWN_ID", dict(element="New", path="interactions[0].actions[0]")),
     "ない結果で閉じる": (actions(CONFIRM, dict(action="CloseDialog", result="X")), "UNKNOWN_ID", dict(scene="Confirm", element="New")),
-    "トーストのない文": (actions(TITLE, dict(action="ShowToast", toast="Saved", text={"X": ""})), "UNKNOWN_ID", dict(element="New")),
+    "使わないスロット": (actions(TITLE, dict(action="ShowToast", text="文", slot=1)), "TOAST_SLOT_DISABLED", dict(element="New", path="interactions[0].actions[0]")),
+    "収まらないボタンの列": (actions(TITLE, common(buttons=[dict(text="ボタン")] * 6)), "COMMON_DIALOG_OVERFLOW",
+                    dict(element="New", path="interactions[0].actions[0]")),
     "公開していない項目": (edit(SHOP, lambda d: d["elements"][1].update(overrides={"x": "y"})), "UNKNOWN_ID", dict(element="Item", path="overrides.x")),
     "公開した項目と違う型": (edit(GOODS, lambda d: d["elements"][0]["sampleItems"][0].update(values={"name": 1})), "INVALID_VALUE",
                    dict(element="List", path="sampleItems[0].values.name")),
     "公開していない操作": (edit(SHOP, lambda d: d["elements"][1]["interactions"][0].update(event="X")), "UNKNOWN_ID",
                   dict(element="Item", path="interactions[0].event")),
     "ない操作の公開": (edit(ITEM, lambda d: d["events"]["Buy"].update(event="X")), "UNKNOWN_ID", dict(file=ITEM, path="events.Buy.event")),
-    "トーストに置いた操作": (add(TOAST, id="A", type="Component", component="ShopItem"), "INVALID_VALUE", dict(scene="Saved", element="A", path="component")),
+    "シーンだったトースト": (lambda files: files.update({"Scenes/Toasts/Old.json": "{}"}), "UNSUPPORTED_VERSION", dict(file="Scenes/Toasts")),
     "最初がない": (edit(GAME, lambda d: d.pop("startScreen")), "START_SCREEN_NOT_SET", dict(file=GAME)),
     "一覧にないレイアウト": (edit(SHOP, lambda d: d["layouts"].pop()), "LAYOUT_NOT_LISTED", dict(scene="Shop", element="Tab")),
     "行き先が 1 つ": (actions(TITLE, dict(action="Branch", cases=[dict(name="x")])), "EMPTY_BRANCH", dict(element="New", path="interactions[0].actions[0]")),
@@ -175,6 +186,9 @@ WARNINGS = {
     "UNREACHABLE_SCENE": (lambda files: files.update({"Scenes/Layouts/Lost.json": dict(type="Layout", formatVersion=1)}), dict(scene="Lost")),
     "NO_EXIT": (edit(SHOP, lambda d: d["layouts"].pop(0)), dict(scene="Shop")),
     "PROVISIONAL_ASSET": (edit("Assets.json", lambda d: d["assets"]["Decide"].update(provisional=True)), dict(scene="Title", element="Start")),
+    "OUT_OF_SCREEN": (lambda files: (files[GAME].update(toast=dict(slots={"0": dict(position=[0, 8])})), actions(TITLE, dict(action="ShowToast", text="文"))(files)),
+                      dict(scene="Title", element="New", path="interactions[0].actions[0]")),
+    "MISSING_GLYPH": (actions(TITLE, common(title=dict(text="\U0001F600"))), dict(scene="Title", element="New", path="interactions[0].actions[0]")),
     "UNKNOWN_FILE": (lambda files: files.update({"Style.json": "{}"}), dict(file="Style.json")),
 }
 
@@ -207,8 +221,8 @@ def test_queries(tmp_path):
     build(tmp_path)
     info = run(tmp_path, "info")["data"]
     assert info["name"] == "試験" and info["startScreen"] == "Title"
-    assert info["counts"] == dict(screen=2, layout=2, dialog=1, toast=1, component=1, style=1, asset=3, input=9) | {"tween-preset": 1}
-    assert [item["id"] for item in run(tmp_path, "list", "--kind", "screen")["data"]["items"]] == ["Shop", "Title"]
+    assert info["counts"] == dict(screen=2, layout=2, dialog=1, component=1, style=1, asset=3, input=11) | {"tween-preset": 1}
+    assert [item["id"] for item in run(tmp_path, "list", "--kind", "screen")["data"]["items"]] == ["Title", "Shop"]
     assert len(run(tmp_path, "list")["data"]["items"]) == sum(info["counts"].values())
     title = run(tmp_path, "get", "screen", "Title")["data"]
     assert title["elements"][0]["children"][0] == run(tmp_path, "get", "screen", "Title", "--element", "Start")["data"]

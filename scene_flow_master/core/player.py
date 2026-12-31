@@ -8,22 +8,25 @@
 from collections import deque
 from dataclasses import dataclass, field
 import heapq
+import math
 from itertools import count
 
-from . import focusing, layout, showing, tweening
+from . import assembling, focusing, layout, showing, tweening
 from .focusing import DIRECTIONS, OPERABLE
-from .model import elements
 from .problem import Problem
 from .stage import SELECTED, Stage
 from .tweening import milliseconds
 
 INSTANT = {"ShowToast", "PlaySe"}
 POSITIONAL = {*DIRECTIONS, "Submit"}
+SCROLLS = {"Up": ("Message", -1), "Down": ("Message", 1), "ScrollUp": ("Title", -1), "ScrollDown": ("Title", 1)}
 REPEAT_FIRST, REPEAT_NEXT = 400, 100
 # 時間が進まないまま、これだけ処理が続いたら、終わらない繰り返しとみなす
 ENDLESS = 10000
 # 押したまま、これより大きく動かすと、ドラッグとみなす
 DRAG = 4
+# カーソルの濃さが 1 周する時間
+BEAT = 1000
 
 
 class Signal:
@@ -51,7 +54,8 @@ class Process:
     level: object = False
     choices: list = field(default_factory=list)
     quiet: bool = False
-    toast: bool = False
+    # トーストの進行なら、スロットの番号
+    toast: int | None = None
 
 
 @dataclass(eq=False)
@@ -76,6 +80,16 @@ class Shown:
     alive: bool = True
     # 部品ごとの (今の状態, 前の状態, 変わった時刻)
     marks: dict = field(default_factory=dict)
+    # トーストと汎用ダイアログの、画面の広さから文書を作り直す関数と、もとの動作
+    make: object = None
+    action: dict | None = None
+    # 汎用ダイアログの、上下に送る部品の 1 行の量
+    lines: dict = field(default_factory=dict)
+
+    @property
+    def common(self):
+        """汎用ダイアログか。"""
+        return self.document.id == assembling.COMMON
 
     @property
     def id(self):
@@ -91,10 +105,10 @@ class Question:
 
 
 class Player:
-    """manual_calls なら、RuntimeCall の完了を finish_call で知らせる。"""
+    """manual_calls なら、RuntimeCall の完了を finish_call で知らせる。fonts は、トーストと汎用ダイアログの大きさを求めるために使う。"""
 
-    def __init__(self, model, area, scene=None, screen=None, manual_calls=False):
-        self.model, self.area, self.manual_calls = model, tuple(area), manual_calls
+    def __init__(self, model, area, fonts, scene=None, screen=None, manual_calls=False):
+        self.model, self._area, self.fonts, self.manual_calls = model, tuple(area), fonts, manual_calls
         self.project = model.project.data
         self.now, self.ended, self.changing = 0, False, False
         self.screen, self.layouts, self.dialogs, self.toasts, self.waiting_toasts = None, [], [], [], []
@@ -107,6 +121,18 @@ class Player:
         self._fade = None
         self._heap, self._ready, self._serial, self._pumping, self._steps = [], deque(), count(), False, 0
         self._start(scene, screen)
+
+    @property
+    def area(self):
+        """仮想画面の広さ。"""
+        return self._area
+
+    @area.setter
+    def area(self, value):
+        self._area = tuple(value)
+        for shown in (*self.dialogs, *self.toasts, *self.waiting_toasts):
+            if shown.make:
+                self._compose(shown)
 
     # ---- 時間
 
@@ -192,7 +218,7 @@ class Player:
             self._ready.append((self._step, (process, value)))
         signal.waiting = []
 
-    def _kill(self, keep=lambda process: process.toast):
+    def _kill(self, keep=lambda process: process.toast is not None):
         self.processes = [process for process in self.processes if keep(process)]
         self.question, self.calls = None, []
 
@@ -208,7 +234,7 @@ class Player:
         return ([self.screen] if self.screen else []) + sorted(self.layouts, key=lambda shown: shown.document.data["order"])
 
     def scenes(self):
-        return self.base() + self.dialogs + self.toasts
+        return self.base() + self.dialogs + sorted(self.toasts, key=lambda toast: toast.action["slot"])
 
     def scope(self):
         """操作を受け付けるシーン。"""
@@ -225,6 +251,16 @@ class Player:
         if document is None or document.kind != kind:
             raise Problem("UNKNOWN_ID", f"{kind} {id} は存在しません。", value=id)
         return Shown(document, next(self._serial))
+
+    def _compose(self, shown):
+        """文と設定から作るものの内容を、今の画面の広さに合わせる。"""
+        made = shown.make(self.area)
+        shown.document, shown.lines = made.document, made.lines
+
+    def _composed(self, make, action):
+        shown = Shown(None, next(self._serial), make=make, action=action)
+        self._compose(shown)
+        return self._prepare(shown)
 
     def _live(self, shown, still=False):
         """プレビューで変えた内容。still なら、Tween と状態を除く。"""
@@ -305,8 +341,6 @@ class Player:
             self._arrive(*entering)
             if document.kind == "Dialog":
                 yield from self._opened(self._open_dialog(scene))
-            elif document.kind == "Toast":
-                self._toast(scene, {})
         if base:
             self._shown(base, "Screen")
         self.changing = True
@@ -432,7 +466,12 @@ class Player:
             self._place(None)
 
     def _open_dialog(self, id):
-        dialog = self._prepare(self._shown(id, "Dialog"))
+        return self._add_dialog(self._prepare(self._shown(id, "Dialog")))
+
+    def _open_common(self, action):
+        return self._add_dialog(self._composed(lambda area: assembling.dialog(self.model, self.fonts, action, area), action))
+
+    def _add_dialog(self, dialog):
         dialog.closed = Signal()
         self.dialogs.append(dialog)
         dialog.focus = self._default(dialog)
@@ -459,45 +498,46 @@ class Player:
         self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
         self._launch(leave())
 
-    def _toast(self, id, texts):
-        toast = self._shown(id, "Toast")
-        known = {element["id"]: element for _, element in elements(toast.document)}
-        for name, value in texts.items():
-            if "text" in known.get(name, ()):
-                toast.values[name] = dict(text=known[name]["text"] | dict(value=value))
-        self._prepare(toast)
-        way = self.project["toast"]
+    def _toast(self, action):
+        slot = action["slot"]
+        way = self.project["toast"]["slots"][str(slot)]
+        if not way["enabled"]:
+            raise Problem("TOAST_SLOT_DISABLED", f"トーストのスロット {slot} は、使わない設定です。", value=slot)
+        toast = self._composed(lambda area: assembling.toast(self.model, self.fonts, slot, action["text"], area), action)
+        same = [other for other in self.toasts if other.action["slot"] == slot]
         if way["overlap"] == "Stack":
             size = self.stage(toast).area
             x, y = dict(Up=(0, 1), Down=(0, -1), Left=(-1, 0), Right=(1, 0))[way["direction"]]
             gap = float(way["spacing"])
-            for other in self.toasts:
+            for other in same:
                 other.shift = other.shift[0] + x * (size[0] + gap), other.shift[1] + y * (size[1] + gap)
-        elif self.toasts:
+        elif same:
             if way["overlap"] == "Queue":
                 self.waiting_toasts.append(toast)
                 return
-            self.waiting_toasts = [toast]
-            current = self.toasts[0]
+            self.waiting_toasts = [other for other in self.waiting_toasts if other.action["slot"] != slot] + [toast]
+            current = same[0]
             if current.phase != "Exit":
-                self.processes = [process for process in self.processes if not process.toast]
-                self._launch(self._end_toast(current), toast=True)
+                self.processes = [process for process in self.processes if process.toast != slot]
+                self._launch(self._end_toast(current), toast=slot)
             return
-        self._launch(self._show_toast(toast), toast=True)
+        self._launch(self._show_toast(toast), toast=slot)
 
     def _show_toast(self, toast):
         self.toasts.append(toast)
         yield self._enter(toast)
         toast.phase = "Shown"
-        yield Quiet(milliseconds(toast.document.data["duration"]))
+        given = toast.action["duration"]
+        yield Quiet(milliseconds(toast.document.data["duration"] if given is None else given))
         yield from self._end_toast(toast)
 
     def _end_toast(self, toast):
         yield self._exit(toast)
         toast.alive = False
         self.toasts.remove(toast)
-        if self.waiting_toasts:
-            yield from self._show_toast(self.waiting_toasts.pop(0))
+        if following := next((other for other in self.waiting_toasts if other.action["slot"] == toast.action["slot"]), None):
+            self.waiting_toasts.remove(following)
+            yield from self._show_toast(following)
 
     # ---- きっかけと動作
 
@@ -534,7 +574,7 @@ class Player:
         for action in actions:
             name = action["action"]
             entry = dict(time=self.now, scene=shown.id, trigger=id, action=name)
-            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "toast", "asset", "name") if action.get(key) is not None}
+            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name") if action.get(key) is not None}
             self.log.append(entry)
             match name:
                 case "GoToScreen":
@@ -558,6 +598,10 @@ class Player:
                     if not any(dialog.id == action["dialog"] for dialog in self.dialogs):
                         result = yield from self._opened(self._open_dialog(action["dialog"]))
                         yield from self._run(shown, id, action["results"].get(result, ()), choices)
+                case "OpenCommonDialog":
+                    if not any(dialog.common for dialog in self.dialogs):
+                        result = yield from self._opened(self._open_common(action))
+                        yield from self._run(shown, id, action["results"].get(result, ()), choices)
                 case "CloseDialog":
                     self._kill(lambda process: process.level is not shown)
                     self._close_dialogs([shown], action["result"])
@@ -568,7 +612,7 @@ class Player:
                         self._close_dialogs(list(self.dialogs))
                     raise _End
                 case "ShowToast":
-                    self._toast(action["toast"], action["text"])
+                    self._toast(action)
                 case "PlaySe":
                     self.play(action["asset"], action["volume"])
                 case "Branch":
@@ -810,6 +854,9 @@ class Player:
 
     def _activate(self, shown, node, key):
         """部品を決定する。"""
+        if shown.common:
+            self._press_common(shown, int(node.key.removeprefix("Button")))
+            return "Accepted"
         kind, element = node.element["type"], node.element
         if kind == "ListView":
             item = self._target(self.stage(shown), key)
@@ -901,7 +948,7 @@ class Player:
         for shown in self.scope()[::-1]:
             for node in list(self.stage(shown).walk())[::-1]:
                 kind = node.element["type"]
-                solid = kind in ("Panel", "ScrollArea") and (node.look["image"] or not node.look["background"].startswith("#00"))
+                solid = kind in ("Panel", "ScrollArea") and (shown.common or node.look["image"] or not node.look["background"].startswith("#00"))
                 if (kind not in OPERABLE and not solid) or focusing.in_list(node) or not self._holds(node, point):
                     continue
                 key = node.key
@@ -1071,12 +1118,45 @@ class Player:
         return "Accepted" if moved else "Unused"
 
     def _cancel(self, dialog):
-        """cancelResult でダイアログを閉じる。"""
+        """cancelResult でダイアログを閉じる。汎用ダイアログでは、外側を押したときだけ使う。"""
         result = dialog.document.data["cancelResult"]
         if result is None:
             return False
         self.play(self.project["se"]["cancel"])
         self.queue.append((dialog, None, [dict(action="CloseDialog", result=result)], []))
+        return True
+
+    # ---- 汎用ダイアログ
+
+    def _press_common(self, dialog, index):
+        """ボタンを押す。戻り値の動作に合わせて、音を鳴らす。"""
+        if index == dialog.action["cancelButton"]:
+            self.play(self.project["se"]["cancel"])
+        else:
+            self._decide(dialog.action["results"].get(str(index), ()))
+        self._interact(dialog, self.stage(dialog).find(f"Button{index}"), "Click")
+
+    def _common(self, dialog, name, switched):
+        """汎用ダイアログへの入力。"""
+        many, now = len(dialog.action["buttons"]), int(dialog.focus[1].removeprefix("Button"))
+        if name == "Submit":
+            self._press_common(dialog, now)
+        elif name in ("Left", "Right") and many > 1:
+            return self._set_position((dialog.id, f"Button{(now + (1 if name == 'Right' else -1)) % many}"))
+        elif name == "Cancel" and (wanted := dialog.action["cancelButton"]) is not None:
+            if wanted != now:
+                self.play(self.project["se"]["cancel"])
+                self._set_position((dialog.id, f"Button{wanted}"), False)
+            elif not switched:
+                self._press_common(dialog, now)
+        elif name in SCROLLS and SCROLLS[name][0] in dialog.lines:
+            part, way = SCROLLS[name]
+            moved = self._scroll_by(dialog, self.stage(dialog).find(part), 0, way * dialog.lines[part])
+            if moved:
+                self.play(self.project["se"]["focus"])
+            return moved
+        else:
+            return False
         return True
 
     # ---- コンソール操作
@@ -1096,8 +1176,8 @@ class Player:
         if not self.operable:
             return "Blocked"
         self.held = dict(name=name, done=False)
-        result = self._console(name)
-        if name in DIRECTIONS and result == "Accepted":
+        result = self._console(name, switched)
+        if (name in DIRECTIONS or self.top and self.top.common and name in SCROLLS) and result == "Accepted":
             self._later(REPEAT_FIRST, self._repeat, self.held)
         self._pump()
         return result
@@ -1118,7 +1198,7 @@ class Player:
                 self._activate(*mark["button"])
         self._pump()
 
-    def _console(self, name):
+    def _console(self, name, switched=False):
         if self.editing:
             shown, key = self.editing
             self.editing = None
@@ -1127,6 +1207,8 @@ class Player:
             return "Accepted"
         if self.popup:
             return self._popup_input(name)
+        if self.top and self.top.common:
+            return "Accepted" if self._common(self.top, name, switched) else "Unused"
         if name in DIRECTIONS and self._move(name):
             return "Accepted"
         if name == "Submit" and (result := self._submit()):
@@ -1150,7 +1232,7 @@ class Player:
         node = self.stage(shown).find(key)
         options = node.element["options"]
         if name in ("Up", "Down"):
-            new = min(max(0, index + (1 if name == "Down" else -1)), len(options) - 1)
+            new = (index + (1 if name == "Down" else -1)) % len(options)
             if new != index:
                 self.popup[2] = new
                 self.play(self.project["se"]["focus"])
@@ -1193,14 +1275,15 @@ class Player:
             focus = self._item(spot, direction)
             if focus is None:
                 target = focusing.move(found, spot, direction, shown.document.data["focus"]["wrap"])
-                focus = self._inside(target)
+                # 外に移る先がなければ、リストの中で繰り返す
+                focus = self._inside(target) or self._item(spot, direction, shown.document.data["focus"]["wrap"])
         if not self._set_position(focus):
             return False
         self._reveal(focus)
         return True
 
-    def _item(self, spot, direction):
-        """リストの中の、次の項目。外へ移るなら None。端で止まるなら、今の項目。"""
+    def _item(self, spot, direction, loop=False):
+        """リストの中の、次の項目。外へ移るなら None。端で止まるなら、今の項目。loop なら、端で外へ移らずに繰り返す。"""
         element = spot.node.element
         if element["type"] != "ListView":
             return None
@@ -1215,7 +1298,7 @@ class Player:
             if not 0 <= new < total:
                 if element["edge"] == "Stop":
                     new = index
-                elif element["edge"] == "Loop":
+                elif loop or element["edge"] == "Loop":
                     column = index % columns
                     new = column if new >= total else min((total - 1) // columns * columns + column, total - 1)
         else:
@@ -1231,9 +1314,8 @@ class Player:
             chosen = next((node for node in tabs if node.element["selected"]), None) or (tabs[0] if tabs else None)
             if chosen:
                 group = [node for node in tabs if node.element["group"] == chosen.element["group"] and (node.enabled or node is chosen)]
-                index = group.index(chosen) + (move if chosen.element["selected"] else 0)
-                if 0 <= index < len(group):
-                    target = group[index]
+                target = group[(group.index(chosen) + (move if chosen.element["selected"] else 0)) % len(group)]
+                if target is not chosen or not chosen.element["selected"]:
                     if self.position and any(self.position == (shown.id, node.key) for node in group):
                         self._set_position((shown.id, target.key), False)
                     self._activate(shown, target, target.key)
@@ -1294,4 +1376,6 @@ class Player:
             view = next((view for view in views[::-1] if view.stage.document.id == cursor[0]), None)
             node = view and self._target(view.stage, cursor[1])
         point = self.mouse if self.project["cursor"]["hover"] == "Pointer" and self.hover() else None
-        return showing.items(painter, self.area, views, node, point, self.fade())
+        # 目立つように、濃さを 1、0.5、1 と繰り返す。描き直しを減らすため、段階に分ける
+        beat = round((0.75 + 0.25 * math.cos(2 * math.pi * (self.now % BEAT) / BEAT)) * 40) / 40
+        return showing.items(painter, self.area, views, node, point, self.fade(), beat)

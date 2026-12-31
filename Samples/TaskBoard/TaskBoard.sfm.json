@@ -7,5 +7,48 @@
 	"startScreen": "Loading",
 	"font": { "asset": "DefaultFont", "size": 18 },
 	"fade": { "color": "#FFF2F4F8", "out": 0.1, "in": 0.1 },
-	"toast": { "overlap": "Stack", "direction": "Up", "spacing": 8 }
+	"toast": {
+		"slots": {
+			"0": {
+				"name": "お知らせ",
+				"anchor": [1, 0],
+				"pivot": [1, 0],
+				"position": [-24, 24],
+				"minWidth": 320,
+				"maxWidth": 480,
+				"padding": [16, 15, 16, 15],
+				"align": "Left",
+				"style": "Notice",
+				"tweens": {
+					"enter": [
+						{ "property": "position", "offset": [80, 0], "duration": 0.2, "ease": "OutCubic" },
+						{ "property": "opacity", "value": 0, "duration": 0.2 }
+					],
+					"exit": [ { "property": "opacity", "value": 0, "duration": 0.2 } ]
+				},
+				"duration": 2.5,
+				"overlap": "Stack",
+				"direction": "Up",
+				"spacing": 8
+			}
+		}
+	},
+	"commonDialog": {
+		"minWidth": 440,
+		"maxWidth": 560,
+		"padding": [24, 24, 24, 24],
+		"titleSpacing": 16,
+		"buttonsSpacing": 32,
+		"style": "Card",
+		"tweens": {
+			"enter": [
+				{ "property": "opacity", "value": 0, "duration": 0.12 },
+				{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
+			],
+			"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+		},
+		"title": { "size": 24, "color": "#FF20242C" },
+		"message": { "color": "#FF20242C", "lineSpacing": 4 },
+		"button": { "style": "Plain", "height": 40, "minWidth": 120, "maxWidth": 240, "spacing": 16 }
+	}
 }

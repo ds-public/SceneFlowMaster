@@ -8,7 +8,130 @@
 	"font": { "asset": "DefaultFont", "size": 12 },
 	"fade": { "enabled": true, "color": "#FF000000", "out": 0.2, "hold": 0.05, "in": 0.2, "overlapTween": false },
 	"se": { "focus": "Cursor", "submit": "Decide", "cancel": "Cancel", "disabled": "Buzzer" },
-	"toast": { "overlap": "Queue", "direction": "Down", "spacing": 4 },
+	"toast": {
+		"slots": {
+			"0": {
+				"enabled": true,
+				"name": "お知らせ",
+				"anchor": [0.5, 1],
+				"pivot": [0.5, 1],
+				"position": [0, -8],
+				"minWidth": 208,
+				"maxWidth": 320,
+				"padding": [8, 5, 8, 5],
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"lineSpacing": 0,
+				"style": "Window",
+				"tweens": {
+					"enter": [ { "property": "position", "offset": [0, 32], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ],
+					"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]
+				},
+				"duration": 1.5,
+				"overlap": "Queue",
+				"direction": "Down",
+				"spacing": 4
+			},
+			"1": {
+				"enabled": false,
+				"name": "",
+				"anchor": [0.5, 0],
+				"pivot": [0.5, 0],
+				"position": [0, 8],
+				"minWidth": 0,
+				"maxWidth": null,
+				"padding": [8, 4, 8, 4],
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"lineSpacing": 0,
+				"style": null,
+				"tweens": {
+					"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ],
+					"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ]
+				},
+				"duration": 2,
+				"overlap": "Queue",
+				"direction": "Down",
+				"spacing": 4
+			},
+			"2": {
+				"enabled": false,
+				"name": "",
+				"anchor": [1, 1],
+				"pivot": [1, 1],
+				"position": [-8, -8],
+				"minWidth": 0,
+				"maxWidth": null,
+				"padding": [8, 4, 8, 4],
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"lineSpacing": 0,
+				"style": null,
+				"tweens": {
+					"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ],
+					"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ]
+				},
+				"duration": 2,
+				"overlap": "Queue",
+				"direction": "Down",
+				"spacing": 4
+			},
+			"3": {
+				"enabled": false,
+				"name": "",
+				"anchor": [1, 0],
+				"pivot": [1, 0],
+				"position": [-8, 8],
+				"minWidth": 0,
+				"maxWidth": null,
+				"padding": [8, 4, 8, 4],
+				"font": null,
+				"size": null,
+				"align": "Center",
+				"lineSpacing": 0,
+				"style": null,
+				"tweens": {
+					"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ],
+					"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.15, "ease": "Linear" } ]
+				},
+				"duration": 2,
+				"overlap": "Queue",
+				"direction": "Down",
+				"spacing": 4
+			}
+		}
+	},
+	"commonDialog": {
+		"minWidth": 256,
+		"maxWidth": 320,
+		"maxHeight": null,
+		"padding": [16, 16, 16, 24],
+		"titleSpacing": 8,
+		"buttonsSpacing": 24,
+		"style": "Window",
+		"tweens": {
+			"enter": [
+				{ "property": "opacity", "value": 0, "delay": 0, "duration": 0.12, "ease": "Linear" },
+				{ "property": "scale", "value": [0.9, 0.9], "delay": 0, "duration": 0.15, "ease": "OutCubic" }
+			],
+			"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
+		},
+		"title": { "font": null, "size": null, "color": "#FFFFFFFF", "lineSpacing": 0 },
+		"message": { "font": null, "size": null, "color": "#FFFFFFFF", "lineSpacing": 0 },
+		"button": {
+			"style": "Button",
+			"height": 24,
+			"minWidth": 80,
+			"maxWidth": 160,
+			"padding": [8, 4, 8, 4],
+			"spacing": 16,
+			"font": null,
+			"size": null
+		}
+	},
 	"cursor": {
 		"hover": "Focus",
 		"pointer": { "image": null, "hotspot": [0, 1] },
@@ -30,6 +153,8 @@
 		"Right": { "name": "右", "keys": ["Right", "D"], "buttons": ["DPadRight", "LeftStickRight"] },
 		"TabPrevious": { "name": "前のタブ", "keys": ["Q"], "buttons": ["LeftShoulder"] },
 		"TabNext": { "name": "次のタブ", "keys": ["E"], "buttons": ["RightShoulder"] },
+		"ScrollUp": { "name": "文を上へ送る", "keys": ["PageUp"], "buttons": ["LeftShoulder"] },
+		"ScrollDown": { "name": "文を下へ送る", "keys": ["PageDown"], "buttons": ["RightShoulder"] },
 		"Menu": { "name": "メニュー", "keys": ["Tab"], "buttons": ["Start"] }
 	}
 }

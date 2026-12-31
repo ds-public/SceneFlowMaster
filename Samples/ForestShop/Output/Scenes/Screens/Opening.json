@@ -7,7 +7,7 @@
 	"bgm": { "mode": "Keep", "asset": null, "restart": false, "fade": 0, "volume": 1 },
 	"layouts": [],
 	"tweens": { "enter": [], "exit": [] },
-	"focus": { "initial": null, "wrap": false, "remember": true },
+	"focus": { "initial": null, "wrap": true, "remember": true },
 	"triggers": [
 		{
 			"id": "Opening_End",

@@ -12,7 +12,7 @@ from .tips import Dialog
 from .widgets import plain
 
 ROLE = Qt.ItemDataRole.UserRole
-LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", toast="トースト", component="再利用する部品", style="スタイル",
+LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", component="再利用する部品", style="スタイル",
               asset="素材", input="入力")
 LABELS["tween-preset"] = "登録した Tween"
 

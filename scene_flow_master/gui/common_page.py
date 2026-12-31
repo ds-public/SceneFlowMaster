@@ -1,6 +1,5 @@
 """共通設定の画面。documents/05-GuiSpecification.md 第 9 章。"""
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QScrollArea, QSplitter, QVBoxLayout, QWidget
 
@@ -8,14 +7,12 @@ from ..application import library
 from ..core.problem import Problem
 from . import theme
 from .compositor import converted
-from .desk import Desk
-from .element_panel import Section
-from .fields import Check, Choice, Line, Maybe, Memo, Real, Several, Tint
+from .fields import Choice, Line, Maybe, Memo, Real, Several, Tint
 from .flow_inspector import button, line
 from .input_panel import InputPanel
-from .schema_fields import choices, put
+from .schema_fields import choices
+from .setting_desk import SettingDesk
 from .style_page import draw_sample
-from .tips import attach
 from .widgets import panel
 
 MODES = (("Fixed", "解像度固定（ゲーム向け）"), ("Variable", "解像度可変（ツール向け）"))
@@ -42,25 +39,13 @@ class CursorView(QWidget):
         draw_sample(painter, self.rect().toRectF().adjusted(6, 6, -6, -6), self.image, "#FF2A3038")
 
 
-class CommonPage(Desk):
+class CommonPage(SettingDesk):
     def __init__(self, host):
         super().__init__(host)
-        self.closed, self.key, self.fields, self.loaders = set(), None, {}, []
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         whole = QSplitter(childrenCollapsible=False)
-        left, room = panel("共通設定")
-        self.scroll = QScrollArea(widgetResizable=True)
-        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        inner = QWidget(objectName="group")
-        self.room = QVBoxLayout(inner)
-        self.room.setContentsMargins(0, 0, 8, 0)
-        self.body = QWidget(objectName="group")
-        self.room.addWidget(self.body)
-        self.room.addStretch(1)
-        self.scroll.setWidget(inner)
-        room.addWidget(self.scroll, 1)
-        whole.addWidget(left)
+        whole.addWidget(self.build_settings("共通設定")[0])
         right, room = panel("入力の割り当て")
         self.inputs = InputPanel(self)
         scroll = QScrollArea(widgetResizable=True)
@@ -70,10 +55,6 @@ class CommonPage(Desk):
         whole.addWidget(right)
         whole.setSizes([620, 620])
         column.addWidget(whole)
-
-    @property
-    def data(self):
-        return self.model.project.data
 
     # ---- 内容
 
@@ -86,8 +67,7 @@ class CommonPage(Desk):
         if key != self.key:
             self.key = key
             self.rebuild()
-        for loader in self.loaders:
-            loader(self.data)
+        self.load()
         variable = self.data["resolution"]["mode"] == "Variable"
         self.fields["resolution.minSize"].setEnabled(variable)
         self.fields["snap.size"].setEnabled(self.data["snap"]["mode"] == "Grid")
@@ -117,50 +97,9 @@ class CommonPage(Desk):
         except Problem:
             self.cursor_view.show_image(None)
 
-    def add(self, name, label, widget, get=None):
-        """name は、データの場所。get がなければ、その場所の値を示す。"""
-        def found(data):
-            for part in name.split("."):
-                data = data.get(part)
-            return data
-        self.section.form.add(name, label, widget)
-        self.fields[name] = widget
-        self.loaders.append(lambda data: put(widget, (get or found)(data)))
-        return widget
-
-    def set(self, name, value, label, merge=False):
-        """name の場所の値を変える。merge なら、続けて変えたときに 1 つの操作にまとめる。"""
-        for part in reversed(name.split(".")):
-            value = {part: value}
-        return self.apply([dict(op="SetProject", values=value)], label, name if merge else None)
-
-    def real(self, name, label, words, tip, low=0, high=600, step=0.05, suffix=" 秒"):
-        return self.add(name, label, Real(low, high, 0, lambda value: self.set(name, value, words, True), step, tip, suffix))
-
-    def several(self, name, label, words, tip, marks, low, high, step=1):
-        return self.add(name, label, Several(marks, [0] * len(marks), lambda values: self.set(name, values, words, True), low, high, step, tip))
-
-    def check(self, name, text, words, tip):
-        return self.add(name, "", Check(text, False, lambda on: self.set(name, on, words), tip))
-
-    def choose(self, name, label, words, tip, options):
-        return self.add(name, label, Choice(options, options[0][0], lambda value: self.set(name, value, words), tip))
-
-    def rebuild(self):
-        old, self.body = self.body, QWidget(objectName="group")
-        column = QVBoxLayout(self.body)
-        column.setContentsMargins(0, 0, 0, 0)
-        self.fields, self.loaders = {}, []
-        for title, build in (("プロジェクト", self.build_project), ("解像度とスナップ", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
-                             ("共通の SE", self.build_se), ("トースト", self.build_toast), ("カーソル", self.build_cursor)):
-            self.section = Section(title, self.closed)
-            build()
-            column.addWidget(self.section)
-        self.room.replaceWidget(old, self.body)
-        self.body.show()
-        old.hide()
-        old.deleteLater()
-        attach(self.body)
+    def groups(self):
+        return (("プロジェクト", self.build_project), ("解像度とスナップ", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
+                ("共通の SE", self.build_se), ("カーソル", self.build_cursor))
 
     def build_project(self):
         self.add("name", "表示名", Line("", lambda value: self.set("name", value, "プロジェクトの表示名を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))
@@ -238,12 +177,6 @@ class CommonPage(Desk):
     def play(self, name):
         self.host.guard(lambda: self.host.audition.play(self.data["se"][name]))
 
-    def build_toast(self):
-        self.choose("toast.overlap", "重なったとき", "トーストの扱いを変える", "表示している間に、次のトーストを表示するときの扱いです",
-                    [("Queue", "前のものが消えるまで待つ"), ("Replace", "前のものと入れ替える"), ("Stack", "並べて表示する")])
-        self.choose("toast.direction", "並べる向き", "トーストの扱いを変える", "並べて表示するときに、前のものを送る向きです", [("Up", "上"), ("Down", "下"), ("Left", "左"), ("Right", "右")])
-        self.real("toast.spacing", "間隔", "トーストの扱いを変える", "並べて表示するときの間隔です", -1000, 1000, 1, "")
-
     def build_cursor(self):
         images = choices(self.model, "asset:Image", "なし")
         self.choose("cursor.hover", "マウスを重ねたとき", "カーソルの設定を変える", "マウスを部品に重ねたときに、コンソール操作のカーソルも移すかどうかです",
@@ -265,16 +198,5 @@ class CommonPage(Desk):
         """データの場所の欄を示す。"""
         if path.startswith("inputs."):
             self.inputs.select(path.split(".")[1])
-            return
-        parts = path.partition("[")[0].split(".")
-        for size in range(len(parts), 0, -1):
-            field = self.fields.get(".".join(parts[:size]))
-            if field is None:
-                field = next((self.fields[name] for name in self.fields if name.startswith(".".join(parts[:size]) + ".")), None)
-            if field is not None:
-                for section in self.body.findChildren(Section):
-                    if section.isAncestorOf(field) and section.title in self.closed:
-                        section.switch()
-                self.scroll.ensureWidgetVisible(field)
-                field.setFocus(Qt.FocusReason.OtherFocusReason)
-                return
+        else:
+            super().show_place(path)

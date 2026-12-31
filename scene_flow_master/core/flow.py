@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from .model import elements
 from .structure import branches, starts
 
-MOVES = {"GoToScreen": "screen", "OpenLayout": "layout", "CloseLayout": "layout", "OpenDialog": "dialog", "ShowToast": "toast",
+MOVES = {"GoToScreen": "screen", "OpenLayout": "layout", "CloseLayout": "layout", "OpenDialog": "dialog", "OpenCommonDialog": None,
          "GoBack": None, "CloseDialog": None, "CloseAllDialogs": None, "Quit": None}
-OPENS = {"OpenLayout", "OpenDialog", "ShowToast"}
+OPENS = {"OpenLayout", "OpenDialog"}
+RESULTS = dict(Branch="Branch", OpenDialog="DialogResult", OpenCommonDialog="CommonDialogResult")
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ def _moves(actions, conditions=()):
     for item in actions:
         if item["action"] in MOVES:
             yield conditions, item
-        kind = "Branch" if item["action"] == "Branch" else "DialogResult"
+        kind = RESULTS.get(item["action"])
         for spot, inner in branches(item):
             name = item["cases"][spot[1]]["name"] if kind == "Branch" else spot[1]
             yield from _moves(inner, (*conditions, (kind, name)))

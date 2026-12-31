@@ -6430,6 +6430,153 @@
 				"action"
 			]
 		},
+		"Action_OpenCommonDialog": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "OpenCommonDialog"
+				},
+				"title": {
+					"type": [
+						"object",
+						"null"
+					],
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"key": {
+							"type": [
+								"string",
+								"null"
+							],
+							"maxLength": 100,
+							"minLength": 1
+						},
+						"align": {
+							"type": "string",
+							"enum": [
+								"Left",
+								"Center",
+								"Right"
+							]
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"text",
+						"key",
+						"align"
+					]
+				},
+				"message": {
+					"type": "object",
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"key": {
+							"type": [
+								"string",
+								"null"
+							],
+							"maxLength": 100,
+							"minLength": 1
+						},
+						"align": {
+							"type": "string",
+							"enum": [
+								"Left",
+								"Center",
+								"Right"
+							]
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"text",
+						"key",
+						"align"
+					]
+				},
+				"buttons": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string"
+							},
+							"key": {
+								"type": [
+									"string",
+									"null"
+								],
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
+						"additionalProperties": false,
+						"required": [
+							"text",
+							"key"
+						]
+					},
+					"minItems": 1
+				},
+				"buttonAlign": {
+					"type": "string",
+					"enum": [
+						"Left",
+						"Center",
+						"Right"
+					]
+				},
+				"initialButton": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"cancelButton": {
+					"type": [
+						"integer",
+						"null"
+					],
+					"minimum": 0
+				},
+				"closeOnBackdrop": {
+					"type": "boolean"
+				},
+				"backdrop": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"results": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^(-1|0|[1-9][0-9]*)(?![\\s\\S])"
+					},
+					"additionalProperties": {
+						"$ref": "#/$defs/Actions"
+					}
+				}
+			},
+			"additionalProperties": false,
+			"required": [
+				"action",
+				"title",
+				"message",
+				"buttons",
+				"buttonAlign",
+				"initialButton",
+				"cancelButton",
+				"closeOnBackdrop",
+				"backdrop",
+				"results"
+			]
+		},
 		"Action_ShowToast": {
 			"type": "object",
 			"properties": {
@@ -6437,29 +6584,38 @@
 					"type": "string",
 					"const": "ShowToast"
 				},
-				"toast": {
-					"type": "string",
-					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
-					"x-id": true,
-					"x-ref": "toast"
-				},
 				"text": {
-					"type": "object",
-					"propertyNames": {
-						"type": "string",
-						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
-						"x-id": true
-					},
-					"additionalProperties": {
-						"type": "string"
-					}
+					"type": "string"
+				},
+				"key": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1
+				},
+				"slot": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 3
+				},
+				"duration": {
+					"type": [
+						"number",
+						"null"
+					],
+					"minimum": 0,
+					"x-decimals": 3
 				}
 			},
 			"additionalProperties": false,
 			"required": [
 				"action",
-				"toast",
-				"text"
+				"text",
+				"key",
+				"slot",
+				"duration"
 			]
 		},
 		"Action_PlaySe": {
@@ -6595,6 +6751,9 @@
 						"$ref": "#/$defs/Action_CloseAllDialogs"
 					},
 					{
+						"$ref": "#/$defs/Action_OpenCommonDialog"
+					},
+					{
 						"$ref": "#/$defs/Action_ShowToast"
 					},
 					{
@@ -6619,6 +6778,7 @@
 					"OpenDialog",
 					"CloseDialog",
 					"CloseAllDialogs",
+					"OpenCommonDialog",
 					"ShowToast",
 					"PlaySe",
 					"Branch",

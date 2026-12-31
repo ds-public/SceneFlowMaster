@@ -11,6 +11,8 @@ from ..adapters import json_io, work
 from ..adapters.project import find_project
 from ..application import deploying, drawing_flow, importing, queries, recovering, rendering, saving, simulating
 from ..application.operations import OPERATIONS
+from ..core import assembling, structure
+from ..core.forms import joined
 from ..core.looks import STATES
 from ..core.problem import Problem, Problems
 
@@ -147,7 +149,7 @@ def simulate(project, args, warnings):
 
 
 def render(project, args, warnings):
-    scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.toasts, args.screen,
+    scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.screen,
                                 args.phase, args.time)
     focus = scenery.add_state(args.focus, "Focused") if args.focus else None
     hover = scenery.add_state(args.hover, "Hover") if args.hover else None
@@ -158,11 +160,34 @@ def render(project, args, warnings):
         if state not in STATES or not name:
             raise Problem("INVALID_ARGUMENT", f"--state は、部品=状態 と指定してください。状態は {'、'.join(STATES)} です。", value=item)
         scenery.add_state(name, state)
-    image = scenery.image(focus, hover, args.guides)
+    return saved(scenery.image(focus, hover, args.guides), args) | dict(scenes=[document.id for document in scenery.documents])
+
+
+def saved(image, args):
+    """拡大して書き、結果を返す。"""
     if args.zoom > 1:
         image = image.resize((image.width * args.zoom, image.height * args.zoom), 0)
-    path = rendering.save(image, args.output)
-    return dict(output=str(path), size=list(image.size), scenes=[document.id for document in scenery.documents])
+    return dict(output=str(rendering.save(image, args.output)), size=list(image.size))
+
+
+def render_toast(project, args, warnings):
+    size = rendering.area(project.model, args.size)
+    made = rendering.toast(project, args.slot, args.text, size)
+    return saved(rendering.composed(project, made, size), args) | dict(toastSize=list(made.size))
+
+
+def render_common_dialog(project, args, warnings):
+    size, found = rendering.area(project.model, args.size), []
+    action = json_io.action(read_input(args.input), "OpenCommonDialog", found.append)
+    if not found:
+        found += structure.common_dialog(assembling.filled_action(project.model, action), (), None,
+                                         lambda code, message, path, element, value: Problem(code, message, path=joined(path), value=value))
+    if found:
+        raise Problems(found)
+    made = rendering.common_dialog(project, action, size)
+    if made.over:
+        raise Problems([Problem("COMMON_DIALOG_OVERFLOW", f"汎用ダイアログの{reason}") for reason in made.over])
+    return saved(rendering.composed(project, made, size), args) | dict(dialogSize=list(made.size))
 
 
 def deploy(args, warnings):
@@ -186,6 +211,8 @@ PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PA
 KIND = argument("kind", "種別", choices=list(queries.KINDS), metavar="種別")
 ID = argument("id", "ID", metavar="ID")
 SIZE = argument("--size", "仮想画面の広さ。解像度可変だけで変えられる", type=size, metavar="WxH")
+OUTPUT = argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE")
+ZOOM = argument("--zoom", "1〜4 の倍率", type=int, choices=[1, 2, 3, 4], default=1, metavar="N")
 TOKEN = argument("--id", "autosaves で示される ID", required=True, metavar="ID")
 DRY_RUN = argument("--dry-run", "検証と結果の計算だけを行い、書き込まない", action="store_true")
 CHANGE = (PROJECT, DRY_RUN, argument("--confirm", "確認が必要な影響を承認する", action="store_true"),
@@ -231,11 +258,9 @@ COMMANDS = {
                      (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE)),
     "render": Command("シーンの PNG を作る", reads(render), "シーン --output FILE", (
         PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
-        argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE"),
-        argument("--zoom", "1〜4 の倍率", type=int, choices=[1, 2, 3, 4], default=1, metavar="N"),
+        OUTPUT, ZOOM,
         argument("--layouts", "重ねるレイアウト。省くと、最初から表示するもの", type=names, metavar="ID,..."),
         argument("--dialogs", "重ねるダイアログ", type=names, metavar="ID,..."),
-        argument("--toasts", "重ねるトースト", type=names, metavar="ID,..."),
         argument("--screen", "レイアウトなどの背後に表示するスクリーン", metavar="ID"),
         argument("--focus", "カーソルを合わせる部品", metavar="部品"), argument("--hover", "マウスを重ねる部品", metavar="部品"),
         argument("--press", "押している部品", metavar="部品"),
@@ -243,8 +268,13 @@ COMMANDS = {
         argument("--phase", "登場、表示中、退場のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
         argument("--time", "登場か退場を始めてからの秒数", type=seconds, default=0, metavar="秒"),
         argument("--guides", "部品の枠と ID、グリッドを重ねる", action="store_true"))),
+    "render-toast": Command("トーストの PNG を作る", reads(render_toast), "--slot N --text 文 --output FILE", (
+        PROJECT, argument("--slot", "スロットの番号", type=int, choices=range(4), required=True, metavar="N"),
+        argument("--text", "表示する文", required=True, metavar="文"), SIZE, OUTPUT, ZOOM)),
+    "render-common-dialog": Command("汎用ダイアログの PNG を作る", reads(render_common_dialog), "--input FILE --output FILE", (
+        PROJECT, argument("--input", "OpenCommonDialog の動作の JSON。- は標準入力", required=True, metavar="FILE"), SIZE, OUTPUT, ZOOM)),
     "render-flow": Command("遷移図の PNG を作る", reads(render_flow), "--output FILE", (
-        PROJECT, argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE"))),
+        PROJECT, OUTPUT)),
     "deploy": Command("指示書を Output/ に出力する", deploy, "[--verify]", (
         *CHANGE, argument("--verify", "指示書だけから描いた画像を、制作データから描いた画像と比べる", action="store_true"))),
     "simulate": Command("手順のとおりにプレビューを進める", reads(simulate), "--input FILE [--output-dir DIR]", (

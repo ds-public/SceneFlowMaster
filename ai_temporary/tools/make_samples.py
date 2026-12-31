@@ -201,12 +201,13 @@ def make_game(place, folder):
         button("No", center(48, -24, 80, 24), "いいえ", [dict(action="CloseDialog", result="No")])]
     results = dict(results=[dict(id="Yes", name="はい"), dict(id="No", name="いいえ")], cancelResult="No", tweens=SHOW)
     window = lambda id, w, h, y=0: dict(id=id, type="Panel", style="Window", rect=center(0, y, w, h))
-    toast = lambda text: dict(action="ShowToast", toast="Message", text={"Text": text})
+    toast = lambda text: dict(action="ShowToast", text=text)
     operations = [
         dict(op="SetProject", values=dict(
             memo="森の中の小さなお店で、旅の道具を買うゲームの見本です。キーボードとゲームパッドで遊ぶ人を主に考えています。",
             se=dict(focus="Cursor", submit="Decide", cancel="Cancel", disabled="Buzzer"), fade=dict(out=0.2, hold=0.05) | {"in": 0.2},
             cursor=dict(hover="Focus", focus=dict(image="Hand", anchor=[0, 0.5], pivot=[1, 0.5], offset=[4, 0])))),
+        # スタイルを作った後に、トーストと汎用ダイアログの見た目を決める
         dict(op="SetStyle", id="Window", values=dict(name="窓", states=dict(Normal=dict(image="Window")))),
         dict(op="SetStyle", id="Button", values=dict(name="ボタン", stateDuration=0.05, states=dict(
             Normal=dict(image="ButtonFrame", tint="#FF4A7A62", textColor=WHITE), Hover=dict(tint="#FF62A07E"),
@@ -230,11 +231,13 @@ def make_game(place, folder):
                     label("Price", rect(128, 0, 56, 24), "0 G", align="Right")]),
             properties={"icon": dict(element="Icon", path="image", valueType="Image"), "name": dict(element="Name", path="text.value", valueType="Text"),
                         "price": dict(element="Price", path="text.value", valueType="Integer", format="{value} G")})),
+        dict(op="SetProject", values=dict(
+            toast=dict(slots={"0": dict(name="お知らせ", style="Window", minWidth=208, maxWidth=320, padding=[8, 5, 8, 5], duration=1.5,
+                                        tweens=dict(enter=[tween("position", [0, 32])], exit=[tween("opacity", 0)]))}),
+            commonDialog=dict(style="Window", minWidth=256, maxWidth=320, padding=[16, 16, 16, 24], buttonsSpacing=24, tweens=SHOW,
+                              button=dict(style="Button", minWidth=80, spacing=16)))),
         # 先にシーンだけを作り、互いに参照できるようにする
-        scene("Toast", "Message", name="お知らせ", duration=1.5, rect=corner(0, -8, 208, 24, [0.5, 1]),
-              tweens=dict(enter=[tween("position", [0, 32])], exit=[tween("opacity", 0)])),
         scene("Dialog", "ConfirmBuy", name="購入の確認", **results),
-        scene("Dialog", "ConfirmQuit", name="終了の確認", **results),
         scene("Layout", "Footer", name="下の操作の説明", memo="ほとんどの画面で共有する。戻る先は、スクリーンごとに変わる", order=10,
               tweens=dict(enter=[tween("position", [0, -24])], exit=[tween("position", [0, -24])])),
         scene("Layout", "SettingSound", name="音の設定", group="Setting"),
@@ -256,7 +259,9 @@ def make_game(place, folder):
                 dict(action="RuntimeCall", name="LoadGame", memo="最後に保存したデータを読み込む"), go("Shop", history="Clear")]),
             dict(name="セーブデータなし", actions=[toast("セーブデータがありません")])])]),
         button("Setting", rect(0, 0, 128, 24), "せってい", [go("Setting")]),
-        button("Quit", rect(0, 0, 128, 24), "おわる", [dict(action="OpenDialog", dialog="ConfirmQuit", results={"Yes": [dict(action="Quit")]})])]
+        button("Quit", rect(0, 0, 128, 24), "おわる", [dict(
+            action="OpenCommonDialog", message=dict(text="ゲームを終わりますか？"), buttons=[dict(text="はい"), dict(text="いいえ")], initialButton=1, cancelButton=1,
+            results={"0": [dict(action="Quit")]})])]
     operations += add(
         "Title", dict(id="Back", type="Image", image="Forest", rect=inside(0, 0, 0, 0), name="背景"),
         label("Logo", rect(72, 24, 240, 48), "森のお店", size=36, align="Center", styleOverrides=color("#FFFFF4C8"),
@@ -323,10 +328,7 @@ def make_game(place, folder):
              data=info("setting.vibration", "Boolean", True)))
     operations += add("ConfirmBuy", window("Window", 256, 104), label("Question", center(0, 20, 224, 32), "", align="Center", data=info(
         "shop.selected.question", "Text", "傷薬を 50 G で買いますか？", "選んだ品の名前と値段を入れる")), *yes_no)
-    operations += add("ConfirmQuit", window("Window", 256, 104), label("Question", center(0, 20, 224, 32), "ゲームを終わりますか？", align="Center"), *yes_no)
-    operations += [dict(op="SetScene", id=id, values=dict(focus=dict(initial="No" if id == "ConfirmQuit" else "Yes"))) for id in ("ConfirmBuy", "ConfirmQuit")]
-    operations += add("Message", dict(id="Back", type="Panel", style="Window", rect=inside(0, 0, 0, 0)),
-                      label("Text", inside(8, 0, 8, 0), "お知らせ", align="Center"))
+    operations += [dict(op="SetScene", id="ConfirmBuy", values=dict(focus=dict(initial="Yes")))]
     operations.append(dict(op="ArrangeNodes"))
     apply(project, folder, operations, "見本の画面を作る")
     return project
@@ -344,14 +346,14 @@ def make_tool(place, folder):
     run("import", folder / "AppIcon.png", "--kind", "image", "--project", project)
     text, quiet, accent = "#FF20242C", "#FF6A7280", "#FF3D7BF0"
     close = lambda id, x, y, value, result, style="Plain": button(id, corner(x, y, 120, 40, [1, 0]), value, [dict(action="CloseDialog", result=result)], style)
-    saved = lambda value: dict(action="ShowToast", toast="Notice", text={"Text": value})
+    saved = lambda value: dict(action="ShowToast", text=value)
     field = lambda kind, id, y, **more: dict(id=id, type=kind, style="Field", rect=across(y, 40, 160, 24), **more)
     name = lambda id, y, value: label(id, rect(24, y, 128, 40), value, styleOverrides=color(quiet))
     panel = dict(Normal=dict(background=WHITE, cornerRadius=12))
     operations = [
         dict(op="SetProject", values=dict(
             memo="1 人で使う、作業の一覧のツールの見本です。マウスとキーボードで操作し、ウィンドウの広さは自由に変えられます。",
-            font=dict(size=18), fade=dict(color="#FFF2F4F8", out=0.1) | {"in": 0.1}, cursor=dict(hover="Pointer"), toast=dict(overlap="Stack", direction="Up", spacing=8))),
+            font=dict(size=18), fade=dict(color="#FFF2F4F8", out=0.1) | {"in": 0.1}, cursor=dict(hover="Pointer"))),
         dict(op="SetStyle", id="Primary", values=dict(name="主なボタン", stateDuration=0.08, states=dict(
             Normal=dict(background=accent, textColor=WHITE, cornerRadius=8), Hover=dict(background="#FF5A91F5"), Pressed=dict(background="#FF2C62CC"),
             Focused=dict(borderColor=text, borderWidth=2), Disabled=dict(opacity=0.4)))),
@@ -378,8 +380,15 @@ def make_tool(place, folder):
                 label("Limit", corner(-20, 0, 200, 56, [1, 1]), "期限", align="Right", styleOverrides=color(quiet))]), properties={
                     "name": dict(element="Name", path="text.value", valueType="Text"),
                     "limit": dict(element="Limit", path="text.value", valueType="Text", format="期限 {value}")})),
-        scene("Toast", "Notice", name="お知らせ", duration=2.5, rect=corner(-24, 24, 320, 56, [1, 0]),
-              tweens=dict(enter=[tween("position", [80, 0], 0.2), tween("opacity", 0, 0.2, ease="Linear")], exit=[tween("opacity", 0, 0.2, ease="Linear")])),
+        dict(op="SetStyle", id="Notice", values=dict(name="お知らせ", states=dict(Normal=dict(background="#F0252C38", textColor=WHITE, cornerRadius=8)))),
+        dict(op="SetStyle", id="Card", values=dict(name="ダイアログの地", states=panel)),
+        dict(op="SetProject", values=dict(
+            toast=dict(slots={"0": dict(name="お知らせ", anchor=[1, 0], pivot=[1, 0], position=[-24, 24], minWidth=320, maxWidth=480, padding=[16, 15, 16, 15], align="Left",
+                                        style="Notice", duration=2.5, overlap="Stack", direction="Up", spacing=8,
+                                        tweens=dict(enter=[tween("position", [80, 0], 0.2), tween("opacity", 0, 0.2, ease="Linear")], exit=[tween("opacity", 0, 0.2, ease="Linear")]))}),
+            commonDialog=dict(style="Card", minWidth=440, maxWidth=560, padding=[24, 24, 24, 24], titleSpacing=16, buttonsSpacing=32, tweens=SHOW,
+                              title=dict(size=24, color=text), message=dict(color=text, lineSpacing=4),
+                              button=dict(style="Plain", height=40, minWidth=120, maxWidth=240, spacing=16)))),
         scene("Dialog", "EditTask", name="作業の編集", results=[dict(id="Save", name="保存"), dict(id="Delete", name="削除"), dict(id="Cancel", name="やめる")],
               cancelResult="Cancel", tweens=SHOW, memo="新しく作るときと、選んだ作業を直すときの、両方で使う。新しく作るときは、削除を無効にする"),
         scene("Dialog", "ConfirmDelete", name="削除の確認", results=[dict(id="Delete", name="削除する"), dict(id="Cancel", name="やめる")],
@@ -448,8 +457,6 @@ def make_tool(place, folder):
             close("Cancel", -160, 24, "やめる", "Cancel"), close("Delete", -24, 24, "削除する", "Delete", "Danger")]))
     operations += [dict(op="SetScene", id=id, values=dict(focus=dict(initial=first))) for id, first in dict(
         EditTask="TaskName", ConfirmDelete="Cancel", Main="NavTasks").items()]
-    operations += add("Notice", dict(id="Back", type="Panel", rect=inside(0, 0, 0, 0), styleOverrides=dict(Normal=dict(background="#F0252C38", cornerRadius=8))),
-                      label("Text", inside(16, 0, 16, 0), "お知らせ", styleOverrides=color(WHITE)))
     operations.append(dict(op="ArrangeNodes"))
     apply(project, folder, operations, "見本の画面を作る")
     return project

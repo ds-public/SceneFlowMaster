@@ -82,7 +82,8 @@ def auto(found, now, direction, wrap=False):
             key = max(0, start - far) + side * 3, abs(bottom + top - middle), spot.order
             if best is None or key < best[0]:
                 best = key, spot
-        elif wrap and best is None:
+        elif wrap and best is None and end <= near:
+            # 横に並んだだけの部品へは移らない。完全に反対側にあるものだけを候補とする
             key = side, start + end, spot.order
             if wrapped is None or key < wrapped[0]:
                 wrapped = key, spot

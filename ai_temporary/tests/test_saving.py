@@ -11,14 +11,14 @@ import threading
 
 import pytest
 
-from sample import RECT, build, tree
+from sample import build, button, tree
 from scene_flow_master.adapters import handover, history, locking, transactions, work, working
 from scene_flow_master.application import saving
 from scene_flow_master.cli import execute
 from scene_flow_master.core.problem import Problem
 
 TESTS = Path(__file__).parent
-CHANGE = [dict(op="SetScene", id="Title", values=dict(name="変更後")), dict(op="CreateScene", kind="Toast", id="New", values=dict(rect=RECT)),
+CHANGE = [dict(op="SetScene", id="Title", values=dict(name="変更後")), dict(op="CreateScene", kind="Dialog", id="New", values=dict(elements=[button("Shut", [dict(action="CloseDialog")])])),
           dict(op="RenameScene", id="Goods", to="Items"), dict(op="SetStyle", id="Basic", values=dict(name="変更後"))]
 
 
@@ -109,7 +109,7 @@ def test_error_while_saving_restores_everything(root, phase):
     assert tree(root) == before
 
 
-@pytest.mark.parametrize("target", ["Scenes/Screens/Title.json", "Scenes/Screens/Shop.json", "Scenes/Toasts/New.json", "Assets/Se/Decide.wav"])
+@pytest.mark.parametrize("target", ["Scenes/Screens/Title.json", "Scenes/Screens/Shop.json", "Scenes/Dialogs/New.json", "Assets/Se/Decide.wav"])
 def test_external_change_before_saving(root, target):
     """読み込み後に、変える対象かどうかによらず、制作データが変わっていたら保存しない。"""
     def touch(phase):
@@ -169,7 +169,7 @@ def test_dry_run_and_revision(root, file):
     assert call(root, "apply", "--input", file, "--expect-revision", "x")["exitCode"] == 6 and tree(root) == before
     done = call(root, "apply", "--input", file, "--expect-revision", revision)["data"]
     assert done == planned | dict(committed=True) and done["revision"] == call(root, "info")["data"]["revision"]
-    assert done["deletedFiles"] == ["Scenes/Layouts/Goods.json"] and done["createdFiles"] == ["Scenes/Layouts/Items.json", "Scenes/Toasts/New.json"]
+    assert done["deletedFiles"] == ["Scenes/Layouts/Goods.json"] and done["createdFiles"] == ["Scenes/Dialogs/New.json", "Scenes/Layouts/Items.json"]
 
 
 def test_history(root):

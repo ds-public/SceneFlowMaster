@@ -34,7 +34,8 @@
 | 3.1 | `test_drawing.py::test_scene_order_and_backdrop`、`test_player.py::test_dialog_stack` | |
 | 3.2 | `test_player.py::test_tabs_and_layout_group`、`test_player.py::test_kept_layout_stays_and_uses_new_override` | |
 | 3.3 | `test_player.py::test_dialog_stack`、`test_player.py::test_cancel_result`、`test_player.py::test_backdrop_click` | |
-| 3.4 | `test_player.py::test_toast_queue`、`test_player.py::test_toast_replace_and_stack` | |
+| 3.4 | `test_player.py::test_toast_queue`、`test_player.py::test_toast_replace_and_stack`、`test_notice_pages.py::test_every_toast_setting` | |
+| 3.5 | `test_common_dialog.py`、`test_notice_pages.py` | |
 | 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
@@ -65,7 +66,7 @@
 | --- | --- |
 | [データ形式](03-DataFormat.md) | `test_format.py`。文書の中の JSON の例を、すべて照合する |
 | [CLI 仕様](04-CliSpecification.md) | `test_cli.py`、`test_deploy.py::test_every_command_and_operation_is_documented_and_tested` |
-| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_page.py`、`test_desk.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
+| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_containers.py`、`test_scene_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
 | [イージングの計算仕様](06-Easing.md) | `test_player.py::test_easing_matches_table` |
 | [説明書](../Manual/index.html) | `test_manual.py`。リンクと、画面の言葉、コマンドを照合する |
 

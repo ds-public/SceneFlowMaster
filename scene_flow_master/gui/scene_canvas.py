@@ -102,19 +102,17 @@ class SceneCanvas(QWidget):
         self.update()
 
     def node(self, id):
-        """部品の配置。None は、トーストの範囲とする。"""
+        """部品の配置。"""
         if self.easel is None:
             return None
-        if id is None:
-            return self.easel.range
         return next((node for node in self.easel.stage.walk() if node.direct and node.element["id"] == id), None)
 
     def nodes(self):
         return [node for id in self.chosen if (node := self.node(id))]
 
     def targets(self):
-        """つまみと矢印キーで変えるもの。何も選んでいなければ、トーストの範囲とする。"""
-        return self.nodes() or [node for node in (self.node(None),) if node]
+        """つまみと矢印キーで変えるもの。"""
+        return self.nodes()
 
     def choose(self, ids):
         ids = list(dict.fromkeys(ids))
@@ -207,7 +205,7 @@ class SceneCanvas(QWidget):
         node = targets[0]
         if composing.locked(self.easel.stage, node):
             return []
-        growing = node.arranged or composing.is_root(self.easel.stage, node) and node.key is not None
+        growing = node.arranged or composing.is_root(self.easel.stage, node)
         found = [("size", side, self.to_view(layout.apply(node.matrix, [(way + 1) / 2 * size for way, size in zip(side, node.size)])))
                  for side in (GROWING if growing else SIDES)]
         if not growing:
@@ -215,7 +213,7 @@ class SceneCanvas(QWidget):
             bottom = next(spot for _, side, spot in found if side == (0, -1))
             length = distance(top, bottom)
             way = QPointF(0, -1) if length < 1 else (top - bottom) / length
-            found.insert(0, ("turn" if node.key is not None else "carry", None, top + way * STEM))
+            found.insert(0, ("turn", None, top + way * STEM))
         return found
 
     def grip_at(self, spot):
@@ -360,11 +358,8 @@ class SceneCanvas(QWidget):
         if kind == "edge":
             self.stretched.emit(*(round(size + way * move) for size, way, move in zip(drag["area"], drag["side"], (dx, -dy))))
             return
-        if kind == "carry" and "box" not in drag:
-            node = drag["node"]
-            drag |= dict(nodes=[node], box=layout.bounds(node.matrix, node.size), lines=composing.lines(stage, [node]))
         try:
-            if kind in ("move", "carry"):
+            if kind == "move":
                 (dx, dy), self.hits = composing.snapped(drag["box"], (dx, dy), ([], []) if free else drag["lines"], grid, reach)
                 rects = composing.moved(stage, drag["nodes"], dx, dy)
                 text = f"X {dx:+g}　Y {dy:+g}"
@@ -404,8 +399,6 @@ class SceneCanvas(QWidget):
     def shown_node(self, node):
         """ドラッグの途中なら、仮の配置の部品。"""
         if self.drag and self.drag.get("rects"):
-            if node.key is None:
-                return self.preview.range
             return next((found for found in self.preview.stage.walk() if found.key == node.key), node)
         return node
 
@@ -432,9 +425,9 @@ class SceneCanvas(QWidget):
             if drag.get("pick"):
                 self.choose([drag["pick"]])
         elif drag.get("rects"):
-            word = dict(move="動かす", carry="動かす", size="大きさを変える", turn="角度を変える")[kind]
-            names = "、".join(str(id) for id in drag["rects"] if id) or "トーストの範囲"
-            self.placed.emit(drag["rects"], f"{names} を{word}" if kind in ("move", "carry") else f"{names} の{word}", False)
+            word = dict(move="動かす", size="大きさを変える", turn="角度を変える")[kind]
+            names = "、".join(str(id) for id in drag["rects"])
+            self.placed.emit(drag["rects"], f"{names} を{word}" if kind == "move" else f"{names} の{word}", False)
         elif kind == "edge" and self.fitting:
             self.fit()
         self.told.emit("")
@@ -497,7 +490,7 @@ class SceneCanvas(QWidget):
         nodes = composing.outermost(self.targets())
         if not nodes or self.still:
             return
-        stuck = next((node for node in nodes if not composing.movable(self.easel.stage, node) and node.key is not None), None)
+        stuck = next((node for node in nodes if not composing.movable(self.easel.stage, node)), None)
         if stuck:
             self.told.emit(self.why(stuck))
             return
@@ -611,12 +604,11 @@ class SceneCanvas(QWidget):
         targets = self.targets()
         for node in targets:
             shown = self.shown_node(node)
-            style = Qt.PenStyle.SolidLine if self.visible(node) and node.key is not None else Qt.PenStyle.DashLine
-            painter.setPen(QPen(theme.color("weak") if composing.locked(self.easel.stage, node) else chosen, 2 if node.key is not None else 1, style))
+            style = Qt.PenStyle.SolidLine if self.visible(node) else Qt.PenStyle.DashLine
+            painter.setPen(QPen(theme.color("weak") if composing.locked(self.easel.stage, node) else chosen, 2, style))
             painter.drawPolygon(self.outline(shown))
         if len(targets) == 1 and not self.still and not self.arrows:
-            if targets[0].key is not None or self.drag:
-                self._anchors(painter, self.shown_node(targets[0]))
+            self._anchors(painter, self.shown_node(targets[0]))
         if not self.drag:
             self._handles(painter)
         for axis, value in self.hits:
@@ -651,9 +643,6 @@ class SceneCanvas(QWidget):
                 top = next(item[2] for item in grips if item[1] == (0, 1))
                 painter.drawLine(top, spot)
                 painter.drawEllipse(spot, GRIP, GRIP)
-                if kind == "carry":
-                    painter.drawLine(spot - QPointF(GRIP + 3, 0), spot + QPointF(GRIP + 3, 0))
-                    painter.drawLine(spot - QPointF(0, GRIP + 3), spot + QPointF(0, GRIP + 3))
         painter.setPen(QPen(theme.color("accent"), 1))
         painter.setBrush(theme.color("button"))
         for _, spot in self.edges():
@@ -664,7 +653,7 @@ class SceneCanvas(QWidget):
         """アンカーの範囲の四隅と、ピボット。"""
         rect = node.element["rect"]
         painter.setPen(QPen(QColor("#20262E"), 1))
-        if not node.arranged and not (composing.is_root(self.easel.stage, node) and node.key is not None):
+        if not node.arranged and not composing.is_root(self.easel.stage, node):
             matrix, area = node.parent.inner if node.parent else (self.easel.stage.matrix, self.easel.stage.area)
             low, high = ([float(share) * size for share, size in zip(rect[name], area)] for name in ("anchorMin", "anchorMax"))
             painter.setBrush(QColor("#5AB4FF"))

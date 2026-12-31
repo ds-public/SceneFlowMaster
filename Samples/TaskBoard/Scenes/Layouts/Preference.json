@@ -93,7 +93,7 @@
 							"event": "Click",
 							"actions": [
 								{ "action": "RuntimeCall", "name": "ResetSetting", "memo": "設定を既定の値に戻す" },
-								{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "設定を戻しました" } }
+								{ "action": "ShowToast", "text": "設定を戻しました" }
 							]
 						}
 					]

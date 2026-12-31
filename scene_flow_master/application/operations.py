@@ -7,7 +7,7 @@ import copy
 
 from ..adapters import json_io
 from ..core import graph
-from ..core.model import Document, elements
+from ..core.model import SCENE_KINDS, Document, elements, ordered
 from ..core.problem import Problem, Problems
 from . import arranging
 from .editing import FOLDERS, Key, merge
@@ -210,6 +210,10 @@ def rename_scene(edit, item):
     nodes = edit.model.view.data.get("nodes", {})
     if item["id"] in nodes:
         nodes[item["to"]] = nodes.pop(item["id"])
+    if order := edit.model.view.data.get("order"):
+        order[:] = [item["to"] if id == item["id"] else id for id in order]
+    for container in edit.model.view.data.get("containers", ()):
+        container["scenes"] = [item["to"] if id == item["id"] else id for id in container["scenes"]]
 
 
 def _delete_document(edit, table, document, places, label):
@@ -226,6 +230,12 @@ def delete_scene(edit, item):
     document = edit.scene(item["id"])
     _delete_document(edit, edit.model.scenes, document, edit.places({"scene", document.kind.lower()}, document.id), "シーン")
     edit.model.view.data.get("nodes", {}).pop(item["id"], None)
+    if order := edit.model.view.data.get("order"):
+        order[:] = [id for id in order if id != item["id"]]
+    if containers := edit.model.view.data.get("containers"):
+        for container in containers:
+            container["scenes"] = [id for id in container["scenes"] if id != item["id"]]
+        containers[:] = [container for container in containers if container["scenes"]]
 
 
 @operation
@@ -653,8 +663,28 @@ def set_node_position(edit, item):
 
 
 @operation
+def move_scene(edit, item):
+    """一覧での順を変える。順は種類ごとに数え、ほかの種類の順は変えない。"""
+    document = edit.scene(item["id"])
+    names = {kind: [found.id for found in ordered(edit.model, kind)] for kind in SCENE_KINDS}
+    group = names[document.kind]
+    group.remove(document.id)
+    group.insert(item.get("index", len(group)), document.id)
+    edit.model.view.data["order"] = [id for group in names.values() for id in group]
+
+
+@operation
 def arrange_nodes(edit, item):
     edit.model.view.data["nodes"] = {id: dict(position=list(place)) for id, place in graph.arranged(edit.filled()).items()}
+
+
+@operation
+def set_containers(edit, item):
+    edit.model.view.data["containers"] = copy.deepcopy(item["containers"])
+    edit.check(edit.model.view)
+    for container in item["containers"]:
+        for id in container["scenes"]:
+            edit.scene(id)
 
 
 @operation

@@ -92,6 +92,20 @@ def check_part(kind, data, path, report, **place):
     return _report(_validator(kind).evolve(schema=part).iter_errors(value), data, tuple(path), report, place)
 
 
+def action(raw, name, report):
+    """1 つの動作の JSON を読む。問題があれば report に渡し、None を返す。"""
+    try:
+        data = parse(raw)
+    except (ValueError, RecursionError) as exc:
+        report(Problem("INVALID_JSON", f"JSON を読み取れません。{exc}"))
+        return None
+    if not isinstance(data, dict) or data.get("action") != name:
+        report(Problem("INVALID_VALUE", f"action が {name} ではありません。"))
+        return None
+    root = schema("Screen")
+    return data if _report(_validator("Screen").evolve(schema=root["$defs"][f"Action_{name}"]).iter_errors(data), data, (), report, {}) else None
+
+
 def _explain(error):
     """英語の説明を、利用者向けの日本語に直す。"""
     expected = error.validator_value

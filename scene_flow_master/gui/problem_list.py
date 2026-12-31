@@ -2,12 +2,16 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QVBoxLayout, QWidget
 
+from ..adapters import settings
 from ..core.problem import Problem
 from . import theme
 from .tips import attach
+from .widgets import Fold
 
+# Qt の、大きさを制限しない値
+QWIDGETSIZE_MAX = 16777215
 ROLE = Qt.ItemDataRole.UserRole
 OUTSIDE = "シーンに属さない警告は、抑制できません"
 
@@ -30,7 +34,8 @@ class ProblemList(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 4, 8, 6)
         line = QHBoxLayout()
-        self.title = QLabel("検証", objectName="title")
+        self.title = Fold("検証", settings.flow_problems(), "押すと、検証の一覧を折り畳むか、開きます")
+        self.title.switched.connect(self.show_opened)
         self.errors_box = QCheckBox("エラー", checked=True, toolTip="エラーを示します。残っていると、指示書を出力できません")
         self.warnings_box = QCheckBox("警告", checked=True, toolTip="警告を示します。残っていても、指示書を出力できます")
         self.hidden_box = QCheckBox("抑制中", checked=False, toolTip="理由を書いて抑制した警告を示します")
@@ -55,6 +60,16 @@ class ProblemList(QWidget):
         layout.addWidget(self.list)
         self.errors, self.warnings, self.entries, self.rows = [], [], [], []
         self.show_buttons()
+        self.show_opened(self.title.opened)
+
+    def show_opened(self, on):
+        """折り畳んだら、件数を示す見出しだけを残す。"""
+        if on != settings.flow_problems():
+            settings.save(flowProblems=on)
+        for widget in (self.errors_box, self.warnings_box, self.hidden_box, self.suppress_button, self.list):
+            widget.setVisible(on)
+        self.show_buttons()
+        self.setMaximumHeight(QWIDGETSIZE_MAX if on else self.minimumSizeHint().height())
 
     def show_problems(self, errors, warnings, entries):
         self.errors, self.warnings, self.entries = errors, warnings, entries
@@ -63,7 +78,7 @@ class ProblemList(QWidget):
     def fill(self):
         many = len({id(problem) for *_, problems in self.entries for problem in problems})
         more = f"、抑制中 {many} 件" if many else ""
-        self.title.setText(f"検証　エラー {len(self.errors)} 件、警告 {len(self.warnings)} 件{more}")
+        self.title.show_words(f"検証　エラー {len(self.errors)} 件、警告 {len(self.warnings)} 件{more}")
         self.hidden_box.setText(f"抑制中（{len(self.entries)}）" if self.entries else "抑制中")
         self.list.clear()
         self.rows = []
@@ -113,7 +128,7 @@ class ProblemList(QWidget):
 
     def show_buttons(self):
         _, entry = self.current
-        self.reason_button.setVisible(entry is not None)
+        self.reason_button.setVisible(entry is not None and self.title.opened)
         self.suppress_button.setText("抑制をやめる" if entry else "抑制…")
         reason = "" if entry else self.refusal()
         self.suppress_button.setEnabled(not reason)

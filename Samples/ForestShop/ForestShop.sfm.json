@@ -9,5 +9,36 @@
 	"font": { "asset": "DefaultFont", "size": 12 },
 	"fade": { "out": 0.2, "hold": 0.05, "in": 0.2 },
 	"se": { "focus": "Cursor", "submit": "Decide", "cancel": "Cancel", "disabled": "Buzzer" },
+	"toast": {
+		"slots": {
+			"0": {
+				"name": "お知らせ",
+				"minWidth": 208,
+				"maxWidth": 320,
+				"padding": [8, 5, 8, 5],
+				"style": "Window",
+				"tweens": {
+					"enter": [ { "property": "position", "offset": [0, 32], "ease": "OutCubic" } ],
+					"exit": [ { "property": "opacity", "value": 0, "ease": "OutCubic" } ]
+				},
+				"duration": 1.5
+			}
+		}
+	},
+	"commonDialog": {
+		"minWidth": 256,
+		"maxWidth": 320,
+		"padding": [16, 16, 16, 24],
+		"buttonsSpacing": 24,
+		"style": "Window",
+		"tweens": {
+			"enter": [
+				{ "property": "opacity", "value": 0, "duration": 0.12 },
+				{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
+			],
+			"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
+		},
+		"button": { "style": "Button", "minWidth": 80, "spacing": 16 }
+	},
 	"cursor": { "hover": "Focus", "focus": { "image": "Hand", "offset": [4, 0] } }
 }

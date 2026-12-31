@@ -3,7 +3,7 @@
 from ..adapters import asset_files, images, json_io, runtime
 from ..core import layout, visuals
 from ..core.flow import all_transitions
-from ..core.model import SCENE_KINDS, elements
+from ..core.model import SCENE_KINDS, elements, ordered
 from ..core.problem import Problem
 from ..core.references import all_references
 from ..core.stage import Stage
@@ -36,7 +36,12 @@ def info(project):
 def listing(project, kind=None):
     found = []
     for name in [kind] if kind else [name for name in KINDS if name != "project"]:
-        for id, item in sorted(items(project, name).items()):
+        found_items = sorted(items(project, name).items())
+        if name in SCENES:
+            # 人間が並べた順とする
+            places = {item.id: index for index, item in enumerate(ordered(project.model, SCENES[name]))}
+            found_items.sort(key=lambda pair: places[pair[0]])
+        for id, item in found_items:
             entry = dict(kind=name, id=id, name=item["name"])
             if name == "asset":
                 entry |= dict(assetKind=item["kind"], provisional=item["provisional"])
@@ -143,6 +148,8 @@ def _short(value):
 def diagnose(project):
     """(エラー, 警告, 抑制した警告) を返す。"""
     errors, warnings, suppressed = validate_model(project.model, visual(project))
+    errors += [item for item in warnings if item.code == "COMMON_DIALOG_OVERFLOW"]
+    warnings = [item for item in warnings if item.code != "COMMON_DIALOG_OVERFLOW"]
     errors += asset_files.check(project)
     warnings += [Problem("UNKNOWN_FILE", "仕様にないファイルです。使いません。", file=file) for file in project.unknown]
     return errors, warnings, suppressed

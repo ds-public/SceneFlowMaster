@@ -88,6 +88,8 @@ def build(project):
         progress.check()
         pictures[id] = rendering.Scenery(project, id).image()
         files[image_file(document)] = png(pictures[id])
+    for name, made in rendering.samples(project):
+        files[f"Images/{name}.png"] = png(rendering.composed(project, made, rendering.area(model)))
     files["Images/Flow.png"] = png(drawing_flow.draw(project, pictures))
     files["README.md"] = guide.write(model, assets)
     return dict(sorted(files.items()))
@@ -116,6 +118,13 @@ def compare(project, output):
             if not same or first.size != second.size or ImageChops.difference(first, second).getbbox(alpha_only=False):
                 raise Problem("IMAGE_DIFFERENCE", f"{id} の、制作データと指示書の描画の結果が一致しません。", scene=id,
                               value=dict(phase=phase, time=time))
+    area = rendering.area(project.model)
+    for (name, first), (_, second) in zip(rendering.samples(project), rendering.samples(output), strict=True):
+        for phase, time in (("shown", 0), ("enter", 75), ("exit", 75)):
+            count += 1
+            one, two = (rendering.composed(source, made, area, phase, time) for source, made in ((project, first), (output, second)))
+            if one.tobytes() != two.tobytes() or phase == "shown" and png(two) != output.found[f"Images/{name}.png"]:
+                raise Problem("IMAGE_DIFFERENCE", f"{name} の、制作データと指示書の描画の結果が一致しません。", value=dict(phase=phase, time=time / 1000))
     return count
 
 

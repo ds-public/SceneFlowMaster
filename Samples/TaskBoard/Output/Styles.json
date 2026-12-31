@@ -2,6 +2,12 @@
 	"type": "RuntimeStyleList",
 	"formatVersion": 1,
 	"styles": {
+		"Card": {
+			"name": "ダイアログの地",
+			"memo": "",
+			"states": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } },
+			"stateDuration": 0
+		},
 		"Choice": {
 			"name": "選ぶ部品",
 			"memo": "",
@@ -61,6 +67,12 @@
 				"Focused": { "borderColor": "#FF3D7BF0", "borderWidth": 2 },
 				"Hover": { "background": "#FF323B4B", "textColor": "#FFFFFFFF" }
 			},
+			"stateDuration": 0
+		},
+		"Notice": {
+			"name": "お知らせ",
+			"memo": "",
+			"states": { "Normal": { "background": "#F0252C38", "textColor": "#FFFFFFFF", "cornerRadius": 8 } },
 			"stateDuration": 0
 		},
 		"Plain": {

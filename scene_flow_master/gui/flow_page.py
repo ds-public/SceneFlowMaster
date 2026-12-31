@@ -3,27 +3,30 @@
 documents/05-GuiSpecification.md 第 2 章。編集は、すべて操作列に直して host に渡す。
 """
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
+from ..adapters import settings
 from ..application import flowing, library
 from ..application.rendering import Scenery
 from ..core.problem import Problem, Problems
-from . import theme
 from .compositor import converted
 from .desk import show_places
-from .flow_inspector import Inspector, button
-from .flow_view import EdgeItem, FlowView, NodeItem, NoteItem, port_key
+from .flow_inspector import Guide, Inspector, button
+from .flow_view import ContainerItem, EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
-from .scene_dialogs import NameDialog, NoteDialog, PartDialog, SceneDialog
+from .scene_dialogs import ContainerDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
+from .scene_list import SceneList
 from .tips import attach
 from .widgets import LABELS, panel, scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 NOTE_SIZE = 240, 80
+# 右側を折り畳む帯の幅
+SIDE = 16
 SCENE_TIPS = dict(Screen="単独で存在する画面を加えます", Layout="スクリーンに重ねて表示する画面を加えます。複数のスクリーンで共有できます",
-                  Dialog="ほかの操作を止めて答えを求める画面を加えます", Toast="一定の時間で消える知らせを加えます")
+                  Dialog="ほかの操作を止めて答えを求める画面を加えます")
 
 
 class FlowPage(QWidget):
@@ -39,11 +42,28 @@ class FlowPage(QWidget):
         # 表示の途中で、選択の変化を知らせ合わないようにする
         self.quiet = False
         self.fitted = False
+        self.view = FlowView()
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         column.addLayout(self._build_tools())
-        self.view = FlowView()
-        self.inspector = Inspector(self)
+        self.inspector, self.guide = Inspector(self), Guide()
+        right = QWidget()
+        side = QVBoxLayout(right)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(4)
+        side.addWidget(self.inspector, 1)
+        side.addWidget(self.guide)
+        # 帯を押すと、右側の領域を、右へ折り畳む
+        self.side_box, self.side = QWidget(), right
+        frame = QHBoxLayout(self.side_box)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(2)
+        self.side_button = QPushButton(objectName="side", focusPolicy=Qt.FocusPolicy.NoFocus)
+        self.side_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        self.side_button.setFixedWidth(SIDE)
+        self.side_button.clicked.connect(lambda: self.open_side(not self.side.isVisibleTo(self.side_box)))
+        frame.addWidget(self.side_button)
+        frame.addWidget(right, 1)
         self.problems = ProblemList(self.host)
         self.problems.located.connect(self.locate_problem)
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
@@ -51,21 +71,52 @@ class FlowPage(QWidget):
         middle.addWidget(self.problems)
         middle.setStretchFactor(0, 1)
         middle.setSizes([560, 130])
+        # 開いたときに、折り畳む前の高さへ戻す
+        self.middle_split, self.problem_room = middle, 130
+        self.problems.title.switched.connect(self.show_problem_room)
+        middle.splitterMoved.connect(lambda *_: self.keep_problem_room())
         whole = QSplitter(childrenCollapsible=False)
         whole.addWidget(self._build_list())
         whole.addWidget(middle)
-        whole.addWidget(self.inspector)
+        whole.addWidget(self.side_box)
         whole.setStretchFactor(1, 1)
         whole.setSizes([220, 700, 360])
+        self.whole_split, self.side_room = whole, 360
+        self.show_side(settings.flow_side())
         column.addWidget(whole, 1)
         view = self.view
-        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.linked, self.connect_to), (view.dropped, self.connect_new),
+        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
                                (view.layout_dropped, self.add_layout), (view.delete_wanted, self.delete_chosen), (view.note_moved, self.move_note),
                                (view.note_opened, self.edit_note), (view.menu_wanted, self.show_menu), (view.opened, self.opened.emit)):
             signal.connect(action)
         # 縮小した画面は、見えているものから 1 つずつ描く
         self.painter = QTimer(self, interval=0)
         self.painter.timeout.connect(self.draw_next)
+
+    def show_side(self, on):
+        self.side.setVisible(on)
+        self.side_button.setText("▶" if on else "◀")
+        self.side_button.setToolTip("右側を折り畳み、図を広く示します" if on else "右側の、選んだものの編集と、操作の説明を開きます")
+        self.side_box.setMaximumWidth(16777215 if on else SIDE)
+
+    def open_side(self, on):
+        """右側の領域を開くか、折り畳む。開いたときは、前の幅に戻す。"""
+        left, middle, right = self.whole_split.sizes()
+        if not on:
+            self.side_room = right
+        self.show_side(on)
+        room = self.side_room if on else SIDE
+        self.whole_split.setSizes([left, middle + right - room, room])
+        settings.save(flowSide=on)
+
+    def keep_problem_room(self):
+        if self.problems.title.opened:
+            self.problem_room = self.middle_split.sizes()[1]
+
+    def show_problem_room(self, on):
+        whole = sum(self.middle_split.sizes())
+        room = self.problem_room if on else self.problems.maximumHeight()
+        self.middle_split.setSizes([whole - room, room])
 
     # ---- 組み立て
 
@@ -81,7 +132,15 @@ class FlowPage(QWidget):
         self.add_button.setMenu(menu)
         line.addWidget(self.add_button)
         line.addWidget(button("注釈を加える", "フロー編集にだけ示すメモを、表示の中央に加えます", self.new_note))
+        self.group_button = button("コンテナにまとめる", "選んだシーンを 1 つの枠にまとめ、一緒に動かしたり、折り畳んだりできるようにします  Ctrl+G", self.group)
+        line.addWidget(self.group_button)
+        line.addWidget(button("トースト…", "一定の時間で消える知らせの、場所、見た目、動きを決めます", lambda: self.host.guard(self.host.open_toast)))
+        line.addWidget(button("汎用ダイアログ…", "どのシーンからも、文とボタンだけを決めて開けるダイアログの、見た目を決めます", lambda: self.host.guard(self.host.open_common_dialog)))
         line.addWidget(button("並べ直す", "すべてのノードを、最初のスクリーンからの順に並べ直します。元に戻せます", self.arrange))
+        self.snap = QCheckBox("グリッドに揃える", checked=settings.flow_snap(), toolTip="動かしたノードと注釈を、下地のグリッドに揃えます。Alt を押している間は揃えません")
+        self.snap.toggled.connect(self.set_snap)
+        self.view.snap = self.snap.isChecked()
+        line.addWidget(self.snap)
         line.addStretch(1)
         self.play_button = button("最初からプレビュー", "最初のスクリーンから再生します  F5", self.host.preview_start)
         self.play_here_button = button("ここからプレビュー", "選んでいるシーンから再生します  Shift+F5", self.host.preview_scene)
@@ -92,17 +151,20 @@ class FlowPage(QWidget):
         line.addWidget(button("100%", "等倍で表示します", lambda: self.view.zoom_to(1)))
         return line
 
+    def set_snap(self, on):
+        self.view.snap = on
+        settings.save(flowSnap=on)
+
     def _build_list(self):
         box, column = panel("シーン")
         self.search = QLineEdit(placeholderText="ID か表示名で探す", clearButtonEnabled=True, toolTip="合うシーンだけを一覧に示します。Enter で、そのノードへ移ります  Ctrl+F")
         self.search.textChanged.connect(self.filter)
         self.search.returnPressed.connect(self.next_found)
         column.addWidget(self.search)
-        self.list = QListWidget(toolTip="押すと、そのノードへ移ります。ダブルクリックすると、シーンを開きます")
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.currentItemChanged.connect(lambda *_: self.pick_listed())
-        self.list.itemClicked.connect(lambda *_: self.pick_listed())
-        self.list.itemActivated.connect(lambda item: self.opened.emit(item.data(ROLE)))
+        self.list = SceneList()
+        self.list.picked.connect(self.pick_listed)
+        self.list.opened.connect(self.opened.emit)
+        self.list.moved.connect(lambda id, index: self.apply([dict(op="MoveScene", id=id, index=index)], "シーンの一覧の順を変える"))
         column.addWidget(self.list, 1)
         whole = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         whole.addWidget(box)
@@ -198,19 +260,8 @@ class FlowPage(QWidget):
     # ---- シーンの一覧
 
     def _fill_list(self):
-        model, before = self.project.model, self.selected()
-        first = model.project.data["startScreen"]
-        self.list.blockSignals(True)
-        self.list.clear()
-        order = sorted(model.scenes.values(), key=lambda item: (list(LABELS).index(item.kind), item.id != first, item.id))
-        for document in order:
-            item = QListWidgetItem(f"{LABELS[document.kind]}: {scene_label(document)}" + ("　★ 最初のスクリーン" if document.id == first else ""))
-            item.setData(ROLE, document.id)
-            item.setForeground(theme.color(document.kind.lower()))
-            item.setToolTip(item.text())
-            self.list.addItem(item)
-        self._list_current(before)
-        self.list.blockSignals(False)
+        model = self.project.model
+        self.list.show_model(model)
         row = self.components.currentRow()
         self.components.clear()
         for id, document in sorted(model.components.items()):
@@ -219,14 +270,6 @@ class FlowPage(QWidget):
             item.setToolTip(item.text())
             self.components.addItem(item)
         self.components.setCurrentRow(min(row, self.components.count() - 1))
-        self.filter(self.search.text())
-
-    def _list_current(self, id):
-        for row in range(self.list.count()):
-            if self.list.item(row).data(ROLE) == id:
-                self.list.setCurrentRow(row)
-                return True
-        return False
 
     def recolor(self):
         """配色が変わった。"""
@@ -236,23 +279,17 @@ class FlowPage(QWidget):
         self.view.viewport().update()
 
     def filter(self, text):
-        words = text.casefold().split()
-        for row in range(self.list.count()):
-            item = self.list.item(row)
-            document = self.project.model.scenes[item.data(ROLE)]
-            item.setHidden(not all(word in f"{document.id} {document.data['name']}".casefold() for word in words))
+        if self.project:
+            self.list.search(text)
 
     def next_found(self):
         """見つかったものを、順に示す。"""
-        rows = [row for row in range(self.list.count()) if not self.list.item(row).isHidden()]
-        if rows:
-            now = self.list.currentRow()
-            self.list.setCurrentRow(next((row for row in rows if row > now), rows[0]))
-            self.pick_listed()
+        found, now = self.list.shown(), self.selected()
+        if found:
+            self.select(found[(found.index(now) + 1) % len(found) if now in found else 0])
 
     def selected(self):
-        item = self.list.currentItem()
-        return item.data(ROLE) if item else None
+        return self.list.current()
 
     def select(self, id):
         """シーンを選び、ノードを示す。"""
@@ -262,8 +299,8 @@ class FlowPage(QWidget):
         self.view.show_scene(id)
         return True
 
-    def pick_listed(self):
-        if not self.quiet and (id := self.selected()):
+    def pick_listed(self, id):
+        if not self.quiet:
             self.select(id)
 
     # ---- 選択
@@ -285,6 +322,7 @@ class FlowPage(QWidget):
     def show_chosen(self):
         """選択に合わせて、右側と一覧を替える。"""
         view = self.view
+        self.group_button.setEnabled(bool(view.chosen_nodes))
         scene = view.chosen_port[0] if view.chosen_port else next(iter(view.chosen_nodes)) if len(view.chosen_nodes) == 1 else None
         if view.chosen_port:
             link = view.chosen_link
@@ -296,13 +334,15 @@ class FlowPage(QWidget):
                 self.inspector.show_port(scene, port, self._kept_screen(scene, port))
         elif scene:
             self.inspector.show_scene(scene)
+        elif view.chosen_container is not None:
+            self.inspector.show_container(view.chosen_container)
         elif view.chosen_nodes:
             self.inspector.show_nothing(f"{len(view.chosen_nodes)} 個のノードを選んでいます。ドラッグで、まとめて動かせます。")
         else:
             self.inspector.show_nothing()
         if scene:
             self.quiet = True
-            self._list_current(scene)
+            self.list.show_current(scene)
             self.quiet = False
 
     def _kept_screen(self, scene, port):
@@ -346,9 +386,12 @@ class FlowPage(QWidget):
 
     # ---- ノード
 
-    def move_nodes(self, places):
+    def move_nodes(self, places, change=None):
+        """change は、コンテナの出入り。"""
         project = self.project
         items = flowing.settle_places(project, places) + [flowing.move_node(id, place) for id, place in places.items()]
+        if change:
+            items.append(flowing.regroup(project, *change))
         if not self.apply(items, "ノードを動かす"):
             self.refresh()
 
@@ -361,22 +404,26 @@ class FlowPage(QWidget):
         spot = self.view.mapToScene(self.view.viewport().rect().center())
         return spot.x() - 120, -spot.y() + 60
 
-    def create(self, kind, place, more=None):
-        """新しいシーンを作る画面を開き、作った ID を返す。more は、同時に行う操作。"""
+    def settled(self, place):
+        """新しく置く位置。設定に従って、グリッドに揃える。"""
+        return tuple(self.view.near(value) for value in place) if self.view.snap else place
+
+    def create(self, kind, place, more=None, inside=None):
+        """新しいシーンを作る画面を開き、作った ID を返す。more は、同時に行う操作。inside は、入れるコンテナの番号。"""
         dialog = SceneDialog(self, self.project, kind, fixed=more is not None)
         if not self.run(dialog):
             return None
-        kind, id, name = dialog.answer
-        area = self.project.model.project.data["resolution"]["size"]
+        kind, id, name, memo = dialog.answer
         first = [dict(op="SetProject", values=dict(startScreen=id))] if kind == "Screen" and self.project.model.project.data["startScreen"] is None else []
-        items = [*flowing.settle_places(self.project), flowing.create_scene(kind, id, name, area), flowing.move_node(id, flowing.free_place(self.project, place)), *first, *(more(id, kind) if more else ())]
+        items = [*flowing.settle_places(self.project), flowing.create_scene(kind, id, name, memo), flowing.move_node(id, flowing.free_place(self.project, self.settled(place), inside)), *first,
+                 *(() if inside is None else [flowing.regroup(self.project, [id], inside)]), *(more(id, kind) if more else ())]
         if not self.apply(items, f"{LABELS[kind]} {id} を加える"):
             return None
         self.pick_node(id)
         return id
 
     def new_scene(self, kind, place=None):
-        return self.create(kind, place or self.middle())
+        return self.create(kind, place or self.middle(), inside=place and self.container_at(place))
 
     def set_first(self, id):
         self.apply([dict(op="SetProject", values=dict(startScreen=id))], "最初のスクリーンを変える")
@@ -391,8 +438,11 @@ class FlowPage(QWidget):
         dialog = NameDialog(self, "シーンを複製する", "シーン", flowing.numbered(id, {name.casefold() for name in self.project.model.scenes}), self.project.model.scenes)
         if self.run(dialog):
             item = self.view.node_items[id]
-            place = flowing.free_place(self.project, (item.x(), -item.y()))
+            inside = flowing.container_of(self.project, id)
+            place = flowing.free_place(self.project, self.settled((item.x(), -item.y())), inside)
             items = [*flowing.settle_places(self.project), dict(op="DuplicateScene", id=id, to=dialog.result_id), flowing.move_node(dialog.result_id, place)]
+            if inside is not None:
+                items.append(flowing.regroup(self.project, [dialog.result_id], inside))
             if self.apply(items, f"{id} を複製する"):
                 self.pick_node(dialog.result_id)
 
@@ -401,6 +451,46 @@ class FlowPage(QWidget):
         first = self.project.model.project.data["startScreen"] == id
         items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
         self.apply([*items, dict(op="DeleteScene", id=id)], f"{id} を消す", confirm=True)
+
+    # ---- コンテナ
+
+    def container_at(self, place):
+        """制作データの座標の点を含む、開いたコンテナの番号。"""
+        item = self.view.container_at(QPointF(place[0], -place[1]))
+        return item.index if item and not item.closed else None
+
+    def group(self):
+        """選んだシーンを、新しいコンテナにまとめる。"""
+        ids = [id for id in self.project.model.scenes if id in self.view.chosen_nodes]
+        if not ids:
+            return
+        dialog = ContainerDialog(self, "コンテナにまとめる", "まとめる")
+        if self.run(dialog):
+            self.regroup(ids, None, "コンテナにまとめる", **dialog.answer)
+            self.view.choose(container=len(self.project.model.view.data["containers"]) - 1)
+
+    def regroup(self, ids, index=None, label="コンテナの中身を変える", **new):
+        return self.apply([*flowing.settle_places(self.project), flowing.regroup(self.project, ids, index, **new)], label)
+
+    def set_container(self, index, values, label):
+        found = flowing.containers(self.project)
+        found[index] |= values
+        return self.apply([*flowing.settle_places(self.project), dict(op="SetContainers", containers=found)], label)
+
+    def toggle_container(self, index):
+        closed = self.project.model.view.data["containers"][index]["closed"]
+        self.set_container(index, dict(closed=not closed), "コンテナを開く" if closed else "コンテナを折り畳む")
+
+    def edit_container(self, index):
+        data = self.project.model.view.data["containers"][index]
+        dialog = ContainerDialog(self, "コンテナの名前と説明を変える", "決定", data["name"], data["memo"])
+        if self.run(dialog):
+            self.set_container(index, dialog.answer, "コンテナの名前と説明を変える")
+
+    def delete_container(self, index):
+        found = flowing.containers(self.project)
+        del found[index]
+        self.apply([dict(op="SetContainers", containers=found)], "コンテナを解く")
 
     # ---- 再利用する部品
 
@@ -450,6 +540,8 @@ class FlowPage(QWidget):
             self.delete_link(link)
         elif view.chosen_note is not None:
             self.delete_note(view.chosen_note)
+        elif view.chosen_container is not None:
+            self.delete_container(view.chosen_container)
         elif view.chosen_nodes and not view.chosen_port:
             names = sorted(view.chosen_nodes)
             first = self.project.model.project.data["startScreen"] in names
@@ -466,9 +558,9 @@ class FlowPage(QWidget):
             items = flowing.disconnect(self.project, flowing.place_of(link.scene, port, link.screen), link.spot)
         self.apply(items, f"{link.scene} から {link.target} への遷移を消す")
 
-    def _way(self, scene, port, kind, screen):
+    def _way(self, scene, port, screen):
         """すでに移る動作があるときに、置き換えるか分岐にするかを尋ねる。(進めるか, 方法)。"""
-        if port.fixed == "tab" or not flowing.crowded(self.project, flowing.place_of(scene, port, screen), port.path, kind):
+        if port.fixed == "tab" or not flowing.crowded(self.project, flowing.place_of(scene, port, screen), port.path):
             return True, None
         found = self.pick("この端子には、移る動作がすでにあります", ["置き換える", "分岐にする", "やめる"])
         return found in (0, 1), {0: flowing.REPLACE, 1: flowing.BRANCH}.get(found)
@@ -479,7 +571,7 @@ class FlowPage(QWidget):
 
     def connect_to(self, scene, port, target):
         kind, screen = self.project.model.scenes[target].kind, self._screen_for(scene, port)
-        going, how = self._way(scene, port, kind, screen)
+        going, how = self._way(scene, port, screen)
         if not going:
             return False
         label = f"{scene} から {target} への遷移を加える"
@@ -497,7 +589,7 @@ class FlowPage(QWidget):
             return None
         screen = self._screen_for(scene, port)
         wanted = list(LABELS)[found]
-        going, how = self._way(scene, port, wanted, screen)
+        going, how = self._way(scene, port, screen)
         if not going:
             return None
 
@@ -506,7 +598,7 @@ class FlowPage(QWidget):
                 return flowing.set_tab(self.project, scene, port.element, id, True)
             place = flowing.Place(scene, port.element, None, "Selected") if port.fixed == "tab" else flowing.place_of(scene, port, screen)
             return flowing.connect(self.project, place, port.path, id, how, kind)
-        return self.create(wanted, (spot.x(), -spot.y() + 22), more)
+        return self.create(wanted, (spot.x(), -spot.y() + 22), more, self.container_at((spot.x(), -spot.y())))
 
     def add_layout(self, screen, layout):
         self.apply([dict(op="SetScreenLayout", screen=screen, layout=layout)], f"{screen} に {layout} を加える")
@@ -534,7 +626,7 @@ class FlowPage(QWidget):
     def new_note(self, place=None):
         dialog = NoteDialog(self)
         if self.run(dialog):
-            x, y = place or self.middle()
+            x, y = self.settled(place or self.middle())
             if self.set_notes([*self.notes, dict(text=dialog.answer, position=[round(x), round(y)], size=list(NOTE_SIZE))], "注釈を加える"):
                 self.view.choose(note=len(self.notes) - 1)
 
@@ -574,12 +666,25 @@ class FlowPage(QWidget):
             menu.addSeparator()
             if kind == "Screen":
                 add("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
-            if kind != "Toast":
-                add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
+            add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
             add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
+            menu.addSeparator()
+            chosen, own = [name for name in self.project.model.scenes if name in self.view.chosen_nodes], flowing.container_of(self.project, id)
+            add("コンテナにまとめる…", "選んでいるシーンを、新しいコンテナにまとめます", self.group)
+            for index, box in enumerate(self.project.model.view.data["containers"]):
+                if index != own:
+                    add(f"「{box['name'] or 'コンテナ'}」に入れる", "選んでいるシーンを、このコンテナに入れます。位置は変わりません", lambda index=index: self.regroup(chosen, index))
+            if own is not None:
+                add("コンテナから出す", "選んでいるシーンを、コンテナから出します。位置は変わりません", lambda: self.regroup(chosen))
+            menu.addSeparator()
             add("消す", "選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
+        elif isinstance(item, ContainerItem):
+            index = item.index
+            add("開く" if item.closed else "折り畳む", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.toggle_container(index))
+            add("名前と説明を変える…", "コンテナの名前と説明を変えます", lambda: self.edit_container(index))
+            add("コンテナを解く", "枠だけを消します。中のシーンは残ります", lambda: self.delete_container(index))
         elif isinstance(item, EdgeItem):
             add("この遷移を消す", "線の示す動作を消します", self.delete_chosen)
         elif isinstance(item, NoteItem):

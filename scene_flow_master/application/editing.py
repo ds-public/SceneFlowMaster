@@ -161,7 +161,7 @@ class Edit:
                 if item.name == name and item.kind.partition(":")[0] in kinds and (document is None or item.document is document)]
 
     def element_places(self, document, name):
-        """部品への参照。ほかのシーンからの移動先と、トーストの文の置き換えも含める。"""
+        """部品への参照。ほかのシーンからの移動先も含める。"""
         found = self.places({"element"}, name, document)
         if document.kind == "Component":
             return found
@@ -170,9 +170,6 @@ class Edit:
                 for side, move in element.get("navigation", {}).items():
                     if isinstance(move, dict) and (move["scene"], move["element"]) == (document.id, name):
                         found.append((other, (*path, "navigation", side, "element")))
-            if document.kind == "Toast":
-                found += [(other, (*path, "text", Key(name))) for path, item in _objects(other.data)
-                          if item.get("action") == "ShowToast" and item["toast"] == document.id and name in item.get("text", {})]
         return found
 
     def replace(self, places, old, new):
@@ -269,14 +266,3 @@ class Edit:
         if not changes:
             return changes, self.project
         return changes, self.project.edited(changes) if self.fixed else Project(self.project.root, changes, self.project)
-
-
-def _objects(value, path=()):
-    """入れ子のオブジェクトを (場所, 内容) で返す。"""
-    if isinstance(value, dict):
-        yield path, value
-        for key, item in value.items():
-            yield from _objects(item, (*path, key))
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from _objects(item, (*path, index))

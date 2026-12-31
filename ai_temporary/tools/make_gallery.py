@@ -150,7 +150,7 @@ def make(folder, size, unit, font, font_size):
     operations += [dict(op="AddElement", scene="Details", element=item) for item in items]
     renders.append(("Details", ["--focus", "Start"]))
 
-    # ダイアログとトーストの重なり
+    # ダイアログの重なり
     operations += [
         dict(op="CreateScene", kind="Dialog", id="Confirm", values=dict(backdrop="#A0000000", results=[dict(id="Yes"), dict(id="No")], cancelResult="No")),
         dict(op="AddElement", scene="Confirm", element=dict(id="Box", type="Panel", style="Parts", rect=dict(sizeDelta=[200 * unit, 90 * unit]), children=[
@@ -158,11 +158,9 @@ def make(folder, size, unit, font, font_size):
             *(dict(id=id, type="Button", style="Parts", rect=rect(x, 62, 70, 20), text=dict(value=text),
                    interactions=[dict(id=f"{id}_Click", event="Click", actions=[dict(action="CloseDialog", result=id)])])
               for id, x, text in (("Yes", 25, "はい"), ("No", 105, "いいえ")))])),
-        dict(op="CreateScene", kind="Toast", id="Saved", values=dict(rect=rect(280, 8, 96, 22))),
-        dict(op="AddElement", scene="Saved", element=dict(id="Text", type="Label", style="Parts", text=dict(value="保存しました", align="Center"),
-                                                          rect=dict(anchorMin=[0, 0], anchorMax=[1, 1], sizeDelta=[0, 0]))),
+        dict(op="AddElement", scene="Confirm", element=dict(id="Saved", type="Label", style="Parts", rect=rect(280, 8, 96, 22), text=dict(value="保存しました", align="Center"))),
         dict(op="SetProject", values=dict(startScreen="Parts1"))]
-    renders.append(("Details", ["--dialogs", "Confirm", "--toasts", "Saved", "--focus", "Yes"]))
+    renders.append(("Details", ["--dialogs", "Confirm", "--focus", "Yes"]))
     source = folder / "Operations.json"
     source.write_text(json.dumps(dict(type="Operations", formatVersion=1, operations=operations), ensure_ascii=False, indent=1), "utf-8")
     run("apply", "--input", source, "--project", project)

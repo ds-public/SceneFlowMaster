@@ -137,7 +137,7 @@ def test_refused(root, item, code, place):
 
 
 def test_failure_in_the_middle_changes_nothing(root):
-    found = refused(root, dict(op="SetScene", id="Title", values=dict(name="変更")), dict(op="CreateScene", kind="Toast", id="New"))
+    found = refused(root, dict(op="SetScene", id="Title", values=dict(name="変更")), dict(op="CreateScene", kind="Layout", id="New", values=dict(order="x")))
     assert (found["code"], found["operation"]) == ("INVALID_VALUE", 1)
     # 文書の全体で分かる誤りも、保存の前に見つける
     assert refused(root, dict(op="AddElement", scene="Title", element=dict(id="S", type="Slider", rect=RECT, value=5)))["path"] == "value"
@@ -174,13 +174,12 @@ def test_rename_element_updates_every_reference(root):
           dict(op="SetScene", id="Shop", values=dict(focus=dict(initial="Tab"), suppressedWarnings=[dict(code="NO_EXIT", element="Tab", reason="x")])),
           dict(op="SetElement", scene="Shop", id="Item", values=dict(navigation=dict(up="Tab"))),
           dict(op="AddElement", scene="Footer", element=dict(id="Box", type="CheckBox", rect=RECT, navigation=dict(up=dict(scene="Shop", element="Tab")))),
-          dict(op="RenameElement", scene="Shop", id="Tab", to="Page"), dict(op="RenameElement", scene="Saved", id="Text", to="Message"),
+          dict(op="RenameElement", scene="Shop", id="Tab", to="Page"),
           dict(op="RenameElement", component="ShopItem", id="Name", to="Label"))
     shop = screen(root, "Shop")
     assert shop["focus"]["initial"] == "Page" and shop["suppressedWarnings"][0]["element"] == "Page"
     assert shop["elements"][1]["navigation"]["up"] == "Page"
     assert saved(root, "Scenes/Layouts/Footer.json")["elements"][1]["navigation"]["up"]["element"] == "Page"
-    assert '"Message": "読み込みました"' in (root / "Scenes/Screens/Title.json").read_text("utf-8")
     assert saved(root, "Components/ShopItem.json")["properties"]["name"]["element"] == "Label"
     assert execute(["validate", "--project", str(root)])["success"]
 

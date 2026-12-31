@@ -89,7 +89,7 @@ def test_same_picture_as_pillow(name):
     painter, area = images.painter(project), project.model.project.data["resolution"]["size"]
     compositor = Compositor(painter.smooth)
     for scene, document in project.model.scenes.items():
-        player = Player(project.model, area, scene, None if document.kind == "Screen" else project.model.project.data["startScreen"])
+        player = Player(project.model, area, painter.fonts, scene, None if document.kind == "Screen" else project.model.project.data["startScreen"])
         for amount in (0, 60, 60, 60, 700):
             player.advance(amount)
             items = list(player.items(painter))
@@ -326,7 +326,7 @@ def test_same_branch_is_repeated(preview):
     preview.driver.wait(1)
     preview.driver.perform(dict(do="Click", element="Continue"))
     preview.driver.wait(0.1)
-    assert preview.playback.player.question is None and [shown.id for shown in preview.playback.player.toasts] == ["Message"]
+    assert preview.playback.player.question is None and [shown.action["text"] for shown in preview.playback.player.toasts] == ["セーブデータがありません"]
 
 
 def test_manual_call(preview):

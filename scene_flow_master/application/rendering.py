@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from ..adapters import images
 from ..adapters.files import replace
-from ..core import layout, showing, tweening
+from ..core import assembling, layout, showing, tweening
 from ..core.painting import CLEAR
 from ..core.problem import Problem
 from ..core.stage import Stage
@@ -44,17 +44,52 @@ def save(image, output):
     return path
 
 
+def composed_items(project, made, size, phase="shown", time=0, live=None, focus=None):
+    """トーストか汎用ダイアログだけの、描く順の一覧。time はミリ秒。focus は、カーソルを合わせる部品の ID。"""
+    stage = Stage(project.model, made.document, size, live)
+    pose, share = {}, 1.0
+    if phase != "shown":
+        parts = tweening.parts(stage)
+        pose, whole = tweening.pose(parts, phase, time), tweening.length(parts, phase)
+        share = min(1.0, time / whole) if whole else 1.0
+        share = 1 - share if phase == "exit" else share
+    return showing.items(images.painter(project), size, [showing.View(stage, pose, share)], focus and stage.find(focus))
+
+
+def composed(project, made, size, phase="shown", time=0):
+    """トーストか汎用ダイアログだけの画像。"""
+    return images.painter(project).image(size, composed_items(project, made, size, phase, time))
+
+
+def toast(project, slot, text, size=None):
+    """トーストの組み立てた結果。使わない設定のスロットでも、見え方を確かめられる。"""
+    return assembling.toast(project.model, images.painter(project).fonts, slot, text, area(project.model, size))
+
+
+def common_dialog(project, action, size=None):
+    """汎用ダイアログの組み立てた結果。action は、OpenCommonDialog の内容。既定値は省ける。"""
+    return assembling.dialog(project.model, images.painter(project).fonts, assembling.filled_action(project.model, action), area(project.model, size))
+
+
+def samples(project):
+    """使うスロットと、汎用ダイアログの見本を (名前, 組み立てた結果) で返す。"""
+    for slot, item in project.model.project.data["toast"]["slots"].items():
+        if item["enabled"]:
+            yield f"Toasts/{slot}", toast(project, int(slot), assembling.SAMPLE_TOAST)
+    yield "CommonDialog", common_dialog(project, assembling.SAMPLE_DIALOG)
+
+
 class Scenery:
     """重ねて表示するシーン。奥から手前の順に並べる。"""
 
-    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), toasts=(), screen=None, phase="shown", time=0):
+    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), screen=None, phase="shown", time=0):
         self.moment = phase, tweening.milliseconds(time)
         self.model, self.painter = project.model, images.painter(project)
         self.area = area(self.model, size)
         target = self._scene(scene)
         if target.kind == "Screen" and screen is not None:
             raise Problem("INVALID_ARGUMENT", "--screen は、スクリーンのほかを描くときだけ指定できます。")
-        shown = dict(Screen=[], Layout=list(layouts or ()), Dialog=list(dialogs or ()), Toast=list(toasts or ()))
+        shown = dict(Screen=[], Layout=list(layouts or ()), Dialog=list(dialogs or ()))
         base = scene if target.kind == "Screen" else screen
         if base:
             shown["Screen"] = [base]
@@ -121,6 +156,10 @@ class Scenery:
         elif phase == "exit":
             share = 1 - share
         return showing.View(self.stage(document), pose, share)
+
+    def items(self):
+        """描く順の一覧。カーソルは含めない。"""
+        return showing.items(self.painter, self.area, [self._view(document) for document in self.documents])
 
     def image(self, focus=None, hover=None, guides=False):
         """1 枚に重ねる。focus と hover は、find の結果。"""

@@ -154,13 +154,13 @@ def test_anchor_keeps_place(session, across, down):
 def test_every_kind_can_be_added(session):
     project = session.project
     sources = dict(Image="Frame", ListView="ShopItem", Component="ShopItem")
-    for where in ("Title", "Saved", "Confirm"):
+    for where in ("Title", "Confirm"):
         for kind in composing.kinds(project.model, scene(session, where)):
             found = composing.new_element(session.project, scene(session, where), kind, sources.get(kind))
             found = composing.placed(stage(session, where), found, None, (100, 100))
             add(session, found, where=where)
             assert found["rect"]["position"][0] == int(found["rect"]["position"][0])
-    assert len(composing.kinds(project.model, scene(session))) == 15 and len(composing.kinds(project.model, scene(session, "Saved"))) == 6
+    assert len(composing.kinds(project.model, scene(session))) == 15
     names = composing.names(scene(session))
     assert len({name.casefold() for name in names}) == len(names)
     with pytest.raises(Problem):

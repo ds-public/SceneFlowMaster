@@ -19,7 +19,7 @@ class Playback:
         self.paths = {name: sounds.place(project, item["path"]) for name, item in assets.items() if item["kind"] in ("Bgm", "Se")}
 
         def begin():
-            self.player = Player(project.model, area, scene, screen, manual_calls)
+            self.player = Player(project.model, area, self.painter.fonts, scene, screen, manual_calls)
         self.run(begin)
 
     @property

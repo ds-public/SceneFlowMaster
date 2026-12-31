@@ -3,9 +3,8 @@
 import math
 
 from ..adapters import images
-from ..core import focusing, layout, showing, tweening
-from ..core.looks import DEFAULTS
-from ..core.stage import Node, Stage
+from ..core import focusing, showing, tweening
+from ..core.stage import Stage
 
 
 class Easel:
@@ -26,11 +25,6 @@ class Easel:
             self.area = tuple(area or self.model.project.data["resolution"]["size"])
         # 隠した部品も含む配置。選択と、つまみに使う
         self.stage = Stage(self.model, document, self.area, hidden=True)
-        # トーストの範囲。部品と同じように、動かせるようにする
-        self.range = None
-        if document.kind == "Toast":
-            whole = Node("", dict(locked=False, visible=True), self.area, layout.IDENTITY, DEFAULTS, 1.0, True, inner=(layout.IDENTITY, self.area))
-            self.range = Node(None, dict(type="Toast", rect=document.data["rect"], locked=False, visible=True), self.stage.area, self.stage.matrix, DEFAULTS, 1.0, True, parent=whole)
         scenes = self.model.scenes
         shown = sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])
         self.behind = []
@@ -84,8 +78,6 @@ class Easel:
 
     def focus_stages(self):
         """カーソルを移れる範囲のシーン。"""
-        if self.document.kind == "Toast":
-            return []
         if self.document.kind in ("Dialog", "Component"):
             return [self._stage(self.document)]
         return [self._stage(item) for item in (*self.behind[:1], self.document, *self.behind[1:], *self.above) if item.kind == "Screen" or item.data["focusable"]]

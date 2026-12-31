@@ -1,9 +1,9 @@
 """いくつかの画面で使う部品。"""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
-LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ", Toast="トースト")
+LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")
 
 
 def panel(title):
@@ -13,6 +13,27 @@ def panel(title):
     layout.setContentsMargins(8, 6, 8, 8)
     layout.addWidget(QLabel(title, objectName="title"))
     return box, layout
+
+
+class Fold(QPushButton):
+    """押すと、下の内容を折り畳むか、開く見出し。switched は、開いたかを知らせる。"""
+
+    switched = Signal(bool)
+
+    def __init__(self, text, opened, tip):
+        super().__init__(objectName="fold", toolTip=tip)
+        self.words, self.opened = text, opened
+        self.clicked.connect(lambda: self.open(not self.opened))
+        self.show_words(text)
+
+    def show_words(self, text):
+        self.words = text
+        self.setText(f"{'▼' if self.opened else '▶'}　{text}")
+
+    def open(self, on):
+        self.opened = on
+        self.show_words(self.words)
+        self.switched.emit(on)
 
 
 def row(*widgets):
@@ -45,6 +66,11 @@ class Number(QSpinBox):
     def wheelEvent(self, event):
         """画面を送るつもりのホイールで、値を変えない。"""
         event.ignore()
+
+
+def scene_name(document):
+    """表示名。なければ ID。"""
+    return document.data.get("name") or document.id
 
 
 def scene_label(document):

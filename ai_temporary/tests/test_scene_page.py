@@ -422,12 +422,6 @@ def test_layouts_and_screen_behind(shop):
     page = shop.open("SettingSound")
     assert page.screen == "Setting" and page.canvas.has_back and page.shown_layouts() == ["Footer"]
     assert page.canvas.at(page.canvas.to_view((10, 10))) is None
-    page = shop.open("Message")
-    page.canvas.choose([])
-    before = page.document.data["rect"]["position"]
-    grip = next(grip[2] for grip in page.canvas.grips() if grip[0] == "carry")
-    shop.pull(grip, grip + QPointF(0, 16 * page.canvas.scale))
-    assert page.document.data["rect"]["position"] != before
 
 
 def test_canvas_places_same_as_render(shop):

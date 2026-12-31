@@ -37,6 +37,11 @@ def filled(schema, data):
     return _walk(schema, schema, data, True)
 
 
+def filled_part(root, schema, value):
+    """root の中の schema に当てはまる値に、既定値を補った複製を返す。"""
+    return _walk(root, schema, value, True)
+
+
 def _walk(root, schema, value, fill):
     schema = resolve(root, schema, value)
     if value is None:

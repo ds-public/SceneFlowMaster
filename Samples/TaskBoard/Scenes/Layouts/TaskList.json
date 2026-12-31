@@ -38,7 +38,7 @@
 							"results": {
 								"Save": [
 									{ "action": "RuntimeCall", "name": "SaveTask", "memo": "入力した内容で、新しい作業を作る" },
-									{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+									{ "action": "ShowToast", "text": "作業を保存しました" }
 								],
 								"Delete": [
 									{
@@ -47,7 +47,7 @@
 										"results": {
 											"Delete": [
 												{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する" },
-												{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+												{ "action": "ShowToast", "text": "作業を削除しました" }
 											]
 										}
 									}
@@ -95,7 +95,7 @@
 									"results": {
 										"Save": [
 											{ "action": "RuntimeCall", "name": "SaveTask", "memo": "選んだ作業に、入力した内容を反映する" },
-											{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+											{ "action": "ShowToast", "text": "作業を保存しました" }
 										],
 										"Delete": [
 											{
@@ -104,7 +104,7 @@
 												"results": {
 													"Delete": [
 														{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する" },
-														{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+														{ "action": "ShowToast", "text": "作業を削除しました" }
 													]
 												}
 											}

@@ -14,6 +14,8 @@ from .files import content, digest
 SUFFIX = ".sfm.json"
 VARIABLE = "SCENEFLOWMASTER_PROJECT"
 FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Components": "Component"}
+# トーストがシーンだったときのフォルダ
+OLD_TOASTS = "Scenes/Toasts"
 # なければ、空のものとして扱う文書
 SHARED = {"Styles.json": "StyleList", "Assets.json": "AssetList", "FlowView.json": "FlowView"}
 
@@ -71,6 +73,9 @@ class Project:
             setattr(self.model, dict(StyleList="styles", AssetList="assets", FlowView="view")[kind], document)
         for folder, kind in FOLDERS.items():
             self._folder(folder, kind)
+        if not fixed and any((self.root / OLD_TOASTS).glob("*.json")):
+            self.problems.append(Problem("UNSUPPORTED_VERSION", f"{OLD_TOASTS} は使えなくなりました。トーストは、共通設定の toast のスロットと、ShowToast の文で"
+                                         "作り直してから、このフォルダを削除してください。", file=OLD_TOASTS))
         if self.problems:
             raise Problems(self.problems)
         self._unused_files()

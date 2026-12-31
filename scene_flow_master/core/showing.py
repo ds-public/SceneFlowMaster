@@ -18,15 +18,16 @@ class View:
     popup: tuple | None = None
 
 
-def items(painter, area, views, focus=None, pointer=None, fade=None):
+def items(painter, area, views, focus=None, pointer=None, fade=None, beat=1.0):
     """描く順の一覧。Painter.items と同じ形。
 
-    focus はカーソルを合わせる部品、pointer は専用のカーソルを置く点、fade は (色, 濃さ)。
+    focus はカーソルを合わせる部品、pointer は専用のカーソルを置く点、fade は (色, 濃さ)、beat はカーソルの濃さ。
     """
     for view in views:
         data = view.stage.document.data
         fill = data.get("background" if view.stage.document.kind == "Screen" else "backdrop")
-        if fill and view.share > 0:
+        # 完全に透明な色は、描く処理をしない
+        if fill and not fill.startswith("#00") and view.share > 0:
             yield painter.fill(area, fill, view.share)
         whole = view.pose.get(None, {})
         matrix = tweening.scene_matrix(view.stage.document, area, whole, view.shift)
@@ -38,10 +39,8 @@ def items(painter, area, views, focus=None, pointer=None, fade=None):
                 yield from painter.popup(node, view.popup[1], area)
     if fade and fade[1] > 0:
         yield painter.fill(area, *fade)
-    if focus:
-        yield from painter.cursor(focus)
-    if pointer:
-        yield from painter.pointer(pointer)
+    for image, matrix, opacity, *rest in (*(painter.cursor(focus) if focus else ()), *(painter.pointer(pointer) if pointer else ())):
+        yield image, matrix, opacity * beat, *rest
 
 
 def popup_box(node, area):

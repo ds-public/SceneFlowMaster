@@ -115,6 +115,9 @@ STATE = obj({key: optional(part) for key, part in dict(
     borderColor=COLOR, borderWidth=number(0), cornerRadius=number(0), scale=number(0), opacity=RATIO).items()})
 STATES = obj({key: optional(ref("State")) for key in ("Normal", "Selected", "Focused", "Hover", "Pressed", "Disabled")})
 VALUE_TYPES = ("Text", "Integer", "Number", "Boolean", "Image")
+# 登場と退場に、薄れる動きを最初から付けたもの
+FADING = [dict(property="opacity", value=0, delay=0, duration=0.15, ease="Linear")]
+SOFT = default(obj(dict.fromkeys(("enter", "exit"), default(array(union("property", [name for name in TWEENS if name != "Tweens"])), FADING))), {})
 DATA = obj(dict(key=KEY, valueType=enum(*VALUE_TYPES, "List"),
                 sample=default(dict(type=["string", "number", "boolean", "null"]), None),
                 format=default(text(200), "{value}"), memo=MEMO))
@@ -132,6 +135,8 @@ def words(align="Center"):
 
 # --- UI 部品 ---
 
+ALIGN = default(enum("Left", "Center", "Right"), "Center")
+FONT = dict(font=default(nullable(target("asset:Font")), None), size=default(nullable(number(1)), None))
 DIRECTION = default(enum("Horizontal", "Vertical"), "Horizontal")
 VALUE_CHANGED = ("ValueChanged",)
 # 種類ごとの (固有の項目, 発生する操作)。操作が None の種類は、操作とカーソルの項目を持たない
@@ -186,9 +191,8 @@ def elements(names, interactive):
             if interactive:
                 event = ID if name == "Component" else enum(*events, "Focused")
                 parts["interactions"] = default(array(obj(dict(id=ID, event=event, memo=MEMO, actions=default(ref("Actions"), [])))), [])
-            if interactive is not None:
-                parts["navigation"] = default(obj({key: default(MOVE, "Auto") for key in ("up", "down", "left", "right")}), {})
-                parts["focusable"] = ON
+            parts["navigation"] = default(obj({key: default(MOVE, "Auto") for key in ("up", "down", "left", "right")}), {})
+            parts["focusable"] = ON
         if name in CONTAINERS:
             parts["children"] = default(array(ref("Element")), [])
         found[name] = obj(parts) | {"x-element": True}
@@ -202,6 +206,12 @@ FADE = {key: FADE[key] for key in ("enabled", "color", "out", "hold", "in", "ove
 ACTION_FADE = optional(obj({key: optional(part) for key, part in FADE.items()}))
 
 
+SLOTS = 4
+# 実行時に文を決めるときの、ランタイムの情報の名前
+REPLACED = default(nullable(KEY), None)
+SPOKEN = obj(dict(text=text(), key=REPLACED, align=ALIGN))
+
+
 def actions(kind):
     items = dict(
         GoToScreen=dict(screen=target("screen"), history=default(enum("Push", "Replace", "Clear"), "Push"), fade=ACTION_FADE),
@@ -211,7 +221,13 @@ def actions(kind):
         OpenDialog=dict(dialog=target("dialog"), results=default(table(ref("Actions")), {})),
         CloseDialog=dict(result=default(nullable(ID), None)),
         CloseAllDialogs={},
-        ShowToast=dict(toast=target("toast"), text=default(table(text()), {})),
+        OpenCommonDialog=dict(
+            title=default(dict(SPOKEN, type=["object", "null"]), None), message=SPOKEN,
+            buttons=array(obj(dict(text=text(), key=REPLACED)), minItems=1), buttonAlign=ALIGN,
+            initialButton=default(number(0, kind="integer"), 0), cancelButton=default(nullable(number(0, kind="integer")), None),
+            closeOnBackdrop=OFF, backdrop=default(COLOR, "#80000000"),
+            results=default(table(ref("Actions"), dict(type="string", pattern=f"^(-1|0|[1-9][0-9]*){END}")), {})),
+        ShowToast=dict(text=text(), key=REPLACED, slot=default(number(0, SLOTS - 1, "integer"), 0), duration=default(nullable(SECONDS), None)),
         PlaySe=dict(asset=target("asset:Se"), volume=default(RATIO, 1)),
         Branch=dict(cases=array(obj(dict(name=KEY, memo=MEMO, actions=default(ref("Actions"), []))))),
         RuntimeCall=dict(name=KEY, memo=MEMO, wait=ON),
@@ -252,15 +268,11 @@ ALL = list(ELEMENTS)
 
 def scene(kind, own):
     parts = COMMON | own | dict(tweens=default(ref("Tweens"), {}))
-    if kind == "Toast":
-        defs = elements(["Panel", "Label", "Image", "Placeholder", "ProgressBar", "Component"], None)
-    else:
-        parts |= dict(
-            focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=OFF, remember=OFF if kind == "Dialog" else ON)), {}),
-            triggers=default(array(union("event", list(TRIGGERS))), []))
-        defs = elements(ALL, True) | actions(kind) | TRIGGERS
-    parts |= dict(elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
-    return document(kind, parts, defs)
+    parts |= dict(
+        focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=ON, remember=OFF if kind == "Dialog" else ON)), {}),
+        triggers=default(array(union("event", list(TRIGGERS))), []),
+        elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
+    return document(kind, parts, elements(ALL, True) | actions(kind) | TRIGGERS)
 
 
 BUTTONS = ["South", "East", "West", "North", "LeftShoulder", "RightShoulder", "LeftTrigger", "RightTrigger", "Start", "Select",
@@ -282,9 +294,34 @@ INPUTS = dict(
     Left=assigned("左", ["Left", "A"], ["DPadLeft", "LeftStickLeft"]),
     Right=assigned("右", ["Right", "D"], ["DPadRight", "LeftStickRight"]),
     TabPrevious=assigned("前のタブ", ["Q"], ["LeftShoulder"]), TabNext=assigned("次のタブ", ["E"], ["RightShoulder"]),
+    ScrollUp=assigned("文を上へ送る", ["PageUp"], ["LeftShoulder"]), ScrollDown=assigned("文を下へ送る", ["PageDown"], ["RightShoulder"]),
     Menu=assigned("メニュー", ["Tab"], ["Start"]))
 SIZE = vector(number(1, 8192, "integer"))
 SE = default(nullable(target("asset:Se")), None)
+WIDEST = default(nullable(number(1)), None)
+LEAST = default(number(0), 0)
+
+
+def slot(on, anchor, position):
+    """トーストの 1 つのスロット。"""
+    return default(obj(dict(
+        enabled=default(BOOL, on), name=NAME, anchor=default(vector(RATIO), anchor), pivot=default(vector(), anchor),
+        position=default(vector(), position), minWidth=LEAST, maxWidth=WIDEST, padding=default(EDGES, [8, 4, 8, 4]), **FONT, align=ALIGN,
+        lineSpacing=default(number(), 0), style=default(nullable(target("style")), None), tweens=SOFT, duration=default(SECONDS, 2),
+        overlap=default(enum("Queue", "Replace", "Stack"), "Queue"), direction=default(enum("Up", "Down", "Left", "Right"), "Down"),
+        spacing=default(number(), 4))), {})
+
+
+TOAST = default(obj(dict(slots=default(obj({
+    "0": slot(True, [0.5, 1], [0, -8]), "1": slot(False, [0.5, 0], [0, 8]),
+    "2": slot(False, [1, 1], [-8, -8]), "3": slot(False, [1, 0], [-8, 8])}), {}))), {})
+LINES = default(obj(dict(**FONT, color=default(COLOR, WHITE), lineSpacing=default(number(), 0))), {})
+COMMON_DIALOG = default(obj(dict(
+    minWidth=LEAST, maxWidth=WIDEST, maxHeight=WIDEST, padding=default(EDGES, [16, 16, 16, 16]), titleSpacing=default(number(0), 8),
+    buttonsSpacing=default(number(0), 16), style=default(nullable(target("style")), None), tweens=SOFT, title=LINES, message=LINES,
+    button=default(obj(dict(
+        style=default(nullable(target("style")), None), height=default(number(1), 24), minWidth=default(number(0), 64),
+        maxWidth=default(number(1), 160), padding=default(EDGES, [8, 4, 8, 4]), spacing=default(number(0), 8), **FONT)), {}))), {})
 ALIGNED = dict(name=NAME, memo=MEMO)
 
 
@@ -308,7 +345,7 @@ ONE = dict(id=ID)
 OPERATIONS = dict(
     SetProject=dict(values=ANY),
     SetInput=VALUES, RenameInput=TO, DeleteInput=ONE,
-    CreateScene=dict(kind=enum("Screen", "Layout", "Dialog", "Toast"), id=ID, values=optional(ANY)),
+    CreateScene=dict(kind=enum("Screen", "Layout", "Dialog"), id=ID, values=optional(ANY)),
     SetScene=VALUES, DuplicateScene=TO, RenameScene=TO, DeleteScene=ONE,
     SetScreenLayout=dict(screen=ID, layout=ID, initial=optional(BOOL), overrides=optional(ANY), index=POSITION["index"]),
     RemoveScreenLayout=dict(screen=ID, layout=ID),
@@ -338,8 +375,10 @@ OPERATIONS = dict(
     Lock=ELEMENT_FIELD | dict(element=optional(ID)),
     Unlock=ELEMENT_FIELD | dict(element=optional(ID)),
     SetNodePosition=dict(id=ID, position=nullable(vector())),
+    MoveScene=dict(id=ID, index=optional(number(0, kind="integer"))),
     ArrangeNodes={},
-    SetNotes=dict(notes=array(ANY)))
+    SetNotes=dict(notes=array(ANY)),
+    SetContainers=dict(containers=array(ANY)))
 
 
 def operations():
@@ -350,11 +389,12 @@ def operations():
 STEP = dict(choose=optional(array(KEY)))
 AIM = dict(element=optional(text(200, 1)), item=optional(number(0, kind="integer")), position=optional(vector()), touch=optional(BOOL))
 STEPS = dict(
-    Wait=dict(seconds=optional(SECONDS), until=optional(enum("Idle"))), Click=AIM, LongPress=AIM, Hover=AIM,
+    Wait=dict(seconds=optional(SECONDS), until=optional(enum("Idle"))), Click=AIM | dict(button=optional(number(0, kind="integer"))), LongPress=AIM, Hover=AIM,
     Drag=AIM | dict(by=vector()), Input=dict(input=target("input"), seconds=optional(SECONDS)),
     SetValue=dict(element=text(200, 1), value=dict(type=["string", "number", "boolean"])),
     RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
-    Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), toasts=optional(array(ID)),
+    Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), commonDialog=optional(BOOL),
+                toasts=optional(array(obj(dict(slot=number(0, SLOTS - 1, "integer"), text=text())))),
                 focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL)))
 
 
@@ -375,15 +415,14 @@ def build():
         fade=default(obj({key: default(FADE[key], value) for key, value in zip(
             FADE, (True, "#FF000000", 0.15, 0, 0.15, False))}), {}),
         se=default(obj(dict(focus=SE, submit=SE, cancel=SE, disabled=SE)), {}),
-        toast=default(obj(dict(overlap=default(enum("Queue", "Replace", "Stack"), "Queue"),
-                               direction=default(enum("Up", "Down", "Left", "Right"), "Down"), spacing=default(number(), 4))), {}),
+        toast=TOAST, commonDialog=COMMON_DIALOG,
         cursor=default(obj(dict(
             hover=default(enum("Pointer", "Focus"), "Pointer"),
             pointer=default(obj(dict(image=default(IMAGE, None), hotspot=default(vector(RATIO), [0, 1]))), {}),
             focus=default(obj(dict(image=default(IMAGE, None), fit=default(enum("Point", "Frame"), "Point"),
                                    anchor=default(vector(), [0, 0.5]), pivot=default(vector(), [1, 0.5]),
                                    offset=default(vector(), [-2, 0]), padding=default(EDGES, [0, 0, 0, 0]))), {}))), {}),
-        inputs=default(obj(INPUTS, INPUT) | dict(propertyNames=ID), {})))
+        inputs=default(obj(INPUTS, INPUT) | dict(propertyNames=ID), {})), TWEENS)
     layout = obj(dict(layout=target("layout"), initial=OFF, overrides=default(table(ref("Actions")), {})))
     bgm = obj(dict(mode=default(enum("Keep", "Play", "Stop"), "Keep"), asset=default(nullable(target("asset:Bgm")), None),
                    restart=OFF, fade=default(SECONDS, 0), volume=default(RATIO, 1)))
@@ -392,7 +431,6 @@ def build():
     yield scene("Dialog", dict(
         backdrop=default(COLOR, "#80000000"), results=default(array(obj(dict(id=ID, name=NAME))), []),
         cancelResult=default(nullable(ID), None), closeOnBackdrop=OFF))
-    yield scene("Toast", dict(duration=default(SECONDS, 2), rect=RECT))
     yield document("Component", COMMON | dict(
         root=ref("Element"),
         properties=default(table(obj(dict(element=target("element"), path=dict(
@@ -406,13 +444,16 @@ def build():
         TWEENS | dict(State=STATE))
     yield document("AssetList", dict(assets=default(table(union("kind", list(assets()))), {})), assets())
     yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
-                                    notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), [])))
+                                    notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), []),
+                                    containers=default(array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
+                                                                      scenes=array(ID, minItems=1)))), []),
+                                    order=default(array(ID), [])))
     blank = nullable(ID)
     yield script()
     yield document("RuntimeSceneFlow", dict(startScreen=nullable(ID), transitions=array(obj(dict(
         screen=ID, scene=ID, element=blank, trigger=blank, event=KEY,
-        conditions=array(obj(dict(kind=enum("Branch", "DialogResult"), name=KEY))),
-        action=enum("GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "ShowToast", "Quit"),
+        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult"), name=KEY))),
+        action=enum("GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "OpenCommonDialog", "Quit"),
         target=blank, overridden=BOOL)))))
 
 
@@ -420,7 +461,7 @@ def build():
 
 # 指示書の文書と、元になる制作データの文書
 RUNTIME = dict(RuntimeProject="SceneFlowProject", RuntimeScreen="Screen", RuntimeLayout="Layout", RuntimeDialog="Dialog",
-               RuntimeToast="Toast", RuntimeComponent="Component", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
+               RuntimeComponent="Component", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
 # 指示書に含めない、制作用の項目
 LEFT_OUT = {"locked", "suppressedWarnings", "snap", "tweenPresets"}
 

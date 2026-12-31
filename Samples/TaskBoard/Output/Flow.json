@@ -126,17 +126,6 @@
 		},
 		{
 			"screen": "Main",
-			"scene": "Preference",
-			"element": "Reset",
-			"trigger": "Reset_Click",
-			"event": "Click",
-			"conditions": [],
-			"action": "ShowToast",
-			"target": "Notice",
-			"overridden": false
-		},
-		{
-			"screen": "Main",
 			"scene": "TaskList",
 			"element": "New",
 			"trigger": "New_Click",
@@ -152,31 +141,9 @@
 			"element": "New",
 			"trigger": "New_Click",
 			"event": "Click",
-			"conditions": [ { "kind": "DialogResult", "name": "Save" } ],
-			"action": "ShowToast",
-			"target": "Notice",
-			"overridden": false
-		},
-		{
-			"screen": "Main",
-			"scene": "TaskList",
-			"element": "New",
-			"trigger": "New_Click",
-			"event": "Click",
 			"conditions": [ { "kind": "DialogResult", "name": "Delete" } ],
 			"action": "OpenDialog",
 			"target": "ConfirmDelete",
-			"overridden": false
-		},
-		{
-			"screen": "Main",
-			"scene": "TaskList",
-			"element": "New",
-			"trigger": "New_Click",
-			"event": "Click",
-			"conditions": [ { "kind": "DialogResult", "name": "Delete" }, { "kind": "DialogResult", "name": "Delete" } ],
-			"action": "ShowToast",
-			"target": "Notice",
 			"overridden": false
 		},
 		{
@@ -196,31 +163,9 @@
 			"element": "Tasks",
 			"trigger": "Tasks_Submit",
 			"event": "ItemSubmit",
-			"conditions": [ { "kind": "DialogResult", "name": "Save" } ],
-			"action": "ShowToast",
-			"target": "Notice",
-			"overridden": false
-		},
-		{
-			"screen": "Main",
-			"scene": "TaskList",
-			"element": "Tasks",
-			"trigger": "Tasks_Submit",
-			"event": "ItemSubmit",
 			"conditions": [ { "kind": "DialogResult", "name": "Delete" } ],
 			"action": "OpenDialog",
 			"target": "ConfirmDelete",
-			"overridden": false
-		},
-		{
-			"screen": "Main",
-			"scene": "TaskList",
-			"element": "Tasks",
-			"trigger": "Tasks_Submit",
-			"event": "ItemSubmit",
-			"conditions": [ { "kind": "DialogResult", "name": "Delete" }, { "kind": "DialogResult", "name": "Delete" } ],
-			"action": "ShowToast",
-			"target": "Notice",
 			"overridden": false
 		}
 	]

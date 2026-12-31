@@ -47,7 +47,7 @@ python -m scene_flow_master <コマンド> [対象] [オプション]
 | `history` | 保存の履歴 |
 | `autosaves` | 自動で退避したデータの一覧 |
 
-種別は、`project`、`screen`、`layout`、`dialog`、`toast`、`component`、`style`、`tween-preset`、`asset`、`input` とする。
+種別は、`project`、`screen`、`layout`、`dialog`、`component`、`style`、`tween-preset`、`asset`、`input` とする。
 
 ### 3.2 作業区間
 
@@ -80,7 +80,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--output FILE` | 必須 | 出力する PNG。既存のファイルは置き換える |
 | `--size WxH` | 解像度の設定 | 仮想画面の広さ。`Variable` だけで変えられる |
 | `--zoom N` | 1 | 1〜4 の倍率 |
-| `--layouts`、`--dialogs`、`--toasts` | 最初から表示するもの | 重ねて表示するシーン。空文字なら、なし |
+| `--layouts`、`--dialogs` | 最初から表示するもの | 重ねて表示するシーン。空文字なら、なし |
 | `--screen ID` | なし | レイアウトなどを描くときに、背後に表示するスクリーン |
 | `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
@@ -88,6 +88,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--guides` | なし | 部品の枠と ID、グリッドを重ねる |
 
 部品は、ID で指定する。再利用する部品の中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
+
+`render-toast --slot N --text 文 --output FILE` は、トーストの PNG を、`render-common-dialog --input FILE --output FILE` は、汎用ダイアログの PNG を出力する。どちらも、仮想画面の大きさで、背後は透明とする。`--input` には、`OpenCommonDialog` の動作の JSON を渡す（`-` は標準入力）。`--size` と `--zoom` も使える。
 
 `render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。長いほうの辺が 8192 を超えるときは、縮小する。
 
@@ -115,14 +117,14 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `do` | 内容 |
 | --- | --- |
 | `Wait` | 秒数か、`until` の `Idle`（動作と Tween がすべて終わるまで）を待つ |
-| `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。`Hover` で両方を省くと、マウスを画面の外へ出す |
+| `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。汎用ダイアログのボタンは、`button` に番号を書く。`Hover` で両方を省くと、マウスを画面の外へ出す |
 | `Drag` | 部品か座標から、`by` の `[X, Y]` だけドラッグする |
 | `Input` | 論理的な入力を送る。`seconds` があれば、その間、押し続ける |
 | `SetValue` | スライダーや入力欄の値を変える |
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `screen`、`layouts`、`dialogs`、`toasts`、`focus`、`bgm`、`ended`（終了したか）が一致しなければ、エラーとする |
+| `Expect` | `screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
 - 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
@@ -203,7 +205,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | 登録した Tween | `SetTweenPreset`、`RenameTweenPreset`、`DeleteTweenPreset` | `id`、`values`、`to` |
 | 素材 | `SetAsset`、`RenameAsset`、`DeleteAsset` | `id`、`values`、`to` |
 | ロック | `Lock`、`Unlock` | `scene`、`element`、`component` |
-| フロー編集 | `SetNodePosition`、`ArrangeNodes`、`SetNotes` | `id`、`position`、`notes` |
+| フロー編集 | `MoveScene`、`SetNodePosition`、`ArrangeNodes`、`SetNotes`、`SetContainers` | `id`、`index`、`position`、`notes`、`containers` |
 
 - UI 部品の操作では、`scene` の代わりに `component` を書くと、再利用する部品の中を変える。
 - `AlignElements` の `mode` は、`Left`、`Center`、`Right`、`Top`、`Middle`、`Bottom`、`SameWidth`、`SameHeight` とする。選んだものの全体の端か中央に揃え、1 つだけなら親に揃える。大きさは、`ids` の最初のものに合わせる。
@@ -213,7 +215,10 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
 - `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
-- `ArrangeNodes` は、すべてのノードを、最初のスクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。今の位置は失われる。
+- `MoveScene` は、シーンの一覧での順を変える。`index` は、同じ種類の中の番号とし、元の場所から取り除いた後で数える。`list` も、この順で返す。
+- `ArrangeNodes` は、すべてのノードを、最初のスクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。コンテナの中のシーンは、まとめて並べる。今の位置は失われる。
+- `SetNotes` と `SetContainers` は、すべての注釈、すべてのコンテナを、渡した配列に置き換える。シーンの ID の変更と削除は、コンテナにも反映する。
+- `render-flow` と指示書の遷移図では、折り畳んだコンテナも、開いた姿で描く。
 - `index` は 0 から数える。省略すると最後とし、`DuplicateElement` では元の部品の次とする。`MoveElement` では、元の場所から取り除いた後の番号とし、`parent` を省略すると親を変えない。シーンの直下は `null` とする。
 - `RenameScene` などの ID の変更では、参照もすべて直す。大文字と小文字だけを変える場合は、別の ID に変えて保存してから、もう一度変える。
 - 参照されているものの削除は、`--confirm` があっても `REFERENCE_IN_USE` のエラーとする。先に参照を取り除く。同じ操作列で行える。
@@ -278,7 +283,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | 0 | 成功。警告を含む場合もある | |
 | 1 | 内部エラー、依存パッケージの不足 | `INTERNAL_ERROR`、`MISSING_DEPENDENCY` |
 | 2 | コマンドか引数の誤り | `INVALID_ARGUMENT` |
-| 3 | データか操作の内容の誤り | [仕様書 第 12 章](02-Specification.md#12-検証) のコード、`UNSUPPORTED_VERSION`、`REFERENCE_IN_USE`、`ELEMENT_LOCKED`、`EXPECTATION_FAILED`、`STRICT_WARNING` |
+| 3 | データか操作の内容の誤り | [仕様書 第 12 章](02-Specification.md#12-検証) のコード（`TOAST_SLOT_DISABLED`、`COMMON_DIALOG_OVERFLOW` など）、`UNSUPPORTED_VERSION`、`REFERENCE_IN_USE`、`ELEMENT_LOCKED`、`EXPECTATION_FAILED`、`STRICT_WARNING` |
 | 4 | 入出力の失敗 | `READ_FAILED`、`WRITE_FAILED` |
 | 5 | 使用中、または復旧が必要 | `SESSION_LOCKED`、`SESSION_BUSY`、`RECOVERY_REQUIRED` |
 | 6 | 外部変更の検出 | `EXTERNAL_MODIFICATION` |
@@ -294,6 +299,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | フロー編集 | シーンときっかけの操作、`flow`、`render-flow`、フロー編集の操作 |
 | シーン編集 | UI 部品、整列、アンカー、Tween、スタイルの操作、`render`、`rects` |
 | 再利用する部品の編集 | 再利用する部品の操作 |
+| トースト、汎用ダイアログの編集 | `SetProject`、`render-toast`、`render-common-dialog` |
 | 素材の管理 | `import`、素材の操作 |
 | プレビュー | `simulate` |
 | 検証、参照元の確認 | `validate`、`refs` |

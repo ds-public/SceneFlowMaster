@@ -54,7 +54,7 @@ FILES = {
         elements=[dict(id="Menu", type="Panel", rect=RECT, children=[
             button("Start", [dict(action="PlaySe", asset="Decide"), dict(action="Branch", cases=[
                 dict(name="データあり", actions=[dict(dialog("Confirm"), results={
-                    "Yes": [dict(action="ShowToast", toast="Saved", text={"Text": "読み込みました"}), go("Shop")]})]),
+                    "Yes": [dict(action="ShowToast", text="読み込みました"), go("Shop")]})]),
                 dict(name="データなし", actions=[go("Shop")])])], style="Basic")])]),
     "Scenes/Screens/Shop.json": dict(
         type="Screen", formatVersion=1, layouts=[dict(layout="Footer", initial=True), dict(layout="Goods")],
@@ -72,8 +72,6 @@ FILES = {
         type="Dialog", formatVersion=1, results=[dict(id="Yes"), dict(id="No")], cancelResult="No",
         elements=[button("Yes", [dict(action="CloseDialog", result="Yes")], at(-30, 0)),
                   button("No", [dict(action="CloseDialog", result="No")], at(30, 0))]),
-    "Scenes/Toasts/Saved.json": dict(
-        type="Toast", formatVersion=1, rect=RECT, elements=[dict(id="Text", type="Label", rect=RECT)]),
 }
 
 

@@ -209,28 +209,1262 @@
 		"toast": {
 			"type": "object",
 			"properties": {
-				"overlap": {
-					"type": "string",
-					"enum": [
-						"Queue",
-						"Replace",
-						"Stack"
-					],
-					"default": "Queue"
-				},
-				"direction": {
-					"type": "string",
-					"enum": [
-						"Up",
-						"Down",
-						"Left",
-						"Right"
-					],
-					"default": "Down"
-				},
-				"spacing": {
+				"slots": {
+					"type": "object",
+					"properties": {
+						"0": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": true
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"default": ""
+								},
+								"anchor": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0,
+										"maximum": 1
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0.5,
+										1
+									]
+								},
+								"pivot": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0.5,
+										1
+									]
+								},
+								"position": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0,
+										-8
+									]
+								},
+								"minWidth": {
+									"type": "number",
+									"minimum": 0,
+									"default": 0
+								},
+								"maxWidth": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"padding": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0
+									},
+									"minItems": 4,
+									"maxItems": 4,
+									"default": [
+										8,
+										4,
+										8,
+										4
+									]
+								},
+								"font": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "asset:Font",
+									"default": null
+								},
+								"size": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"align": {
+									"type": "string",
+									"enum": [
+										"Left",
+										"Center",
+										"Right"
+									],
+									"default": "Center"
+								},
+								"lineSpacing": {
+									"type": "number",
+									"default": 0
+								},
+								"style": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "style",
+									"default": null
+								},
+								"tweens": {
+									"type": "object",
+									"properties": {
+										"enter": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										},
+										"exit": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										}
+									},
+									"required": [],
+									"additionalProperties": false,
+									"default": {}
+								},
+								"duration": {
+									"type": "number",
+									"minimum": 0,
+									"x-decimals": 3,
+									"default": 2
+								},
+								"overlap": {
+									"type": "string",
+									"enum": [
+										"Queue",
+										"Replace",
+										"Stack"
+									],
+									"default": "Queue"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"Up",
+										"Down",
+										"Left",
+										"Right"
+									],
+									"default": "Down"
+								},
+								"spacing": {
+									"type": "number",
+									"default": 4
+								}
+							},
+							"required": [],
+							"additionalProperties": false,
+							"default": {}
+						},
+						"1": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": false
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"default": ""
+								},
+								"anchor": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0,
+										"maximum": 1
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0.5,
+										0
+									]
+								},
+								"pivot": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0.5,
+										0
+									]
+								},
+								"position": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										0,
+										8
+									]
+								},
+								"minWidth": {
+									"type": "number",
+									"minimum": 0,
+									"default": 0
+								},
+								"maxWidth": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"padding": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0
+									},
+									"minItems": 4,
+									"maxItems": 4,
+									"default": [
+										8,
+										4,
+										8,
+										4
+									]
+								},
+								"font": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "asset:Font",
+									"default": null
+								},
+								"size": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"align": {
+									"type": "string",
+									"enum": [
+										"Left",
+										"Center",
+										"Right"
+									],
+									"default": "Center"
+								},
+								"lineSpacing": {
+									"type": "number",
+									"default": 0
+								},
+								"style": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "style",
+									"default": null
+								},
+								"tweens": {
+									"type": "object",
+									"properties": {
+										"enter": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										},
+										"exit": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										}
+									},
+									"required": [],
+									"additionalProperties": false,
+									"default": {}
+								},
+								"duration": {
+									"type": "number",
+									"minimum": 0,
+									"x-decimals": 3,
+									"default": 2
+								},
+								"overlap": {
+									"type": "string",
+									"enum": [
+										"Queue",
+										"Replace",
+										"Stack"
+									],
+									"default": "Queue"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"Up",
+										"Down",
+										"Left",
+										"Right"
+									],
+									"default": "Down"
+								},
+								"spacing": {
+									"type": "number",
+									"default": 4
+								}
+							},
+							"required": [],
+							"additionalProperties": false,
+							"default": {}
+						},
+						"2": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": false
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"default": ""
+								},
+								"anchor": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0,
+										"maximum": 1
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										1,
+										1
+									]
+								},
+								"pivot": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										1,
+										1
+									]
+								},
+								"position": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										-8,
+										-8
+									]
+								},
+								"minWidth": {
+									"type": "number",
+									"minimum": 0,
+									"default": 0
+								},
+								"maxWidth": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"padding": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0
+									},
+									"minItems": 4,
+									"maxItems": 4,
+									"default": [
+										8,
+										4,
+										8,
+										4
+									]
+								},
+								"font": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "asset:Font",
+									"default": null
+								},
+								"size": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"align": {
+									"type": "string",
+									"enum": [
+										"Left",
+										"Center",
+										"Right"
+									],
+									"default": "Center"
+								},
+								"lineSpacing": {
+									"type": "number",
+									"default": 0
+								},
+								"style": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "style",
+									"default": null
+								},
+								"tweens": {
+									"type": "object",
+									"properties": {
+										"enter": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										},
+										"exit": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										}
+									},
+									"required": [],
+									"additionalProperties": false,
+									"default": {}
+								},
+								"duration": {
+									"type": "number",
+									"minimum": 0,
+									"x-decimals": 3,
+									"default": 2
+								},
+								"overlap": {
+									"type": "string",
+									"enum": [
+										"Queue",
+										"Replace",
+										"Stack"
+									],
+									"default": "Queue"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"Up",
+										"Down",
+										"Left",
+										"Right"
+									],
+									"default": "Down"
+								},
+								"spacing": {
+									"type": "number",
+									"default": 4
+								}
+							},
+							"required": [],
+							"additionalProperties": false,
+							"default": {}
+						},
+						"3": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": false
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"default": ""
+								},
+								"anchor": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0,
+										"maximum": 1
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										1,
+										0
+									]
+								},
+								"pivot": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										1,
+										0
+									]
+								},
+								"position": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									},
+									"minItems": 2,
+									"maxItems": 2,
+									"default": [
+										-8,
+										8
+									]
+								},
+								"minWidth": {
+									"type": "number",
+									"minimum": 0,
+									"default": 0
+								},
+								"maxWidth": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"padding": {
+									"type": "array",
+									"items": {
+										"type": "number",
+										"minimum": 0
+									},
+									"minItems": 4,
+									"maxItems": 4,
+									"default": [
+										8,
+										4,
+										8,
+										4
+									]
+								},
+								"font": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "asset:Font",
+									"default": null
+								},
+								"size": {
+									"type": [
+										"number",
+										"null"
+									],
+									"minimum": 1,
+									"default": null
+								},
+								"align": {
+									"type": "string",
+									"enum": [
+										"Left",
+										"Center",
+										"Right"
+									],
+									"default": "Center"
+								},
+								"lineSpacing": {
+									"type": "number",
+									"default": 0
+								},
+								"style": {
+									"type": [
+										"string",
+										"null"
+									],
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true,
+									"x-ref": "style",
+									"default": null
+								},
+								"tweens": {
+									"type": "object",
+									"properties": {
+										"enter": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										},
+										"exit": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"$ref": "#/$defs/Tween_position"
+													},
+													{
+														"$ref": "#/$defs/Tween_rotation"
+													},
+													{
+														"$ref": "#/$defs/Tween_scale"
+													},
+													{
+														"$ref": "#/$defs/Tween_opacity"
+													},
+													{
+														"$ref": "#/$defs/Tween_color"
+													}
+												],
+												"x-discriminator": "property",
+												"x-names": [
+													"position",
+													"rotation",
+													"scale",
+													"opacity",
+													"color"
+												]
+											},
+											"default": [
+												{
+													"property": "opacity",
+													"value": 0,
+													"delay": 0,
+													"duration": 0.15,
+													"ease": "Linear"
+												}
+											]
+										}
+									},
+									"required": [],
+									"additionalProperties": false,
+									"default": {}
+								},
+								"duration": {
+									"type": "number",
+									"minimum": 0,
+									"x-decimals": 3,
+									"default": 2
+								},
+								"overlap": {
+									"type": "string",
+									"enum": [
+										"Queue",
+										"Replace",
+										"Stack"
+									],
+									"default": "Queue"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"Up",
+										"Down",
+										"Left",
+										"Right"
+									],
+									"default": "Down"
+								},
+								"spacing": {
+									"type": "number",
+									"default": 4
+								}
+							},
+							"required": [],
+							"additionalProperties": false,
+							"default": {}
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				}
+			},
+			"required": [],
+			"additionalProperties": false,
+			"default": {}
+		},
+		"commonDialog": {
+			"type": "object",
+			"properties": {
+				"minWidth": {
 					"type": "number",
-					"default": 4
+					"minimum": 0,
+					"default": 0
+				},
+				"maxWidth": {
+					"type": [
+						"number",
+						"null"
+					],
+					"minimum": 1,
+					"default": null
+				},
+				"maxHeight": {
+					"type": [
+						"number",
+						"null"
+					],
+					"minimum": 1,
+					"default": null
+				},
+				"padding": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 4,
+					"maxItems": 4,
+					"default": [
+						16,
+						16,
+						16,
+						16
+					]
+				},
+				"titleSpacing": {
+					"type": "number",
+					"minimum": 0,
+					"default": 8
+				},
+				"buttonsSpacing": {
+					"type": "number",
+					"minimum": 0,
+					"default": 16
+				},
+				"style": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "style",
+					"default": null
+				},
+				"tweens": {
+					"type": "object",
+					"properties": {
+						"enter": {
+							"type": "array",
+							"items": {
+								"oneOf": [
+									{
+										"$ref": "#/$defs/Tween_position"
+									},
+									{
+										"$ref": "#/$defs/Tween_rotation"
+									},
+									{
+										"$ref": "#/$defs/Tween_scale"
+									},
+									{
+										"$ref": "#/$defs/Tween_opacity"
+									},
+									{
+										"$ref": "#/$defs/Tween_color"
+									}
+								],
+								"x-discriminator": "property",
+								"x-names": [
+									"position",
+									"rotation",
+									"scale",
+									"opacity",
+									"color"
+								]
+							},
+							"default": [
+								{
+									"property": "opacity",
+									"value": 0,
+									"delay": 0,
+									"duration": 0.15,
+									"ease": "Linear"
+								}
+							]
+						},
+						"exit": {
+							"type": "array",
+							"items": {
+								"oneOf": [
+									{
+										"$ref": "#/$defs/Tween_position"
+									},
+									{
+										"$ref": "#/$defs/Tween_rotation"
+									},
+									{
+										"$ref": "#/$defs/Tween_scale"
+									},
+									{
+										"$ref": "#/$defs/Tween_opacity"
+									},
+									{
+										"$ref": "#/$defs/Tween_color"
+									}
+								],
+								"x-discriminator": "property",
+								"x-names": [
+									"position",
+									"rotation",
+									"scale",
+									"opacity",
+									"color"
+								]
+							},
+							"default": [
+								{
+									"property": "opacity",
+									"value": 0,
+									"delay": 0,
+									"duration": 0.15,
+									"ease": "Linear"
+								}
+							]
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				},
+				"title": {
+					"type": "object",
+					"properties": {
+						"font": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Font",
+							"default": null
+						},
+						"size": {
+							"type": [
+								"number",
+								"null"
+							],
+							"minimum": 1,
+							"default": null
+						},
+						"color": {
+							"type": "string",
+							"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+							"format": "argb",
+							"default": "#FFFFFFFF"
+						},
+						"lineSpacing": {
+							"type": "number",
+							"default": 0
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				},
+				"message": {
+					"type": "object",
+					"properties": {
+						"font": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Font",
+							"default": null
+						},
+						"size": {
+							"type": [
+								"number",
+								"null"
+							],
+							"minimum": 1,
+							"default": null
+						},
+						"color": {
+							"type": "string",
+							"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+							"format": "argb",
+							"default": "#FFFFFFFF"
+						},
+						"lineSpacing": {
+							"type": "number",
+							"default": 0
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				},
+				"button": {
+					"type": "object",
+					"properties": {
+						"style": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "style",
+							"default": null
+						},
+						"height": {
+							"type": "number",
+							"minimum": 1,
+							"default": 24
+						},
+						"minWidth": {
+							"type": "number",
+							"minimum": 0,
+							"default": 64
+						},
+						"maxWidth": {
+							"type": "number",
+							"minimum": 1,
+							"default": 160
+						},
+						"padding": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0
+							},
+							"minItems": 4,
+							"maxItems": 4,
+							"default": [
+								8,
+								4,
+								8,
+								4
+							]
+						},
+						"spacing": {
+							"type": "number",
+							"minimum": 0,
+							"default": 8
+						},
+						"font": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Font",
+							"default": null
+						},
+						"size": {
+							"type": [
+								"number",
+								"null"
+							],
+							"minimum": 1,
+							"default": null
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
 				}
 			},
 			"required": [],
@@ -1374,6 +2608,256 @@
 						]
 					}
 				},
+				"ScrollUp": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100,
+							"default": ""
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true,
+							"default": []
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true,
+							"default": []
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {
+						"name": "文を上へ送る",
+						"keys": [
+							"PageUp"
+						],
+						"buttons": [
+							"LeftShoulder"
+						]
+					}
+				},
+				"ScrollDown": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100,
+							"default": ""
+						},
+						"keys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"A",
+									"B",
+									"C",
+									"D",
+									"E",
+									"F",
+									"G",
+									"H",
+									"I",
+									"J",
+									"K",
+									"L",
+									"M",
+									"N",
+									"O",
+									"P",
+									"Q",
+									"R",
+									"S",
+									"T",
+									"U",
+									"V",
+									"W",
+									"X",
+									"Y",
+									"Z",
+									"0",
+									"1",
+									"2",
+									"3",
+									"4",
+									"5",
+									"6",
+									"7",
+									"8",
+									"9",
+									"F1",
+									"F2",
+									"F3",
+									"F4",
+									"F5",
+									"F6",
+									"F7",
+									"F8",
+									"F9",
+									"F10",
+									"F11",
+									"F12",
+									"Up",
+									"Down",
+									"Left",
+									"Right",
+									"Enter",
+									"Space",
+									"Escape",
+									"Tab",
+									"Backspace",
+									"Delete",
+									"Insert",
+									"Home",
+									"End",
+									"PageUp",
+									"PageDown",
+									"Shift",
+									"Control",
+									"Alt"
+								]
+							},
+							"uniqueItems": true,
+							"default": []
+						},
+						"buttons": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"South",
+									"East",
+									"West",
+									"North",
+									"LeftShoulder",
+									"RightShoulder",
+									"LeftTrigger",
+									"RightTrigger",
+									"Start",
+									"Select",
+									"DPadUp",
+									"DPadDown",
+									"DPadLeft",
+									"DPadRight",
+									"LeftStickUp",
+									"LeftStickDown",
+									"LeftStickLeft",
+									"LeftStickRight"
+								]
+							},
+							"uniqueItems": true,
+							"default": []
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {
+						"name": "文を下へ送る",
+						"keys": [
+							"PageDown"
+						],
+						"buttons": [
+							"RightShoulder"
+						]
+					}
+				},
 				"Menu": {
 					"type": "object",
 					"properties": {
@@ -1631,5 +3115,357 @@
 		"resolution",
 		"font"
 	],
-	"additionalProperties": false
+	"additionalProperties": false,
+	"$defs": {
+		"Tween_position": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "position"
+				},
+				"offset": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"offset"
+			],
+			"additionalProperties": false
+		},
+		"Tween_rotation": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "rotation"
+				},
+				"offset": {
+					"type": "number"
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"offset"
+			],
+			"additionalProperties": false
+		},
+		"Tween_scale": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "scale"
+				},
+				"value": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Tween_opacity": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "opacity"
+				},
+				"value": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		},
+		"Tween_color": {
+			"type": "object",
+			"properties": {
+				"property": {
+					"type": "string",
+					"const": "color"
+				},
+				"value": {
+					"type": "string",
+					"pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})(?![\\s\\S])",
+					"format": "argb"
+				},
+				"delay": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0
+				},
+				"duration": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3,
+					"default": 0.15
+				},
+				"ease": {
+					"type": "string",
+					"enum": [
+						"Linear",
+						"Step",
+						"InSine",
+						"OutSine",
+						"InOutSine",
+						"InQuad",
+						"OutQuad",
+						"InOutQuad",
+						"InCubic",
+						"OutCubic",
+						"InOutCubic",
+						"InQuart",
+						"OutQuart",
+						"InOutQuart",
+						"InQuint",
+						"OutQuint",
+						"InOutQuint",
+						"InExpo",
+						"OutExpo",
+						"InOutExpo",
+						"InCirc",
+						"OutCirc",
+						"InOutCirc",
+						"InBack",
+						"OutBack",
+						"InOutBack",
+						"InElastic",
+						"OutElastic",
+						"InOutElastic",
+						"InBounce",
+						"OutBounce",
+						"InOutBounce"
+					],
+					"default": "Linear"
+				}
+			},
+			"required": [
+				"property",
+				"value"
+			],
+			"additionalProperties": false
+		}
+	}
 }

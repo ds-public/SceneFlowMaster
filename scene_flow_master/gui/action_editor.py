@@ -9,26 +9,28 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ..application import flowing
-from ..core.model import elements
+from ..core import graph
 from ..core.structure import FINAL
-from .fields import Check, Choice, Form, Line, Memo, Real, Tint
+from .fields import Check, Choice, Form, Line, Maybe, Memo, Real, Tint
 from .tips import attach
 from .widgets import scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 NAMES = dict(GoToScreen="スクリーンへ移る", GoBack="前のスクリーンに戻る", OpenLayout="レイアウトを表示する", CloseLayout="レイアウトを閉じる",
-             OpenDialog="ダイアログを開く", CloseDialog="このダイアログを閉じる", CloseAllDialogs="すべてのダイアログを閉じる", ShowToast="トーストを表示する",
+             OpenDialog="ダイアログを開く", OpenCommonDialog="汎用ダイアログを開く", CloseDialog="このダイアログを閉じる", CloseAllDialogs="すべてのダイアログを閉じる", ShowToast="トーストを表示する",
              PlaySe="SE を鳴らす", Branch="分岐", RuntimeCall="ランタイムの処理を呼ぶ", Quit="アプリケーションを終了する")
 TIPS = dict(GoToScreen="指定したスクリーンへ移ります。並びの最後に置きます", GoBack="履歴の最後のスクリーンに戻ります。並びの最後に置きます",
             OpenLayout="レイアウトを表示し、登場が終わるまで待ちます", CloseLayout="レイアウトを閉じ、退場が終わるまで待ちます",
-            OpenDialog="ダイアログを開き、閉じた後に、結果に対応する動作を続けます", CloseDialog="結果を付けて閉じます。並びの最後に置きます",
+            OpenDialog="ダイアログを開き、閉じた後に、結果に対応する動作を続けます", OpenCommonDialog="文とボタンだけを決めて開き、閉じた後に、押したボタンに対応する動作を続けます",
+            CloseDialog="結果を付けて閉じます。並びの最後に置きます",
             CloseAllDialogs="すべて閉じて、スクリーンに戻ります。並びの最後に置きます", ShowToast="トーストを表示します。消えるのは待ちません",
             PlaySe="SE を鳴らします。鳴り終わるのは待ちません", Branch="ランタイムが、行き先の 1 つを選びます",
             RuntimeCall="保存や購入など、ランタイムが行う処理を呼びます", Quit="アプリケーションを終了します。並びの最後に置きます")
 HISTORY = (("Push", "今のスクリーンを加える"), ("Replace", "今のスクリーンを加えない"), ("Clear", "履歴をすべて消す"))
-TARGETS = dict(GoToScreen=("screen", "Screen"), OpenLayout=("layout", "Layout"), CloseLayout=("layout", "Layout"), OpenDialog=("dialog", "Dialog"),
-               ShowToast=("toast", "Toast"))
-NONE = dict(Screen="スクリーンがありません", Layout="レイアウトがありません", Dialog="ダイアログがありません", Toast="トーストがありません")
+TARGETS = dict(GoToScreen=("screen", "Screen"), OpenLayout=("layout", "Layout"), CloseLayout=("layout", "Layout"), OpenDialog=("dialog", "Dialog"))
+NONE = dict(Screen="スクリーンがありません", Layout="レイアウトがありません", Dialog="ダイアログがありません")
+ALIGNS = (("Left", "左揃え"), ("Center", "中央揃え"), ("Right", "右揃え"))
+SLOTLESS = "使うスロットがありません。フロー編集の「トースト…」で、スロットを使う設定にしてください"
 
 
 def describe(model, item):
@@ -47,8 +49,10 @@ def describe(model, item):
         text += f": {item['asset']}"
     if kind == "RuntimeCall":
         text += f": {item['name']}" + ("" if item.get("wait", True) else "（待たない）")
-    if kind == "ShowToast" and item.get("text"):
-        text += "「" + " / ".join(item["text"].values()) + "」"
+    if kind in ("ShowToast", "OpenCommonDialog"):
+        text += "「" + (item if kind == "ShowToast" else item["message"])["text"].replace("\n", " ") + "」"
+    if item.get("slot"):
+        text += f"（スロット {item['slot']}）"
     return text
 
 
@@ -131,12 +135,14 @@ class ActionEditor(QWidget):
             if item["action"] == "Branch":
                 for number, case in enumerate(item["cases"]):
                     self._fill(self._row(row, f"▷ {case['name']}", (*spot, "cases", number)), case.get("actions", []), (*spot, "cases", number, "actions"))
-            elif item["action"] == "OpenDialog":
+            elif item["action"] in ("OpenDialog", "OpenCommonDialog"):
                 for name, label in self.results(item):
                     self._fill(self._row(row, f"▷ {label}", (*spot, "results", name)), item.get("results", {}).get(name, []), (*spot, "results", name))
 
     def results(self, item):
         """ダイアログの結果の (ID, 表示)。ダイアログにないものも、消せるように示す。"""
+        if item["action"] == "OpenCommonDialog":
+            return [(name, f"{text} のとき") for name, text in graph.common_results(dict(closeOnBackdrop=False) | item)]
         dialog = self.project.model.scenes.get(item["dialog"])
         known = dialog.data["results"] if dialog is not None and dialog.kind == "Dialog" else []
         found = [(result["id"], f"{result['name'] or result['id']} のとき") for result in known]
@@ -205,6 +211,9 @@ class ActionEditor(QWidget):
             elif name == "PlaySe" and not self.sounds():
                 tip = "SE の素材がありません"
                 entry.setEnabled(False)
+            elif name == "ShowToast" and not any(on for _, _, on in self.slots()):
+                tip = SLOTLESS
+                entry.setEnabled(False)
             elif name in FINAL and items and items[-1]["action"] in FINAL:
                 tip = f"最後の動作「{NAMES[items[-1]['action']]}」があるため、加えられません。先に消してください"
                 entry.setEnabled(False)
@@ -215,6 +224,11 @@ class ActionEditor(QWidget):
     def sounds(self):
         assets = self.project.model.assets.data["assets"]
         return [(id, f"{id}　{item['name']}" if item["name"] else id) for id, item in sorted(assets.items()) if item["kind"] == "Se"]
+
+    def slots(self):
+        """トーストのスロットの (番号, 表示, 使うか)。"""
+        found = self.project.model.project.data["toast"]["slots"].items()
+        return [(int(id), f"{id}　{item['name']}" + ("" if item["enabled"] else "（使わない設定）"), item["enabled"]) for id, item in found]
 
     def fresh(self, name):
         """加えたときの、最初の内容。"""
@@ -231,6 +245,11 @@ class ActionEditor(QWidget):
             item["cases"] = [dict(name="行き先 1"), dict(name="行き先 2")]
         if name == "RuntimeCall":
             item["name"] = "Call"
+        if name == "ShowToast":
+            slot = next(id for id, _, on in self.slots() if on)
+            item |= dict(text="メッセージ") | (dict(slot=slot) if slot else {})
+        if name == "OpenCommonDialog":
+            item |= dict(message=dict(text="メッセージ"), buttons=[dict(text="決定"), dict(text="キャンセル")], cancelButton=1)
         return item
 
     def add(self, name, **values):
@@ -292,16 +311,19 @@ class ActionEditor(QWidget):
         if self.path is not None and not (self.group and self.path[-2] == "results"):
             item = self.value(self.path)
         options = {kind: scenes(self.project.model, kind) for kind in NONE} if self.project else {}
-        toast = item and item.get("action") == "ShowToast" and item["toast"]
+        # 欄の数か、選べるものが変わったら、作り直す
+        parts = repr(self.slots()) if item and item.get("action") == "ShowToast" else (len(item["buttons"]), bool(item.get("title"))) if item and "buttons" in item else None
         dialog = self.dialog_results() if item and item.get("action") == "CloseDialog" else None
-        key = self.path, item and item.get("action", "case"), repr(options), toast, repr(dialog), item and sorted(item.get("fade", {}))
+        key = self.path, item and item.get("action", "case"), repr(options), parts, repr(dialog), item and sorted(item.get("fade", {}))
         values = self.values(item)
         if key == self.key and values.keys() == self.form.fields.keys():
             self.form.load(values)
+            self.name_buttons(item)
             return
         self.key = key
         old, self.form = self.form, Form()
         self.build(item, options, dialog)
+        self.name_buttons(item)
         self.room.replaceWidget(old, self.form)
         self.form.show()
         old.hide()
@@ -330,16 +352,10 @@ class ActionEditor(QWidget):
             item.pop(key, None)
         else:
             item[key] = value
-        if key == "toast":
-            item.pop("text", None)
         if key == "dialog" and "results" in item:
             known = {result["id"] for result in self.project.model.scenes[value].data["results"]}
             item["results"] = {name: following for name, following in item["results"].items() if name in known or following}
         return self.commit(items, "移る先を変える")
-
-    def words(self, toast):
-        document = self.project.model.scenes.get(toast)
-        return [element for _, element in elements(document) if "text" in element] if document is not None else []
 
     def values(self, item):
         """欄に示す値。build で作る欄と、同じ名前にする。"""
@@ -358,7 +374,16 @@ class ActionEditor(QWidget):
         if kind == "CloseDialog":
             found["result"] = item.get("result")
         if kind == "ShowToast":
-            found |= {f"text-{element['id']}": item.get("text", {}).get(element["id"], "") for element in self.words(item["toast"])}
+            found |= dict(text=item["text"], key=item.get("key") or "", slot=item.get("slot", 0), duration=item.get("duration"))
+        if kind == "OpenCommonDialog":
+            found["title"] = bool(item.get("title"))
+            for part in ("title", "message"):
+                if item.get(part):
+                    found |= {f"{part}.text": item[part]["text"], f"{part}.key": item[part].get("key") or "", f"{part}.align": item[part].get("align", "Center")}
+            for index, button in enumerate(item["buttons"]):
+                found |= {f"button.{index}": button["text"], f"button.{index}.key": button.get("key") or ""}
+            found |= dict(buttonAlign=item.get("buttonAlign", "Center"), initialButton=item.get("initialButton", 0), cancelButton=item.get("cancelButton"),
+                          closeOnBackdrop=item.get("closeOnBackdrop", False), backdrop=item.get("backdrop", BACKDROP))
         if kind == "PlaySe":
             found |= dict(asset=item["asset"], volume=item.get("volume", 1))
         if kind == "RuntimeCall":
@@ -388,10 +413,15 @@ class ActionEditor(QWidget):
         if kind == "CloseDialog":
             form.add("result", "結果", Choice(dialog, item.get("result"), lambda value: self.change("result", value, default=None), "開いた側へ伝える結果です"))
         if kind == "ShowToast":
-            for element in self.words(item["toast"]):
-                form.add(f"text-{element['id']}", element["name"] or element["id"], Line(
-                    item.get("text", {}).get(element["id"], ""), lambda value, id=element["id"]: self.set_text(id, value),
-                    "このときに表示する文です。空なら、トーストに書いてある文を使います", element["text"]["value"], 4000))
+            form.add("text", "文", Memo(item["text"], lambda value: self.change("text", value), "表示する文です。改行できます"))
+            form.add("key", "文を決める情報", Line(item.get("key") or "", lambda value: self.change("key", value or None, default=None), KEY_TIP, KEY_HINT, 64))
+            form.add("slot", "スロット", Choice([slot[:2] for slot in self.slots()], item.get("slot", 0), lambda value: self.change("slot", value, default=0),
+                                            "場所、見た目、動きの設定です。フロー編集の「トースト…」で決めます"))
+            form.add("duration", "表示する時間", Maybe(item.get("duration"), lambda value: self.change("duration", value, default=None),
+                                                 lambda value, changed: _seconds(value, changed, "登場と退場を含まない、表示する時間です"),
+                                                 self.project.model.project.data["toast"]["slots"][str(item.get("slot", 0))]["duration"], tip="外すと、スロットの設定の時間とします"))
+        if kind == "OpenCommonDialog":
+            self._common(item)
         if kind == "PlaySe":
             form.add("asset", "SE", Choice(self.sounds(), item["asset"], lambda value: self.change("asset", value), "鳴らす SE の素材です"))
             form.add("volume", "音量", Real(0, 1, item.get("volume", 1), lambda value: self.change("volume", value, default=1), tip="1 が、素材のままの大きさです"))
@@ -415,11 +445,95 @@ class ActionEditor(QWidget):
             fade[name] = value
         return self.change("fade", fade, "切り替えの演出を変える", {})
 
-    def set_text(self, id, value):
-        text = {key: item for key, item in self.value(self.path).get("text", {}).items() if key != id}
-        if value:
-            text[id] = value
-        return self.change("text", text, "トーストの文を変える", {})
+    # ---- 汎用ダイアログ
+
+    def _common(self, item):
+        """タイトル、メッセージ、ボタンの内容。"""
+        form = self.form
+        form.add("title", "", Check("タイトルを付ける", bool(item.get("title")), lambda on: self.change("title", dict(text="タイトル") if on else None, default=None),
+                                    "外すと、メッセージとボタンだけを示します"))
+        for part, label in (("title", "タイトル"), ("message", "メッセージ")):
+            if item.get(part):
+                form.add(f"{part}.text", label, Memo(item[part]["text"], lambda value, part=part: self.say(part, "text", value), f"{label}の文です。改行できます"))
+                form.add(f"{part}.key", "文を決める情報", Line("", lambda value, part=part: self.say(part, "key", value or None), KEY_TIP, KEY_HINT, 64))
+                form.add(f"{part}.align", "行の揃え", Choice(ALIGNS, "Center", lambda value, part=part: self.say(part, "align", value, "Center"), "行を寄せる位置です"))
+        many = len(item["buttons"])
+        for index in range(many):
+            words = Line("", lambda value, index=index: self.set_button(index, "text", value), f"押すと、{index} を返すボタンのラベルです", "ラベル", 200)
+            key = Line("", lambda value, index=index: self.set_button(index, "key", value or None), KEY_TIP, "文を決める情報", 64)
+            drop = QPushButton("消す", toolTip="このボタンを消します。続くボタンの番号と、番号ごとの動作は、前へ詰めます" if many > 1 else "ボタンは、1 つ以上必要です", enabled=many > 1)
+            drop.clicked.connect(lambda _, index=index: self.drop_button(index))
+            drop.setFixedWidth(48)
+            row = QWidget(objectName="group")
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            for widget, share in ((words, 3), (key, 2), (drop, 0)):
+                line.addWidget(widget, share)
+            form.lines.addRow(f"ボタン {index}", row)
+            form.fields |= {f"button.{index}": words, f"button.{index}.key": key}
+        more = QPushButton("ボタンを加える", toolTip="ボタンを、右の端に加えます")
+        more.clicked.connect(self.add_button_item)
+        form.lines.addRow(more)
+        form.add("buttonAlign", "ボタンの揃え", Choice(ALIGNS, "Center", lambda value: self.change("buttonAlign", value, default="Center"), "ボタンの列を寄せる位置です"))
+        numbers = [(index, "") for index in range(many)]
+        form.add("initialButton", "最初のカーソル", Choice(numbers, 0, lambda value: self.change("initialButton", value, default=0), "開いたときに、カーソルを置くボタンです"))
+        form.add("cancelButton", "キャンセル用", Choice([(None, "なし"), *numbers], None, lambda value: self.change("cancelButton", value, default=None),
+                                                "キャンセルの入力で、カーソルを移すボタンです。すでにカーソルがあれば、そのボタンを押します"))
+        form.add("closeOnBackdrop", "", Check("外側を押して閉じられる", False, self.set_outside, "外側を押したときに閉じ、-1 を返します"))
+        form.add("backdrop", "覆う色", Tint(BACKDROP, lambda value: self.change("backdrop", value, default=BACKDROP), "背後を覆う色です。完全に透明なら、描きません"))
+        form.load(self.values(item))
+
+    def name_buttons(self, item):
+        """番号を選ぶ欄に、今のラベルを示す。"""
+        if item and "buttons" in item:
+            for index, button in enumerate(item["buttons"]):
+                text = f"{index}：{button['text']}".replace("\n", " ")
+                self.form.fields["initialButton"].setItemText(index, text)
+                self.form.fields["cancelButton"].setItemText(index + 1, text)
+
+    def say(self, part, name, value, default=None):
+        """タイトルかメッセージの 1 つの項目を変える。"""
+        words = {key: item for key, item in self.value(self.path)[part].items() if key != name} | ({} if value == default else {name: value})
+        return self.change(part, words, "汎用ダイアログの文を変える")
+
+    def set_button(self, index, name, value):
+        items = copy.deepcopy(self.items)
+        button = flowing.inner(items, self.path)["buttons"][index]
+        button.pop(name, None)
+        if value is not None:
+            button[name] = value
+        return self.commit(items, "ボタンを変える")
+
+    def add_button_item(self):
+        items = copy.deepcopy(self.items)
+        flowing.inner(items, self.path)["buttons"].append(dict(text="ボタン"))
+        return self.commit(items, "ボタンを加える")
+
+    def drop_button(self, index):
+        """ボタンを消し、番号で示す項目を、残ったボタンに合わせる。"""
+        items = copy.deepcopy(self.items)
+        item = flowing.inner(items, self.path)
+        del item["buttons"][index]
+        for name in ("initialButton", "cancelButton"):
+            if (number := item.get(name)) is not None and number >= index:
+                item.pop(name)
+                if number > index:
+                    item[name] = number - 1
+        moved = {name: int(name) - (int(name) > index) for name in item.get("results", {}) if name != str(index)}
+        if "results" in item:
+            item["results"] = {str(to): item["results"][name] for name, to in moved.items()}
+        return self.commit(items, "ボタンを消す")
+
+    def set_outside(self, on):
+        """外側を押して閉じられるか。閉じられなければ、そのときの動作も消す。"""
+        items = copy.deepcopy(self.items)
+        item = flowing.inner(items, self.path)
+        item.pop("closeOnBackdrop", None)
+        if on:
+            item["closeOnBackdrop"] = True
+        else:
+            item.get("results", {}).pop("-1", None)
+        return self.commit(items, "外側を押して閉じられるかを変える")
 
     def rename_case(self, name):
         cases = self.value(self.path[:-1])
@@ -437,6 +551,11 @@ class ActionEditor(QWidget):
             number += 1
         cases.append(dict(name=f"行き先 {number}"))
         return self.commit(items, "行き先を加える", (*path, "cases", len(cases) - 1))
+
+
+BACKDROP = "#80000000"
+KEY_TIP = "実行時に、プログラムが文を決めるときの、情報の名前です。書いた文は、見本とします"
+KEY_HINT = "決まった文なら空"
 
 
 def _seconds(value, changed, tip):

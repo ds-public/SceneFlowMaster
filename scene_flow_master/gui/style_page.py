@@ -21,7 +21,7 @@ from .scene_dialogs import NameDialog
 from .scene_names import LOOKS, PARTS, STATES
 from .schema_fields import field, put
 from .tips import attach
-from .tween_panel import TweenPanel
+from .tween_panel import AlonePanel
 from .widgets import panel, plain
 
 ROLE = Qt.ItemDataRole.UserRole
@@ -101,43 +101,22 @@ class MotionView(QWidget):
         draw_sample(painter, QRectF(self.rect()).adjusted(8, 8, -8, -8), self.image, self.back)
 
 
-class PresetPanel(TweenPanel):
+class PresetPanel(AlonePanel):
     """登録した Tween の、時間の軸。desk は StylePage。"""
-
-    def __init__(self, desk):
-        super().__init__(desk)
-        self.preset_button.hide()
-        self.add_button.setToolTip("動かす項目を加えます")
-
-    @property
-    def id(self):
-        return self.desk.preset
 
     @property
     def tweens(self):
-        return self.desk.presets[self.id]["tweens"]
+        return self.desk.presets[self.desk.preset]["tweens"]
 
     def subject(self):
-        return self.id
-
-    def rows(self):
-        return [(None, index, tween) for index, tween in enumerate(self.tweens[self.phase])]
+        return self.desk.preset
 
     def titles(self):
         return {None: "見本"}
 
-    def source(self, id):
-        return self.tweens
-
-    def focus_on(self, id):
-        pass
-
-    def target_of_add(self):
-        return None, "", True
-
-    def store(self, id, items, label, merge=None):
-        values = {phase: copy.deepcopy(self.tweens[phase]) for phase in ("enter", "exit")} | {self.phase: items}
-        return self.desk.apply([dict(op="SetTweenPreset", id=self.id, values=dict(tweens=values))], label, merge and (self.id, merge))
+    def store_all(self, tweens, label, merge):
+        id = self.subject()
+        return self.desk.apply([dict(op="SetTweenPreset", id=id, values=dict(tweens=tweens))], label, merge and (id, merge))
 
 
 class StylePage(Desk):

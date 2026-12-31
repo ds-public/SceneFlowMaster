@@ -5,12 +5,10 @@
 		"Title": { "position": [0, 0] },
 		"Opening": { "position": [340, 0] },
 		"Shop": { "position": [340, -300] },
-		"Message": { "position": [680, 0] },
-		"Setting": { "position": [680, -234] },
-		"ConfirmQuit": { "position": [680, -600] },
+		"Setting": { "position": [680, 0] },
 		"ConfirmBuy": { "position": [1020, 0] },
 		"Footer": { "position": [1020, -300] },
-		"SettingSound": { "position": [1020, -578] },
+		"SettingSound": { "position": [1020, -580] },
 		"SettingGame": { "position": [1360, 0] }
 	}
 }

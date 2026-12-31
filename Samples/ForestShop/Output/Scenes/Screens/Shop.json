@@ -16,7 +16,7 @@
 		}
 	],
 	"tweens": { "enter": [], "exit": [] },
-	"focus": { "initial": "Goods", "wrap": false, "remember": true },
+	"focus": { "initial": "Goods", "wrap": true, "remember": true },
 	"triggers": [],
 	"elements": [
 		{
@@ -213,13 +213,13 @@
 														"memo": "",
 														"actions": [
 															{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
-															{ "action": "ShowToast", "toast": "Message", "text": { "Text": "お買い上げ ありがとう！" } }
+															{ "action": "ShowToast", "text": "お買い上げ ありがとう！", "key": null, "slot": 0, "duration": null }
 														]
 													},
 													{
 														"name": "持ちきれない",
 														"memo": "持ち物の数が上限に達している",
-														"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "これ以上は持てません" } } ]
+														"actions": [ { "action": "ShowToast", "text": "これ以上は持てません", "key": null, "slot": 0, "duration": null } ]
 													}
 												]
 											}

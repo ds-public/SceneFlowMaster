@@ -83,7 +83,7 @@ class NameDialog(Asking):
 
 
 class SceneDialog(Asking):
-    """新しいシーンの、種類と ID と表示名。"""
+    """新しいシーンの、種類、ID、表示名、説明。"""
 
     def __init__(self, parent, project, kind, fixed=False):
         super().__init__(parent, "シーンを加える", "加える")
@@ -95,9 +95,12 @@ class SceneDialog(Asking):
         self.kinds.setEnabled(not fixed)
         self.line = QLineEdit(flowing.new_scene_id(project, kind), maxLength=64, toolTip="ファイルの名前にも使います。半角英数字、_、- の 1〜64 文字です")
         self.name = QLineEdit(maxLength=100, toolTip="一覧とノードに示す名前です。日本語を使えます。空でもかまいません")
+        self.memo = QPlainTextEdit(toolTip="画面の説明です。AI への指示にも含めます。空でもかまいません", tabChangesFocus=True)
+        self.memo.setFixedHeight(72)
         self.line.textChanged.connect(self.check)
+        self.memo.textChanged.connect(self.check)
         self.kinds.activated.connect(self.renew)
-        for label, widget in (("種類", self.kinds), ("ID", self.line), ("表示名", self.name)):
+        for label, widget in (("種類", self.kinds), ("ID", self.line), ("表示名", self.name), ("説明", self.memo)):
             self.form.addRow(label, widget)
         self.close_form()
         self.line.selectAll()
@@ -108,11 +111,13 @@ class SceneDialog(Asking):
             self.line.setText(flowing.new_scene_id(self.project, self.kinds.currentData()))
 
     def problem(self):
+        if len(self.memo.toPlainText()) > 4000:
+            return "説明は、4000 文字までにしてください。"
         return id_problem(self.line.text(), self.project.model.scenes, "シーン")
 
     @property
     def answer(self):
-        return self.kinds.currentData(), self.line.text(), self.name.text()
+        return self.kinds.currentData(), self.line.text(), self.name.text(), self.memo.toPlainText()
 
 
 class PartDialog(Asking):
@@ -194,3 +199,20 @@ class SuppressDialog(Asking):
     def answer(self):
         """(シーン全体か, 理由)。"""
         return self.whole.isChecked(), self.reason.toPlainText().strip()
+
+
+class ContainerDialog(Asking):
+    """コンテナの名前と説明。"""
+
+    def __init__(self, parent, title, accept, name="", memo=""):
+        super().__init__(parent, title, accept)
+        self.name = QLineEdit(name, maxLength=100, toolTip="見出しに示す名前です。日本語を使えます。後からも変えられます")
+        self.memo = QPlainTextEdit(memo, toolTip="まとめた目的などのメモです。マウスを重ねると示します", tabChangesFocus=True)
+        self.memo.setFixedHeight(70)
+        self.form.addRow("名前", self.name)
+        self.form.addRow("説明", self.memo)
+        self.close_form()
+
+    @property
+    def answer(self):
+        return dict(name=self.name.text(), memo=self.memo.toPlainText()[:4000])

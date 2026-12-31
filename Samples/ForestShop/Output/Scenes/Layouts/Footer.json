@@ -10,7 +10,7 @@
 		"enter": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ],
 		"exit": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]
 	},
-	"focus": { "initial": null, "wrap": false, "remember": true },
+	"focus": { "initial": null, "wrap": true, "remember": true },
 	"triggers": [
 		{
 			"id": "Footer_Cancel",

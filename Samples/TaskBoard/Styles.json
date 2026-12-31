@@ -74,6 +74,11 @@
 				"Hover": { "background": "#FFE6EEFC" },
 				"Disabled": { "opacity": 0.5 }
 			}
-		}
+		},
+		"Notice": {
+			"name": "お知らせ",
+			"states": { "Normal": { "background": "#F0252C38", "textColor": "#FFFFFFFF", "cornerRadius": 8 } }
+		},
+		"Card": { "name": "ダイアログの地", "states": { "Normal": { "background": "#FFFFFFFF", "cornerRadius": 12 } } }
 	}
 }

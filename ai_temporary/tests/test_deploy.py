@@ -54,7 +54,7 @@ def test_same_content_gives_same_files(tmp_path):
         root = build(tmp_path / name / "Game")
         deploying.deploy(root, [], verify=True)
         found.append(output(root))
-    assert found[0] == found[1] and len(found[0]) == 31
+    assert found[0] == found[1] and len(found[0]) == 30
 
 
 def test_every_document_follows_its_schema(root):
@@ -68,7 +68,7 @@ def test_every_document_follows_its_schema(root):
             data = json.loads(raw)
             Draft202012Validator(json.loads(files[f"Schema/{data['type']}.schema.json"])).validate(data)
             count += 1
-    assert count == 11
+    assert count == 10
 
 
 def test_defaults_are_written_and_editing_items_are_not(root):
@@ -125,7 +125,7 @@ def test_errors_stop_output(root):
 
 def test_output_is_replaced_safely(root):
     first = deploying.deploy(root, [])
-    assert first["committed"] and len(first["createdFiles"]) == 31
+    assert first["committed"] and len(first["createdFiles"]) == 30
     assert not deploying.deploy(root, [])["committed"]
     before = tree(root)
     # 制作データを変えると、古くなる。シーンを消すと、出力からも消える
@@ -175,7 +175,7 @@ def test_interrupted_output_is_not_half_written(root, phase):
 def test_verify_finds_a_difference(root):
     project = saving.load(root)
     files = deploying.build(project)
-    assert deploying.compare(project, runtime.Output(files)) == 6
+    assert deploying.compare(project, runtime.Output(files)) == 11
     data = json.loads(files["Scenes/Screens/Title.json"])
     data["elements"][0]["rect"]["position"] = [2, 0]
     changed = files | {"Scenes/Screens/Title.json": json.dumps(data).encode()}
@@ -243,7 +243,7 @@ def test_guide_lists_what_the_program_does(root):
 def test_ports_follow_the_order_of_elements(root):
     model = saving.load(root).model
     found = [(port.text, port.depth, [target for _, target in port.links], port.marks) for port in graph.ports(model, model.scenes["Title"])]
-    assert found == [("Start：押す", 0, [], []), ("データあり", 1, ["Confirm"], []), ("Yes", 2, ["Saved", "Shop"], []), ("No", 2, [], ["閉じるだけ"]),
+    assert found == [("Start：押す", 0, [], []), ("データあり", 1, ["Confirm"], []), ("Yes", 2, ["Shop"], ["トースト"]), ("No", 2, [], ["閉じるだけ"]),
                      ("データなし", 1, ["Shop"], []),
                      ("（時間 30 秒）", 0, ["Shop"], [])]
     assert graph.overrides(model) == [] and [port.marks for port in graph.ports(model, model.scenes["Confirm"])] == [["閉じる"], ["閉じる"], ["閉じる No"]]

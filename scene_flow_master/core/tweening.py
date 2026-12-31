@@ -53,7 +53,7 @@ def pose(items, phase, elapsed, held=None):
 
 
 def scene_matrix(document, area, values, shift=(0.0, 0.0)):
-    """シーン全体の Tween の行列。画面の中央か、トーストのピボットを中心とする。"""
+    """シーン全体の Tween の行列。画面の中央か、トーストの中心点を中心とする。"""
     if not values and shift == (0.0, 0.0):
         return layout.IDENTITY
     values = REST | (values or {})

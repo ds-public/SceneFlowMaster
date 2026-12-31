@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ..adapters import images, json_io
-from ..core import layout
+from ..core import assembling, layout
 from ..core.player import Player
 from ..core.problem import Problem, Problems
 from ..core.tweening import milliseconds
@@ -19,7 +19,9 @@ def read(raw):
         wrong = None
         if step["do"] == "Wait" and ("seconds" in step) == ("until" in step):
             wrong = "seconds か until の、どちらか 1 つを指定してください。"
-        elif step["do"] in ("Click", "LongPress", "Drag") and ("element" in step) == ("position" in step):
+        elif step["do"] == "Click" and sum(key in step for key in ("element", "position", "button")) != 1:
+            wrong = "element、position、button の、どれか 1 つを指定してください。"
+        elif step["do"] in ("LongPress", "Drag") and ("element" in step) == ("position" in step):
             wrong = "element か position の、どちらか 1 つを指定してください。"
         elif step["do"] == "Hover" and "element" in step and "position" in step:
             wrong = "element と position は、同時に指定できません。"
@@ -37,7 +39,7 @@ def picture(player, painter):
 
 def run(project, script, output=None):
     size = rendering.area(project.model, script.get("size"))
-    player = Player(project.model, size, script.get("start"), script.get("screen"))
+    player = Player(project.model, size, images.painter(project).fonts, script.get("start"), script.get("screen"))
     steps, errors = [], []
     # 始めたときに鳴った BGM は、最初の手順に含める
     sounds = log = 0
@@ -73,7 +75,8 @@ def state(player):
     """手順の後の状態。"""
     focus = player.position
     return dict(screen=player.screen and player.screen.id, layouts=[shown.id for shown in player.base() if shown is not player.screen],
-                dialogs=[shown.id for shown in player.dialogs], toasts=[shown.id for shown in player.toasts],
+                dialogs=[shown.id for shown in player.dialogs if not shown.common], commonDialog=any(shown.common for shown in player.dialogs),
+                toasts=[dict(slot=shown.action["slot"], text=shown.action["text"]) for shown in player.scenes() if shown in player.toasts],
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
                 bgm=player.bgm, idle=player.idle, ended=player.ended)
 
@@ -93,6 +96,10 @@ def _aim(player, step):
     """(点, 部品に当たるか)。部品は、中央を指す。"""
     if "position" in step:
         return tuple(map(float, step["position"])), True
+    if "button" in step:
+        if not player.top or not player.top.common:
+            raise Problem("UNKNOWN_ID", "汎用ダイアログを表示していないため、button は使えません。", path="button", value=step["button"])
+        step = dict(element=f"{assembling.COMMON}/Button{step['button']}")
     name = step["element"] + (f"#{step['item']}" if "item" in step else "")
     shown, node, key = _find(player, name)
     point = layout.apply(node.matrix, [size / 2 for size in node.size])
@@ -162,7 +169,7 @@ def _perform(project, player, step, output):
 
 def _expect(player, step):
     now, wrong = state(player), []
-    for key in ("screen", "layouts", "dialogs", "toasts", "focus", "bgm", "ended"):
+    for key in ("screen", "layouts", "dialogs", "commonDialog", "toasts", "focus", "bgm", "ended"):
         if key not in step:
             continue
         wanted, found = step[key], now[key]

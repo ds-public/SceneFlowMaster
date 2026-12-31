@@ -147,61 +147,6 @@
 			"overridden": false
 		},
 		{
-			"screen": "Shop",
-			"scene": "Shop",
-			"element": "Goods",
-			"trigger": "Goods_Submit",
-			"event": "ItemSubmit",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "買えた" } ],
-			"action": "ShowToast",
-			"target": "Message",
-			"overridden": false
-		},
-		{
-			"screen": "Shop",
-			"scene": "Shop",
-			"element": "Goods",
-			"trigger": "Goods_Submit",
-			"event": "ItemSubmit",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "持ちきれない" } ],
-			"action": "ShowToast",
-			"target": "Message",
-			"overridden": false
-		},
-		{
-			"screen": "Title",
-			"scene": "ConfirmQuit",
-			"element": "Yes",
-			"trigger": "Yes_Click",
-			"event": "Click",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
-			"screen": "Title",
-			"scene": "ConfirmQuit",
-			"element": "No",
-			"trigger": "No_Click",
-			"event": "Click",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
-			"screen": "Title",
-			"scene": "ConfirmQuit",
-			"element": null,
-			"trigger": null,
-			"event": "Cancel",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
 			"screen": "Title",
 			"scene": "Title",
 			"element": "Start",
@@ -226,17 +171,6 @@
 		{
 			"screen": "Title",
 			"scene": "Title",
-			"element": "Continue",
-			"trigger": "Continue_Click",
-			"event": "Click",
-			"conditions": [ { "kind": "Branch", "name": "セーブデータなし" } ],
-			"action": "ShowToast",
-			"target": "Message",
-			"overridden": false
-		},
-		{
-			"screen": "Title",
-			"scene": "Title",
 			"element": "Setting",
 			"trigger": "Setting_Click",
 			"event": "Click",
@@ -252,8 +186,8 @@
 			"trigger": "Quit_Click",
 			"event": "Click",
 			"conditions": [],
-			"action": "OpenDialog",
-			"target": "ConfirmQuit",
+			"action": "OpenCommonDialog",
+			"target": null,
 			"overridden": false
 		},
 		{
@@ -262,7 +196,7 @@
 			"element": "Quit",
 			"trigger": "Quit_Click",
 			"event": "Click",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" } ],
+			"conditions": [ { "kind": "CommonDialogResult", "name": "0" } ],
 			"action": "Quit",
 			"target": null,
 			"overridden": false

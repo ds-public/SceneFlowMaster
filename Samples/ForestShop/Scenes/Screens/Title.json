@@ -4,7 +4,7 @@
 	"name": "タイトル",
 	"background": "#FF18303C",
 	"bgm": { "mode": "Play", "asset": "ForestTheme", "fade": 0.5, "volume": 0.8 },
-	"focus": { "initial": "Start", "wrap": true },
+	"focus": { "initial": "Start" },
 	"elements": [
 		{
 			"id": "Back",
@@ -70,10 +70,7 @@
 												{ "action": "GoToScreen", "screen": "Shop", "history": "Clear" }
 											]
 										},
-										{
-											"name": "セーブデータなし",
-											"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "セーブデータがありません" } } ]
-										}
+										{ "name": "セーブデータなし", "actions": [ { "action": "ShowToast", "text": "セーブデータがありません" } ] }
 									]
 								}
 							]
@@ -100,7 +97,16 @@
 						{
 							"id": "Quit_Click",
 							"event": "Click",
-							"actions": [ { "action": "OpenDialog", "dialog": "ConfirmQuit", "results": { "Yes": [ { "action": "Quit" } ] } } ]
+							"actions": [
+								{
+									"action": "OpenCommonDialog",
+									"message": { "text": "ゲームを終わりますか？" },
+									"buttons": [ { "text": "はい" }, { "text": "いいえ" } ],
+									"initialButton": 1,
+									"cancelButton": 1,
+									"results": { "0": [ { "action": "Quit" } ] }
+								}
+							]
 						}
 					]
 				}

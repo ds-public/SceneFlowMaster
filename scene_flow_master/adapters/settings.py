@@ -89,6 +89,32 @@ def style_back():
     return found if isinstance(found, str) and re.fullmatch("#[0-9A-F]{8}", found) else "#FF2A3038"
 
 
+def shut_groups(known):
+    """シーンの一覧で、折り畳んだ種類。"""
+    found = load().get("sceneGroupsShut")
+    return {name for name in found if name in known} if isinstance(found, list) else set()
+
+
+def flow_snap():
+    """フロー編集で、動かしたものをグリッドに揃えるか。"""
+    return load().get("flowSnap") is not False
+
+
+def flow_help():
+    """フロー編集の「操作の説明」を開いておくか。"""
+    return load().get("flowHelp") is True
+
+
+def flow_side():
+    """フロー編集の、右側の領域を開いておくか。"""
+    return load().get("flowSide") is not False
+
+
+def flow_problems():
+    """フロー編集の検証の一覧を開いておくか。"""
+    return load().get("flowProblems") is not False
+
+
 def recent():
     found = load().get("recentProjects", [])
     return [item for item in found if isinstance(item, str)] if isinstance(found, list) else []

@@ -64,7 +64,8 @@
 									"type": "string",
 									"enum": [
 										"Branch",
-										"DialogResult"
+										"DialogResult",
+										"CommonDialogResult"
 									]
 								},
 								"name": {
@@ -90,7 +91,7 @@
 							"OpenDialog",
 							"CloseDialog",
 							"CloseAllDialogs",
-							"ShowToast",
+							"OpenCommonDialog",
 							"Quit"
 						]
 					},

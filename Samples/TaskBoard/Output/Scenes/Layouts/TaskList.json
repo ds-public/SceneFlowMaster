@@ -10,7 +10,7 @@
 		"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ],
 		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
 	},
-	"focus": { "initial": null, "wrap": false, "remember": true },
+	"focus": { "initial": null, "wrap": true, "remember": true },
 	"triggers": [],
 	"elements": [
 		{
@@ -93,7 +93,7 @@
 							"results": {
 								"Save": [
 									{ "action": "RuntimeCall", "name": "SaveTask", "memo": "入力した内容で、新しい作業を作る", "wait": true },
-									{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+									{ "action": "ShowToast", "text": "作業を保存しました", "key": null, "slot": 0, "duration": null }
 								],
 								"Delete": [
 									{
@@ -102,7 +102,7 @@
 										"results": {
 											"Delete": [
 												{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する", "wait": true },
-												{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+												{ "action": "ShowToast", "text": "作業を削除しました", "key": null, "slot": 0, "duration": null }
 											]
 										}
 									}
@@ -191,7 +191,7 @@
 									"results": {
 										"Save": [
 											{ "action": "RuntimeCall", "name": "SaveTask", "memo": "選んだ作業に、入力した内容を反映する", "wait": true },
-											{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を保存しました" } }
+											{ "action": "ShowToast", "text": "作業を保存しました", "key": null, "slot": 0, "duration": null }
 										],
 										"Delete": [
 											{
@@ -200,7 +200,7 @@
 												"results": {
 													"Delete": [
 														{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する", "wait": true },
-														{ "action": "ShowToast", "toast": "Notice", "text": { "Text": "作業を削除しました" } }
+														{ "action": "ShowToast", "text": "作業を削除しました", "key": null, "slot": 0, "duration": null }
 													]
 												}
 											}

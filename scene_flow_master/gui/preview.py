@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 
 from ..adapters import settings, sounds
 from ..application import rendering, simulating, viewing
+from ..core.player import SCROLLS
 from ..core.problem import Problem
 from . import theme
 from .gamepad import Gamepad
@@ -23,7 +24,7 @@ NARROW = "表示領域に収まりません。ウィンドウを広げると選�
 # 1 回に進める時間の上限（秒）。ウィンドウの移動などで止まった間の分を、まとめて進めない
 LEAP = 0.1
 LOGS = 500
-SHOWN = ("screen", "layout", "dialog", "result", "toast", "asset", "name")
+SHOWN = ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name")
 
 
 class PreviewWindow(QWidget):
@@ -354,9 +355,14 @@ class PreviewWindow(QWidget):
         """キーかボタンを、割り当てた論理的な入力として伝える。"""
         if not self.usable:
             return
-        for input, item in self.playback.player.project["inputs"].items():
-            if name in item[kind]:
-                self._run(self.playback.player.press if down else self.playback.player.release, input)
+        player = self.playback.player
+        names = [input for input, item in player.project["inputs"].items() if name in item[kind]]
+        if down and len(names) > 1:
+            # 肩ボタンは、汎用ダイアログの文を送る入力と、タブを替える入力の両方に割り当たっている
+            asking = bool(player.top and player.top.common)
+            names = [input for input in names if (input in SCROLLS) == asking] or names
+        for input in names:
+            self._run(player.press if down else player.release, input)
 
     def _read_pad(self):
         """操作の対象のウィンドウである間だけ、ゲームパッドを読む。"""
@@ -532,8 +538,8 @@ class PreviewWindow(QWidget):
         self.play_button.setText("一時停止" if self.usable else "続ける" if self.playback.running else "再生")
         self.play_button.setToolTip("動きと音を、その場で止めます" if self.usable else "止めたところから続けます" if self.playback.running
                                     else "最初から再生します")
-        for name, value in dict(スクリーン=now["screen"], レイアウト="、".join(now["layouts"]), ダイアログ=" → ".join(now["dialogs"]),
-                                トースト="、".join(now["toasts"]), 履歴=" → ".join(now["history"]),
+        for name, value in dict(スクリーン=now["screen"], レイアウト="、".join(now["layouts"]), ダイアログ=" → ".join([*now["dialogs"], *(["汎用ダイアログ"] if now["commonDialog"] else [])]),
+                                トースト="、".join(f"{item['slot']}「{item['text']}」".replace("\n", " ") for item in now["toasts"]), 履歴=" → ".join(now["history"]),
                                 カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), BGM=now["bgm"]).items():
             self.fields[name].setText(value or "なし")
         self._show_question(player)

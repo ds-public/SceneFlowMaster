@@ -148,10 +148,16 @@
 						"$ref": "#/$defs/Op_SetNodePosition"
 					},
 					{
+						"$ref": "#/$defs/Op_MoveScene"
+					},
+					{
 						"$ref": "#/$defs/Op_ArrangeNodes"
 					},
 					{
 						"$ref": "#/$defs/Op_SetNotes"
+					},
+					{
+						"$ref": "#/$defs/Op_SetContainers"
 					}
 				],
 				"x-discriminator": "op",
@@ -200,8 +206,10 @@
 					"Lock",
 					"Unlock",
 					"SetNodePosition",
+					"MoveScene",
 					"ArrangeNodes",
-					"SetNotes"
+					"SetNotes",
+					"SetContainers"
 				]
 			}
 		}
@@ -309,8 +317,7 @@
 					"enum": [
 						"Screen",
 						"Layout",
-						"Dialog",
-						"Toast"
+						"Dialog"
 					]
 				},
 				"id": {
@@ -1486,6 +1493,29 @@
 			],
 			"additionalProperties": false
 		},
+		"Op_MoveScene": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "MoveScene"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"id"
+			],
+			"additionalProperties": false
+		},
 		"Op_ArrangeNodes": {
 			"type": "object",
 			"properties": {
@@ -1516,6 +1546,26 @@
 			"required": [
 				"op",
 				"notes"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetContainers": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetContainers"
+				},
+				"containers": {
+					"type": "array",
+					"items": {
+						"type": "object"
+					}
+				}
+			},
+			"required": [
+				"op",
+				"containers"
 			],
 			"additionalProperties": false
 		}

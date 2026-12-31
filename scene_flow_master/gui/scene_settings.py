@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QGridLayout, QListWidget, QListWidgetItem, QMenu, 
 from ..application import composing
 from ..core import focusing, graph
 from ..core.model import elements
-from .fields import Check, Choice, Form, Line, Memo, Real, Several, head
+from .fields import Check, Choice, Form, Line, Memo, Real, head
 from .flow_inspector import ScenePanel, button, line
 from .scene_names import FIELDS, VALUES
 from .schema_fields import choices, field, put
@@ -14,7 +14,7 @@ from .tips import attach
 from .widgets import plain
 
 ROLE = Qt.ItemDataRole.UserRole
-OWN = dict(Screen=("background",), Layout=("order", "group", "focusable"), Dialog=("backdrop", "closeOnBackdrop"), Toast=("duration",))
+OWN = dict(Screen=("background",), Layout=("order", "group", "focusable"), Dialog=("backdrop", "closeOnBackdrop"))
 ALIGNS = (("Left", "左揃え", "選んだものの、左の端に揃えます"), ("Center", "左右中央", "選んだものの、左右の中央に揃えます"), ("Right", "右揃え", "選んだものの、右の端に揃えます"),
           ("Top", "上揃え", "選んだものの、上の端に揃えます"), ("Middle", "上下中央", "選んだものの、上下の中央に揃えます"), ("Bottom", "下揃え", "選んだものの、下の端に揃えます"))
 SPREADS = (("SameWidth", "同じ幅", "最初に選んだものと、同じ幅にします"), ("SameHeight", "同じ高さ", "最初に選んだものと、同じ高さにします"),
@@ -124,10 +124,7 @@ class SettingPanel(QWidget):
             if name == "group":
                 widget.setToolTip("同じ名前のレイアウトは、1 つだけを表示します。タブの切り替えに使います。空なら、ほかと一緒に表示します")
             self.add(name, "" if isinstance(widget, Check) else label, widget, lambda data, name=name: data[name])
-        if kind == "Toast":
-            self.build_range()
-        else:
-            self.build_focus(document)
+        self.build_focus(document)
         if kind == "Screen":
             self.build_bgm(model)
         self.room.replaceWidget(old, self.form)
@@ -136,19 +133,11 @@ class SettingPanel(QWidget):
         old.deleteLater()
         attach(self.form)
 
-    def build_range(self):
-        for name, label, tip, low in (("position", "位置", "アンカーからピボットまでの距離です", -100000), ("sizeDelta", "大きさ", "トーストの幅と高さです。伸縮する軸では、範囲との差です", -100000),
-                                      ("anchorMin", "左下の基準", "画面の左下を 0、右上を 1 とする、アンカーの範囲の左下です", 0), ("anchorMax", "右上の基準", "画面の左下を 0、右上を 1 とする、アンカーの範囲の右上です", 0),
-                                      ("pivot", "ピボット", "トーストの左下を 0、右上を 1 とする中心です", -100)):
-            unit = low == 0
-            widget = Several(("X", "Y"), [0, 0], lambda values, name=name: self.set_range(name, values), low, 1 if unit else -low, 0.5 if low > -1000 else 1, tip)
-            self.add(name, label, widget, lambda data, name=name: data["rect"][name])
-
     def build_focus(self, document):
         found = [(None, "最も上の部品"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in focusing.OPERABLE | {"Component"})]
         self.add("initial", "最初のカーソル", Choice(found, None, lambda value: self.set("最初のカーソルを変える", focus=dict(initial=value)), "表示したときに、カーソルを置く部品です"),
                  lambda data: data["focus"]["initial"])
-        self.add("wrap", "", Check("端で反対側へ移る", False, lambda on: self.set("カーソルの設定を変える", focus=dict(wrap=on)), "移る先がないときに、反対の端の部品へ移ります"), lambda data: data["focus"]["wrap"])
+        self.add("wrap", "", Check("端で反対側へ移る", True, lambda on: self.set("カーソルの設定を変える", focus=dict(wrap=on)), "移る先がないときに、反対の端の部品へ移ります"), lambda data: data["focus"]["wrap"])
         self.add("remember", "", Check("前の位置を覚える", False, lambda on: self.set("カーソルの設定を変える", focus=dict(remember=on)), "次に表示したときに、前のカーソルの位置に戻します"), lambda data: data["focus"]["remember"])
 
     def build_bgm(self, model):
@@ -177,15 +166,6 @@ class SettingPanel(QWidget):
 
     def set_song(self, song):
         return self.set("BGM を変える", bgm=dict(asset=song, mode="Play") if song else dict(asset=None, mode="Keep"))
-
-    def set_range(self, name, values):
-        """トーストの範囲。左下の基準が右上を追い越したら、もう一方も合わせる。"""
-        rect, more = self.desk.document.data["rect"], {name: values}
-        if name == "anchorMin":
-            more["anchorMax"] = [max(a, b) for a, b in zip(values, rect["anchorMax"])]
-        elif name == "anchorMax":
-            more["anchorMin"] = [min(a, b) for a, b in zip(rect["anchorMin"], values)]
-        return self.set("トーストの範囲を変える", name, rect=more)
 
 
 class ComponentPanel(QWidget):

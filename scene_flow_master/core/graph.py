@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass, field
+import math
 
 from .flow import MOVES, all_transitions
 from .model import elements
@@ -13,9 +14,13 @@ WIDTH, HEADER, ROW, PADDING = 240, 44, 22, 8
 # 縮小した画面の、最大の高さ
 PICTURE = 180
 GAP = 100, 40
+# フロー編集の下地のグリッド。並べ直すときも、これに揃える
+GRID = 20
+# コンテナの見出しの高さと、中のノードまでの間
+TITLE, INSIDE = 40, GRID
 EVENTS = dict(Click="押す", LongPress="長押し", Selected="選択", ValueChanged="値の変化", Submit="入力の決定", ItemFocused="項目へ移動",
               ItemSubmit="項目の決定", Focused="カーソル", Shown="表示の完了", Timer="時間", Input="入力", RuntimeEvent="通知", Cancel="キャンセル")
-MARKS = dict(GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了")
+MARKS = dict(OpenCommonDialog="汎用ダイアログ", ShowToast="トースト", GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了")
 
 
 @dataclass
@@ -51,14 +56,24 @@ def _follow(model, port, actions, ports):
         elif action in MOVES:
             port.links.append((action, item[MOVES[action]]))
             port.spots.append(spot)
-        inner = [(case["name"], case["actions"], (*spot, "cases", number, "actions")) for number, case in enumerate(item["cases"])] \
-            if action == "Branch" else [(_result(model, item["dialog"], name), item["results"].get(name, []), (*spot, "results", name))
-                                        for name in _results(model, item)] if action == "OpenDialog" else ()
+        inner = ()
+        if action == "Branch":
+            inner = [(case["name"], case["actions"], (*spot, "cases", number, "actions")) for number, case in enumerate(item["cases"])]
+        elif action == "OpenDialog":
+            inner = [(_result(model, item["dialog"], name), item["results"].get(name, []), (*spot, "results", name)) for name in _results(model, item)]
+        elif action == "OpenCommonDialog":
+            inner = [(text, item["results"].get(name, []), (*spot, "results", name)) for name, text in common_results(item)]
         for name, following, path in inner:
             ports.append(Port(name, port.depth + 1, start=port.start, element=port.element, event=port.event, path=path))
-            if action == "OpenDialog" and not following:
+            if action != "Branch" and not following:
                 ports[-1].marks.append("閉じるだけ")
             _follow(model, ports[-1], following, ports)
+
+
+def common_results(item):
+    """汎用ダイアログの戻り値と、画面に示す名前。"""
+    found = [(str(index), f"{index}：{button['text']}".replace("\n", " ")) for index, button in enumerate(item["buttons"])]
+    return [*found, ("-1", "-1：外側")] if item["closeOnBackdrop"] else found
 
 
 def _results(model, item):
@@ -154,8 +169,28 @@ def overrides(model):
             if item.overridden and item.target is not None and item.action not in MARKS]
 
 
+def step(height):
+    """次のノードまでの縦の間隔。グリッドに揃うように、GAP 以上に広げる。"""
+    return math.ceil((height + GAP[1]) / GRID) * GRID
+
+
+def containers(model, shapes):
+    """コンテナの (番号, 内容, 中のシーン)。今はないシーンと、空のコンテナは除く。"""
+    for index, item in enumerate(model.view.data["containers"]):
+        members = [id for id in item["scenes"] if id in shapes]
+        if members:
+            yield index, item, members
+
+
+def frame(members, shapes, places):
+    """開いたコンテナの枠の (左, 上, 横幅, 縦幅)。"""
+    boxes = [(*places[id], *shapes[id].size) for id in members]
+    left, top = min(box[0] for box in boxes) - INSIDE, max(box[1] for box in boxes) + INSIDE + TITLE
+    return left, top, max(x + wide for x, _, wide, _ in boxes) + INSIDE - left, top - min(y - tall for _, y, _, tall in boxes) + INSIDE
+
+
 def arranged(model, shapes=None):
-    """すべてのノードの位置。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。"""
+    """すべてのノードの位置。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
     shapes = shapes or nodes(model)
     near = {id: [] for id in shapes}
     for id, item in shapes.items():
@@ -164,10 +199,26 @@ def arranged(model, shapes=None):
         if layout in near:
             near[layout].append(target)
     first = model.project.data["startScreen"]
-    # たどり着けないものは、スクリーン、レイアウト、ダイアログ、トーストの順に、後ろへ続ける
-    kinds = ("Screen", "Layout", "Dialog", "Toast")
+    # たどり着けないものは、スクリーン、レイアウト、ダイアログの順に、後ろへ続ける
+    kinds = ("Screen", "Layout", "Dialog")
     rest = sorted(shapes, key=lambda id: (id != first, kinds.index(shapes[id].document.kind), id))
-    levels, seen = [], set()
+    sizes, owner, inner = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}
+    for index, _, members in containers(model, shapes):
+        spots = _lay(sizes, near, [id for id in rest if id in members], first)
+        inner[index] = spots
+        owner |= dict.fromkeys(members, index)
+        near[index] = [target for id in members for target in near[id]]
+        sizes[index] = frame(members, shapes, spots)[2:]
+    near = {key: [owner[target] for target in targets if target in owner] for key, targets in near.items()}
+    found = {}
+    for key, (x, y) in _lay(sizes, near, list(dict.fromkeys(owner[id] for id in rest)), owner.get(first)).items():
+        found |= {id: (x + INSIDE + left, y - INSIDE - TITLE + top) for id, (left, top) in inner[key].items()} if key in inner else {key: (x, y)}
+    return found
+
+
+def _lay(sizes, near, rest, first):
+    """rest のものを、つながりに沿って並べた位置。左上を (0, 0) とする。"""
+    known, levels, seen = set(rest), [], set()
     for start in rest:
         now = [] if start in seen else [start]
         level = 0 if start == first else len(levels)
@@ -176,28 +227,31 @@ def arranged(model, shapes=None):
             if level == len(levels):
                 levels.append([])
             levels[level] += now
-            now = [id for id in dict.fromkeys(target for id in now for target in near[id]) if id in shapes and id not in seen]
+            now = [id for id in dict.fromkeys(target for id in now for target in near[id]) if id in known and id not in seen]
             level += 1
     # 縦に長い列は、右の列へ折り返す。全体が、横長の長方形に近くなる大きさを目安とする
-    whole = sum((item.size[1] + GAP[1]) * (WIDTH + GAP[0]) for item in shapes.values())
+    whole = sum((sizes[id][1] + GAP[1]) * (sizes[id][0] + GAP[0]) for id in rest)
     limit = max(900, (whole / 1.6) ** 0.5)
     columns = []
     for level in levels:
         columns.append([])
         y = 0
         for id in level:
-            if y and y + shapes[id].size[1] > limit:
+            if y and y + sizes[id][1] > limit:
                 columns.append([])
                 y = 0
             columns[-1].append((id, y))
-            y += shapes[id].size[1] + GAP[1]
+            y += step(sizes[id][1])
     # 横に長くなりすぎるときは、続きを下の段に並べる
-    count = max(6, round(limit * 1.6 / (WIDTH + GAP[0])))
-    places, top = {}, 0
-    for start in range(0, len(columns), count):
-        band = columns[start:start + count]
-        places |= {id: (index * (WIDTH + GAP[0]), -top - y) for index, column in enumerate(band) for id, y in column}
-        top += max(y + shapes[id].size[1] for column in band for id, y in column) + 2 * GAP[1]
+    most = max(6 * (WIDTH + GAP[0]), round(limit * 1.6 / (WIDTH + GAP[0])) * (WIDTH + GAP[0]))
+    places, top, left, low = {}, 0, 0, 0
+    for column in columns:
+        wide = max(sizes[id][0] for id, _ in column) + GAP[0]
+        if left and left + wide > most:
+            top, left, low = top + low + GAP[1], 0, 0
+        places |= {id: (left, -top - y) for id, y in column}
+        left += wide
+        low = max(low, *(y + step(sizes[id][1]) for id, y in column))
     return places
 
 

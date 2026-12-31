@@ -138,8 +138,8 @@ def test_begin_shows_reason_and_opens_file(window, tmp_path, monkeypatch):
 # ---- 主画面
 
 def test_scene_list_and_preview(window):
-    texts = [window.scenes.item(i).text() for i in range(window.scenes.count())]
-    assert texts[0].startswith("スクリーン: Title　タイトル") and "最初" in texts[0] and len(texts) == 6
+    rows = window.scenes.rows
+    assert rows["Title"].text(0) == "タイトル" and "最初" in rows["Title"].toolTip(0) and len(rows) == 5
     assert "試験" in window.windowTitle()
     window.open_scene("Title")
     page = window.tabs.currentWidget()
@@ -212,7 +212,7 @@ def test_outside_change_reads_only_changed_scenes(window):
     assert after["Title"] is not before["Title"] and after["Shop"] is before["Shop"] and window.selected() == "Shop"
     assert "変わったシーン: Title" in window.news_text.text() and window.preview.notice.isVisible()
     window.select("Title")
-    assert "新しい名前" in window.scenes.currentItem().text()
+    assert window.scenes.currentItem().text(0) == "新しい名前"
 
 
 def test_broken_outside_change_keeps_content(window):

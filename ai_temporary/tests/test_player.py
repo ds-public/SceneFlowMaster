@@ -58,6 +58,7 @@ def fade_in(seconds, **more):
 
 
 NO_FADE = dict(enabled=False)
+STILL = dict(enter=[], exit=[])
 
 
 def project(tmp_path, scenes, **settings):
@@ -69,6 +70,10 @@ def project(tmp_path, scenes, **settings):
         for id, data in scenes.items():
             files[f"Scenes/{data['type']}s/{id}.json"] = data
     return build(tmp_path / "Game", change)
+
+
+def player_of(loaded, **more):
+    return Player(loaded.model, (384, 216), images.painter(loaded).fonts, **more)
 
 
 def script(*steps, **more):
@@ -202,10 +207,10 @@ def test_operations_are_refused_while_moving(tmp_path):
 
 def test_kept_layout_stays_and_uses_new_override(tmp_path):
     footer = scene("Layout", button("Back", [dict(action="GoBack")], at(0, -80), tweens=dict(enter=[fade_in(1)], exit=[fade_in(1)])),
-                   triggers=[dict(id="In", event="Shown", actions=[dict(action="ShowToast", toast="T")])])
+                   triggers=[dict(id="In", event="Shown", actions=[dict(action="ShowToast", text="T")])])
     use = dict(layout="Footer", initial=True)
     root = project(tmp_path, dict(A=screen(button("Go", [go("B")]), layouts=[use]), B=screen(layouts=[use | dict(overrides={"Back_Click": [go("C")]})]), C=screen(),
-                                  Footer=footer, T=scene("Toast", rect=RECT, duration=0.1)))
+                                  Footer=footer), toast=dict(slots={"0": dict(duration=0.1, tweens=STILL)}))
     steps = simulating.run(saving.load(root), simulating.read(script(IDLE, wait(1), click("Go"), IDLE, click("Back"), IDLE)))["steps"]
     # 残ったレイアウトは動かず、Shown も繰り返さない
     assert (steps[3]["time"], steps[3]["screen"], steps[3]["layouts"]) == (2, "B", ["Footer"]) and not steps[3]["actions"] + steps[2]["actions"][1:]
@@ -214,16 +219,19 @@ def test_kept_layout_stays_and_uses_new_override(tmp_path):
 
 # ---- ダイアログ
 
+T = dict(slot=0, text="T")
+
+
 def talking(tmp_path):
     ask = dict(dialog("D1"), results={"Yes": [dict(action="PlaySe", asset="Decide"), dict(action="OpenLayout", layout="L")]})
     return project(tmp_path, dict(
-        A=screen(button("Open", [ask, dict(action="ShowToast", toast="T")], at(0, 80)), button("Go", [go("B")], at(80, 80)),
+        A=screen(button("Open", [ask, dict(action="ShowToast", text="T")], at(0, 80)), button("Go", [go("B")], at(80, 80)),
                  layouts=[dict(layout="L")], triggers=[dict(id="Slow", event="Timer", seconds=5, actions=[go("B")])]),
-        B=screen(button("Back", [dict(action="GoBack")], at(0, 80))), L=scene("Layout"), T=scene("Toast", rect=RECT, duration=1),
+        B=screen(button("Back", [dict(action="GoBack")], at(0, 80))), L=scene("Layout"),
         D1=scene("Dialog", button("Yes", [close("Yes")], at(-60, 0)), button("No", [close()], at(60, 0)), button("More", [dialog("D2")], at(0, 40)),
                  results=[dict(id="Yes"), dict(id="Never")], cancelResult="Never", tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)])),
         D2=scene("Dialog", button("Shut", [close()], at(-60, -40)), button("All", [dict(action="CloseAllDialogs")], at(60, -40)),
-                 button("Leave", [go("B")], at(0, -80)))))
+                 button("Leave", [go("B")], at(0, -80)))), toast=dict(slots={"0": dict(duration=1, tweens=STILL)}))
 
 
 def test_dialog_stack(tmp_path):
@@ -239,11 +247,11 @@ def test_dialog_stack(tmp_path):
 def test_result_runs_following_actions(tmp_path):
     root = talking(tmp_path)
     found = play(root, IDLE, click("Open"), IDLE, click("Yes"), wait(0.2))
-    assert found["dialogs"] == [] and found["layouts"] == ["L"] and found["toasts"] == ["T"]
+    assert found["dialogs"] == [] and found["layouts"] == ["L"] and found["toasts"] == [T]
     assert [item["asset"] for item in found["sounds"]] == ["Decide"] and [item["action"] for item in found["actions"]] == ["PlaySe", "OpenLayout", "ShowToast"]
     # 対応する動作のない結果でも、続きの動作は実行する
     found = play(root, IDLE, click("Open"), IDLE, click("No"), IDLE)
-    assert found["layouts"] == [] and found["toasts"] == ["T"]
+    assert found["layouts"] == [] and found["toasts"] == [T]
 
 
 def test_close_all_and_leaving_drop_following_actions(tmp_path):
@@ -306,7 +314,7 @@ def test_branch(tmp_path):
 
 
 def test_branch_and_call_wait_for_human(tmp_path):
-    player = Player(saving.load(branching(tmp_path)).model, (384, 216), manual_calls=True)
+    player = player_of(saving.load(branching(tmp_path)), manual_calls=True)
     player.pointer_down((192, 108))
     player.pointer_up((192, 108))
     assert player.question.names == ["あり", "なし"] and player.idle and not player.operable
@@ -334,7 +342,7 @@ def test_events_during_actions_wait(tmp_path):
 def test_endless_loops_are_found(tmp_path):
     shown = lambda name: [dict(id="S", event="Shown", actions=[go(name)])]
     with pytest.raises(Problem, match="繰り返されて"):
-        Player(saving.load(project(tmp_path / "1", dict(A=screen(triggers=shown("B")), B=screen(triggers=shown("A"))))).model, (384, 216))
+        player_of(saving.load(project(tmp_path / "1", dict(A=screen(triggers=shown("B")), B=screen(triggers=shown("A"))))))
     timer = [dict(id="T", event="Timer", seconds=0, repeat=True, actions=[dict(action="PlaySe", asset="Decide")])]
     assert failing(project(tmp_path / "2", dict(A=screen(triggers=timer))), wait(1)) == [("INVALID_VALUE", 0)]
 
@@ -352,46 +360,62 @@ def test_tabs_and_layout_group(tmp_path):
     root = project(tmp_path, dict(A=screen(*tabs, layouts=[dict(layout="L1", initial=True), dict(layout="L2"), dict(layout="L3")]), L1=layer(), L2=layer(), L3=layer()))
     assert play(root, IDLE, click("T2"), wait(0.199))["layouts"] == ["L1"] and play(root, IDLE, click("T2"), wait(0.2))["layouts"] == ["L2"]
     assert play(root, IDLE, click("T2"), IDLE)["time"] == 0.4 and play(root, IDLE, click("T1"), IDLE)["time"] == 0.1
-    assert play(root, IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE)["layouts"] == ["L3"]
+    assert play(root, IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE)["layouts"] == ["L3"]
+    # 端では、反対の端のタブへ移る
+    assert play(root, IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE, key("TabNext"), IDLE)["layouts"] == ["L1"]
+    assert play(root, IDLE, key("TabPrevious"), IDLE)["layouts"] == ["L3"]
     assert play(root, IDLE, key("TabNext"), IDLE, key("TabPrevious"), IDLE)["layouts"] == ["L1"]
 
 
 # ---- トースト
 
-def toasting(tmp_path, overlap):
-    toast = lambda: scene("Toast", dict(id="Text", type="Label", rect=RECT), rect=RECT, duration=1, tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)]))
-    return project(tmp_path, dict(A=screen(button("X", [dict(action="ShowToast", toast="T1", text={"Text": "文"})], at(-60, 0)),
-                                           button("Y", [dict(action="ShowToast", toast="T2")], at(60, 0)), button("Go", [go("B")], at(0, 60))), B=screen(),
-                                  T1=toast(), T2=toast()), toast=dict(overlap=overlap))
+def toasting(tmp_path, overlap, **more):
+    show = lambda text: [dict(action="ShowToast", text=text)]
+    slot = dict(overlap=overlap, duration=1, tweens=dict(enter=[fade_in(0.1)], exit=[fade_in(0.2)])) | more
+    return project(tmp_path, dict(A=screen(button("X", show("T1"), at(-60, 0)), button("Y", show("T2"), at(60, 0)), button("Go", [go("B")], at(0, 60)),
+                                           button("Z", [dict(action="ShowToast", text="T3", slot=3, duration=0.5)], at(0, -60))), B=screen()),
+                   toast=dict(slots={"0": slot, "3": dict(enabled=True, tweens=STILL)}))
+
+
+def words(found):
+    return [item["text"] for item in found["toasts"]]
 
 
 def test_toast_queue(tmp_path):
     root = toasting(tmp_path, "Queue")
     both = click("X"), wait(0.05), click("Y")
-    assert play(root, *both, wait(1.249))["toasts"] == ["T1"] and play(root, *both, wait(1.25))["toasts"] == ["T2"]
-    assert play(root, *both, wait(2.55))["toasts"] == []
+    assert words(play(root, *both, wait(1.249))) == ["T1"] and words(play(root, *both, wait(1.25))) == ["T2"]
+    assert words(play(root, *both, wait(2.55))) == []
     # スクリーンが切り替わっても残る
     found = play(root, click("X"), click("Go"), wait(0.5))
-    assert found["screen"] == "B" and found["toasts"] == ["T1"]
+    assert found["screen"] == "B" and words(found) == ["T1"]
 
 
 def test_toast_replace_and_stack(tmp_path):
     root = toasting(tmp_path / "1", "Replace")
     both = click("X"), wait(0.05), click("Y")
-    assert play(root, *both, wait(0.199))["toasts"] == ["T1"] and play(root, *both, wait(0.2))["toasts"] == ["T2"]
-    player = Player(saving.load(toasting(tmp_path / "2", "Stack")).model, (384, 216))
+    assert words(play(root, *both, wait(0.199))) == ["T1"] and words(play(root, *both, wait(0.2))) == ["T2"]
+    player = player_of(saving.load(toasting(tmp_path / "2", "Stack")))
     for x in (132, 252):
         player.pointer_down((x, 108))
         player.pointer_up((x, 108))
-    assert [(toast.id, toast.shift) for toast in player.toasts] == [("T1", (0, -20)), ("T2", (0, 0))]
+    tall = player.toasts[1].make(player.area).size[1]
+    assert [(toast.action["text"], toast.shift) for toast in player.toasts] == [("T1", (0, -tall - 4)), ("T2", (0, 0))]
+
+
+def test_toast_slots_are_apart(tmp_path):
+    """違うスロットは、待たずに、互いに関わらず進む。"""
+    root = toasting(tmp_path, "Queue")
+    assert play(root, click("Z"), wait(0.1), click("X"), wait(0.1))["toasts"] == [dict(slot=0, text="T1"), dict(slot=3, text="T3")]
+    assert words(play(root, click("X"), click("Z"), wait(0.49))) == ["T1", "T3"] and words(play(root, click("X"), click("Z"), wait(0.5))) == ["T1"]
 
 
 def test_toast_leaves_from_its_present_look(tmp_path):
-    player = Player(saving.load(toasting(tmp_path, "Replace")).model, (384, 216))
+    player = player_of(saving.load(toasting(tmp_path, "Replace")))
     for x, time in ((132, 50), (252, 100)):
         player.pointer_down((x, 108))
         player.pointer_up((x, 108))
-        assert player.toasts[0].id == "T1"
+        assert player.toasts[0].action["text"] == "T1"
         player.advance(time)
     assert player.pose(player.toasts[0])[None]["opacity"] == pytest.approx(0.25)
 
@@ -432,8 +456,11 @@ def test_holding_direction_repeats(tmp_path):
 
 
 def test_wrap_and_explicit_navigation(tmp_path):
-    assert play(keyed(tmp_path / "1"), key("Up"), key("Up"))["result"] == "Unused"
-    assert play(keyed(tmp_path / "2", focus=dict(wrap=True)), key("Up"), key("Up"))["focus"] == "A/Low"
+    assert play(keyed(tmp_path / "1", focus=dict(wrap=False)), key("Up"), key("Up"))["result"] == "Unused"
+    root = keyed(tmp_path / "2")
+    assert play(root, key("Up"), key("Up"))["focus"] == "A/Low"
+    # 縦に並ぶだけの部品では、横の入力で移らない
+    assert play(root, key("Up"), key("Right"))["result"] == "Unused"
     root = keyed(tmp_path / "3", Up1=dict(navigation=dict(down="Low", up="None")), focus=dict(wrap=True))
     assert play(root, key("Up"), key("Down"))["focus"] == "A/Low" and play(root, key("Up"), key("Up"))["result"] == "Unused"
     # 移動先が無効なら、自動で探す
@@ -464,7 +491,7 @@ def widget(kind, id="W", y=0, **more):
 
 
 def values(root, *steps):
-    player = Player((loaded := saving.load(root)).model, (384, 216))
+    player = player_of(loaded := saving.load(root))
     log = 0
     for step in steps:
         simulating._perform(loaded, player, step, None)
@@ -541,7 +568,7 @@ def test_list_view(tmp_path):
     assert found["focus"] == "A/L#3" and [item["action"] for item in found["actions"]] == ["PlaySe"]
     assert play(root, *downs, key("Down"), key("Down"))["focus"] == "A/Under"
     # 見えない項目に移ると、見えるように動く。戻ると、前にいた項目に入る
-    player = Player(saving.load(root).model, (384, 216))
+    player = player_of(saving.load(root))
     for _ in range(6):
         player.press("Down")
         player.release("Down")
@@ -590,7 +617,7 @@ def test_bgm(tmp_path):
 
 def test_submit_sound_gives_way_to_play_se(tmp_path):
     se = dict(action="PlaySe", asset="Decide", volume=0.5)
-    root = project(tmp_path, dict(A=screen(button("X", [se], at(0, 40)), button("Y", [dict(action="ShowToast", toast="T")])), T=scene("Toast", rect=RECT)), se=dict(submit="Decide"))
+    root = project(tmp_path, dict(A=screen(button("X", [se], at(0, 40)), button("Y", [dict(action="ShowToast", text="T")]))), se=dict(submit="Decide"))
     assert [item["volume"] for item in play(root, click("X"))["sounds"]] == [0.5] and [item["volume"] for item in play(root, click("Y"))["sounds"]] == [1]
 
 
@@ -602,7 +629,7 @@ def test_state_changes_gradually(tmp_path):
     data["styles"]["Slow"] = dict(stateDuration=0.1, states=dict(Normal=dict(background="#FF000000"), Hover=dict(background="#FFFFFFFF")))
     (root / "Styles.json").write_text(json.dumps(data), "utf-8")
     loaded = saving.load(root)
-    player, painter = Player(loaded.model, (384, 216)), images.painter(loaded)
+    player, painter = player_of(loaded), images.painter(loaded)
     player.pointer_move((192, 108))
     found = []
     for _ in range(3):
@@ -653,7 +680,6 @@ def test_start_from_layout_and_dialog(tmp_path):
     found = play(root, IDLE, start="D1", screen="A")
     assert (found["screen"], found["dialogs"], found["focus"]) == ("A", ["D1"], "D1/More")
     assert play(root, IDLE, click("Yes"), IDLE, start="D1")["dialogs"] == [] and play(root, IDLE, start="L", screen="A")["layouts"] == ["L"]
-    assert play(root, IDLE, start="T")["toasts"] == ["T"]
 
 
 def test_example_in_document_is_valid():
@@ -689,7 +715,7 @@ def listed(tmp_path, count, high=32, **more):
         button("Under", [], at(0, -80)), focus=dict(initial="L"))))
 
 
-@pytest.mark.parametrize("edge, down, up", [("Exit", "A/Under", "A/L#0"), ("Stop", "A/L#2", "A/L#0"), ("Loop", "A/L#0", "A/L#2")])
+@pytest.mark.parametrize("edge, down, up", [("Exit", "A/Under", "A/Under"), ("Stop", "A/L#2", "A/L#0"), ("Loop", "A/L#0", "A/L#2")])
 def test_list_edge(tmp_path, edge, down, up):
     root = listed(tmp_path, 3, edge=edge)
     assert play(root, key("Down"), *[key("Down")] * 3)["focus"] == down
@@ -732,7 +758,7 @@ def test_list_size_follows_items(tmp_path, mode, count, scale):
     model = saving.load(root).model
     item = float(model.components["ShopItem"].data["root"]["rect"]["sizeDelta"][1])
     root = listed(tmp_path / "Again", count, high=item * 2, sizeMode=mode, padding=[0, 0, 0, 0])
-    player = Player(saving.load(root).model, (384, 216))
+    player = player_of(saving.load(root))
     node = player.stage(player.screen).find("L")
     # 上端に付けたピボットは動かず、下へ伸び縮みする
     assert node.size == (120, item * scale) and node.matrix[5] + node.size[1] == 216
@@ -747,11 +773,41 @@ def test_dialog_starts_from_its_initial(tmp_path):
     assert play(project(tmp_path / "2", scenes(remember=True)), *twice)["focus"] == "D/Yes"
 
 
-def test_drop_down_stops_at_the_end(tmp_path):
+def test_lone_list_repeats(tmp_path):
+    """外に移る先がないリストは、edge が Exit でも、中で繰り返す。"""
+    alone = lambda name, count, **more: project(tmp_path / name, dict(A=screen(
+        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(sizeDelta=[120, 48]), sampleItems=[{}] * count), **more)))
+    assert play(alone("1", 3), key("Down"), key("Up"))["focus"] == "A/L#2" and play(alone("2", 3), key("Down"), *[key("Down")] * 3)["focus"] == "A/L#0"
+    assert play(alone("3", 1), key("Down"), key("Down"))["focus"] == "A/L#0"
+    assert play(alone("4", 3, focus=dict(wrap=False)), key("Down"), key("Up"))["focus"] == "A/L#0"
+
+
+def test_cursor_beats(tmp_path):
+    """カーソルの濃さは、1 秒で 1、0.5、1 と変わる。"""
+    root = keyed(tmp_path, "Focus")
+    data = saving.load(root)
+    data.model.project.data["cursor"]["focus"]["image"] = "Pointer"
+    player = player_of(data)
+    player.settle()
+    player.press("Down")
+
+    class Marks:
+        fill = lambda *args: (None, None, 1.0)
+        items = lambda *args: ()
+        cursor = lambda self, node: [("cursor", None, 1.0, (), ())]
+    found = []
+    for _ in range(5):
+        found.append([item[2] for item in player.items(Marks())][-1])
+        player.advance(250)
+    assert found == [1.0, 0.75, 0.5, 0.75, 1.0]
+
+
+def test_drop_down_repeats(tmp_path):
     options = [dict(id=id, text=id) for id in "ab"]
     root = project(tmp_path, dict(A=screen(widget("DropDown", options=options, selected="a"), button("Under", [], at(0, -60)))))
     result = play(root, key("Submit"), key("Submit"), *[key("Down")] * 4)
-    assert result["focus"] == "A/W" and values(root, key("Submit"), key("Submit"), *[key("Down")] * 4, key("Submit"))[0]["W"]["selected"] == "b"
+    picked = lambda count: values(root, key("Submit"), key("Submit"), *[key("Down")] * count, key("Submit"))[0].get("W", {}).get("selected", "a")
+    assert result["focus"] == "A/W" and [picked(count) for count in range(5)] == ["a", "b", "a", "b", "a"]
 
 
 def test_unreachable_after_closed_list(tmp_path):

@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass
+import math
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
@@ -20,7 +21,9 @@ SMALL = 0.4
 # 端子の丸の半径と、線を引き始められる範囲
 DOT, GRIP = 5, 26
 CORNER = 14
-NODE, EDGE, NOTE = 2, 1, 0
+NODE, EDGE, NOTE, FRAME = 2, 1, 0, -1
+# 折り畳んだコンテナの大きさと、開閉の印の範囲
+CLOSED, FOLD = (240, 60), 30
 
 
 def port_key(port):
@@ -143,7 +146,7 @@ class NodeItem(QGraphicsItem):
     def _icon(painter, kind):
         """種類の印。画面の中の、表示する場所を塗って示す。"""
         painter.drawRect(QRectF(9, 7, 18, 13))
-        area = dict(Screen=QRectF(9, 7, 18, 13), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6), Toast=QRectF(14, 7, 8, 4))[kind]
+        area = dict(Screen=QRectF(9, 7, 18, 13), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6))[kind]
         painter.fillRect(area, QColor("#FFFFFF"))
 
     def _ports(self, painter, detailed):
@@ -190,15 +193,18 @@ class NodeItem(QGraphicsItem):
 class EdgeItem(QGraphicsPathItem):
     def __init__(self, view, link, tag="", lift=0):
         super().__init__()
-        self.view, self.link, self.tag, self.lift = view, link, tag, lift
+        self.view, self.link, self.tag, self.words, self.lift = view, link, tag, tag, lift
         self.area = None
         self.setZValue(EDGE)
 
     def place(self):
         """両端のノードに合わせて、線を引き直す。"""
-        source, target = self.view.node_items[self.link.scene], self.view.node_items[self.link.target]
-        row = self.view.rows.get((self.link.scene, self.link.port), 0)
-        start = source.pos() + source.port_point(row)
+        source, target = self.view.shown_item(self.link.scene), self.view.shown_item(self.link.target)
+        # 折り畳んだコンテナの中どうしの線は、示さない
+        self.setVisible(source is not target or isinstance(source, NodeItem))
+        inside = not isinstance(source, NodeItem)
+        self.tag = "" if inside else self.words
+        start = source.pos() + (source.exit() if inside else source.port_point(self.view.rows.get((self.link.scene, self.link.port), 0)))
         self.setPath(curve(start, target.pos() + target.entry()))
         self.start, self.area = start, None
 
@@ -228,9 +234,6 @@ class EdgeItem(QGraphicsPathItem):
         pen = QPen(color, (4 if link.action == "GoToScreen" else 2) + (2 if self.chosen else 0))
         if link.screen is not None:
             pen.setDashPattern([9 / pen.widthF(), 6 / pen.widthF()])
-        elif link.action == "ShowToast":
-            pen.setDashPattern([0.1, 2.6])
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(self.path())
@@ -282,11 +285,82 @@ class NoteItem(QGraphicsRectItem):
             painter.drawText(box.adjusted(8, 6, -8, -6), int(Qt.TextFlag.TextWordWrap), self.text)
 
 
+class ContainerItem(QGraphicsItem):
+    """コンテナの枠か、折り畳んだ箱。位置は、枠の左上の角とする。"""
+
+    def __init__(self, view, index, data, members, frame):
+        super().__init__()
+        self.view, self.index, self.data, self.members, self.closed = view, index, data, members, data["closed"]
+        self.size = CLOSED if self.closed else frame[2:]
+        self.setPos(frame[0], -frame[1])
+        self.setZValue(NODE if self.closed else FRAME)
+
+    def frame(self):
+        return QRectF(0, 0, *self.size)
+
+    def boundingRect(self):
+        return self.frame().adjusted(-3, -3, 3, 3)
+
+    def entry(self):
+        return QPointF(0, graph.TITLE / 2)
+
+    def exit(self):
+        return QPointF(self.size[0], graph.TITLE / 2)
+
+    def grip_at(self, point):
+        """つかめる所か。開いた枠では、見出しだけとする。"""
+        return self.frame().contains(point) and (self.closed or point.y() < graph.TITLE)
+
+    def text(self):
+        return "\n".join(filter(None, (f"コンテナ {self.data['name']}".rstrip(), self.data["memo"], f"シーン {len(self.members)} 個", "ダブルクリックで、折り畳むか開きます")))
+
+    def paint(self, painter, option, widget=None):
+        view, box, color = self.view, self.frame(), theme.color("container")
+        chosen = view.chosen_container == self.index or view.joining is self or self.closed and bool(view.chosen_nodes & set(self.members))
+        body = QColor(color)
+        body.setAlpha(26)
+        painter.setPen(Qt.PenStyle.NoPen)
+        if self.closed:
+            painter.setBrush(theme.color("panel"))
+            painter.drawRect(box)
+        painter.setBrush(body)
+        painter.drawRect(box)
+        painter.setBrush(color.darker(170) if theme.current == theme.DARK else color)
+        painter.drawRect(QRectF(0, 0, box.width(), graph.TITLE))
+        errors, warnings = (sum(view.node_items[id].marks[side] for id in self.members) for side in (0, 1))
+        if painter.worldTransform().m11() >= SMALL:
+            painter.setPen(QColor("#FFFFFF"))
+            way = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            painter.setFont(view.fonts[13, False])
+            painter.drawText(QRectF(10, 0, FOLD, graph.TITLE), way, "▶" if self.closed else "▼")
+            painter.setFont(view.fonts[15, True])
+            room = box.width() - FOLD - 10
+            painter.drawText(QRectF(FOLD, 0, room, graph.TITLE), way, view.metrics[15, True].elidedText(self.data["name"] or "コンテナ", Qt.TextElideMode.ElideRight, room))
+            if self.closed:
+                painter.setPen(theme.color("text"))
+                painter.setFont(view.fonts[11, False])
+                painter.drawText(QRectF(FOLD, graph.TITLE, 120, 20), way, f"シーン {len(self.members)} 個")
+        if self.closed and (errors or warnings):
+            badge = QRectF(box.width() - 34, graph.TITLE + 2, 28, 16)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#E5484D" if errors else "#E0A100"))
+            painter.drawRoundedRect(badge, 8, 8)
+            painter.setPen(QColor("#FFFFFF"))
+            painter.setFont(view.fonts[11, True])
+            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, str(errors or warnings))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(theme.color("chosen") if chosen else color, 3 if chosen else 2))
+        painter.drawRect(box)
+
+
 class FlowView(QGraphicsView):
     # 選んでいるものが変わった
     chosen = Signal()
-    # ノードを動かした。{ID: (X, Y)}
-    moved = Signal(dict)
+    # ノードを動かした。{ID: (X, Y)} と、コンテナの出入り ((ID の並び), コンテナの番号か None)。出入りがなければ None
+    moved = Signal(dict, object)
+    # コンテナの開閉と、内容の変更
+    container_toggled = Signal(int)
+    group_wanted = Signal()
     # 端子からノードへ、または何もない所へ線を引いた
     linked = Signal(str, object, str)
     dropped = Signal(str, object, QPointF)
@@ -315,11 +389,19 @@ class FlowView(QGraphicsView):
         live(self.viewport())
         self.fonts = {(size, bold): _font(size, bold) for size in (11, 13, 15) for bold in (False, True)}
         self.metrics = {key: QFontMetricsF(font) for key, font in self.fonts.items()}
-        self.model, self.node_items, self.edge_items, self.note_items, self.rows = None, {}, [], [], {}
-        self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note = set(), None, None, None
+        self.model, self.node_items, self.edge_items, self.note_items, self.container_items, self.rows = None, {}, [], [], [], {}
+        # シーンの ID から、入っているコンテナ
+        self.owners = {}
+        self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note, self.chosen_container = set(), None, None, None, None
+        # ノードを放すと入るコンテナ
+        self.joining = None
         # 操作の途中の状態。(種類, 始めた点, ...)
         self.drag = self.target = self.wire = self.band = None
+        # 操作を始めたボタン
+        self.button = Qt.MouseButton.NoButton
         self.moving = False
+        # グリッドに揃えるか。画面の設定に従う
+        self.snap = True
         self.messages = {}
 
     # ---- 内容
@@ -342,6 +424,14 @@ class FlowView(QGraphicsView):
                 item.show_node(shape, id == first, shape.document.data["locked"])
             item.setPos(places[id][0], -places[id][1])
         self.rows = {(id, port_key(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
+        for item in self.container_items:
+            self.scene().removeItem(item)
+        self.container_items = [ContainerItem(self, index, data, members, graph.frame(members, shapes, places)) for index, data, members in graph.containers(model, shapes)]
+        self.owners = {id: item for item in self.container_items for id in item.members}
+        for item in self.container_items:
+            self.scene().addItem(item)
+        for id, item in self.node_items.items():
+            item.setVisible(not self.hidden(id))
         self._edges(model, shapes)
         for item in self.note_items:
             self.scene().removeItem(item)
@@ -375,8 +465,22 @@ class FlowView(QGraphicsView):
                 counts[key] = counts.get(key, -1) + 1
                 add(Link(layout, port_key(port), spot, action, target, screen, start), model.scenes[screen].data["name"] or screen, counts[key])
 
+    def hidden(self, id):
+        """折り畳んだコンテナの中か。"""
+        return id in self.owners and self.owners[id].closed
+
+    def shown_item(self, id):
+        """シーンを示しているもの。折り畳んでいれば、コンテナとする。"""
+        return self.owners[id] if self.hidden(id) else self.node_items[id]
+
+    def container_at(self, spot):
+        """図の点を含むコンテナ。"""
+        return next((item for item in self.container_items if item.frame().contains(item.mapFromScene(spot))), None)
+
     def keep_chosen(self):
         """なくなったものの選択を外す。"""
+        if all(item.index != self.chosen_container for item in self.container_items):
+            self.chosen_container = None
         self.chosen_nodes &= self.node_items.keys()
         if self.chosen_port and self.chosen_port not in self.rows:
             self.chosen_port = None
@@ -391,8 +495,8 @@ class FlowView(QGraphicsView):
 
     def whole(self):
         box = QRectF()
-        for item in (*self.node_items.values(), *self.note_items):
-            box = box.united(item.mapRectToScene(item.frame() if isinstance(item, NodeItem) else item.rect()))
+        for item in (*(self.shown_item(id) for id in self.node_items), *self.container_items, *self.note_items):
+            box = box.united(item.mapRectToScene(item.rect() if isinstance(item, NoteItem) else item.frame()))
         return box
 
     def port(self, scene, key):
@@ -412,17 +516,17 @@ class FlowView(QGraphicsView):
 
     def visible_nodes(self):
         area = self.mapToScene(self.viewport().rect()).boundingRect()
-        return [id for id, item in self.node_items.items() if area.intersects(item.mapRectToScene(item.boundingRect()))]
+        return [id for id, item in self.node_items.items() if item.isVisible() and area.intersects(item.mapRectToScene(item.boundingRect()))]
 
     # ---- 選択
 
-    def choose(self, nodes=(), port=None, link=None, note=None):
-        before = self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note
-        self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note = set(nodes), port, link, note
+    def choose(self, nodes=(), port=None, link=None, note=None, container=None):
+        before = self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note, self.chosen_container
+        self.chosen_nodes, self.chosen_port, self.chosen_link, self.chosen_note, self.chosen_container = set(nodes), port, link, note, container
         for item in self.edge_items:
             item.setZValue(NODE + 1 if item.link == link else EDGE)
         self.viewport().update()
-        if before != (self.chosen_nodes, port, link, note):
+        if before != (self.chosen_nodes, port, link, note, container):
             self.chosen.emit()
 
     # ---- 表示の範囲
@@ -456,7 +560,7 @@ class FlowView(QGraphicsView):
         """ノードを中央に示す。小さすぎるときは、文字の読める倍率にする。"""
         if self.zoom < 0.6:
             self.zoom_to(0.8)
-        self.centerOn(self.node_items[id].sceneBoundingRect().center())
+        self.centerOn(self.shown_item(id).sceneBoundingRect().center())
 
     # ---- マウス
 
@@ -468,10 +572,14 @@ class FlowView(QGraphicsView):
         """画面の点にある、最も手前のもの。"""
         spot = self.mapToScene(point)
         for item in sorted(self.node_items.values(), key=lambda item: item.id in self.chosen_nodes, reverse=True):
-            if item.boundingRect().contains(item.mapFromScene(spot)):
+            if item.isVisible() and item.boundingRect().contains(item.mapFromScene(spot)):
+                return item, item.mapFromScene(spot)
+        grips = [item for item in self.container_items if item.grip_at(item.mapFromScene(spot))]
+        for item in grips:
+            if item.closed:
                 return item, item.mapFromScene(spot)
         reach = QRectF(spot.x() - 1, spot.y() - 1, 2, 2)
-        found = [item for item in self.edge_items if item.boundingRect().intersects(reach) and item.shape().intersects(reach)]
+        found = [item for item in self.edge_items if item.isVisible() and item.boundingRect().intersects(reach) and item.shape().intersects(reach)]
         if found:
             # 重なっているときは、選んでいるものの次を選べるようにする
             names = [item.link for item in found]
@@ -480,24 +588,32 @@ class FlowView(QGraphicsView):
         for item in self.note_items[::-1]:
             if item.rect().contains(item.mapFromScene(spot)):
                 return item, item.mapFromScene(spot)
+        if grips:
+            return grips[0], grips[0].mapFromScene(spot)
         return None, spot
 
     def mousePressEvent(self, event):
         point = event.position().toPoint()
         self.setFocus()
+        if self.drag and self.button != event.button() and event.buttons() & self.button:
+            # 1 つの操作の途中で、ほかのボタンを押しても、続ける
+            return
+        self.stop_drag()
+        self.button = event.button()
         if event.button() == Qt.MouseButton.MiddleButton:
             self.drag = ("pan", point)
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         if event.button() == Qt.MouseButton.RightButton:
-            item, spot = self.thing_at(point)
-            self._press(item, spot, False)
-            self.drag = None
-            self.menu_wanted.emit(item, self.mapToScene(point))
+            # 動かせば図の移動、動かさずに離せばメニューとする
+            self.drag = ("grab", point)
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
         item, spot = self.thing_at(point)
+        if isinstance(item, ContainerItem) and spot.x() < FOLD and spot.y() < graph.TITLE:
+            self.container_toggled.emit(item.index)
+            return
         more = bool(event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
         self.drag = self._press(item, spot, more) or ("band", point)
         if self.drag[0] != "band":
@@ -517,10 +633,15 @@ class FlowView(QGraphicsView):
             elif item.id not in self.chosen_nodes or self.chosen_port or self.chosen_link:
                 self.choose([item.id])
             chosen = [self.node_items[id] for id in self.chosen_nodes]
-            return "nodes", item, [(node, node.pos()) for node in chosen]
+            # すべてのシーンを選んでいるコンテナは、枠も一緒に動かす
+            whole = [box for box in self.container_items if set(box.members) <= self.chosen_nodes]
+            return "nodes", item, [(node, node.pos()) for node in (*chosen, *whole)]
         if isinstance(item, EdgeItem):
             self.choose(link=item.link, port=(item.link.scene, item.link.port))
             return ("nothing",)
+        if isinstance(item, ContainerItem):
+            self.choose(container=item.index)
+            return "container", item, [(node, node.pos()) for node in (item, *(self.node_items[id] for id in item.members))]
         if isinstance(item, NoteItem):
             self.choose(note=item.index)
             return "size" if item.corner_at(spot) else "note", item, item.pos(), item.rect()
@@ -541,22 +662,37 @@ class FlowView(QGraphicsView):
         if (point - start).manhattanLength() < 5 and not self.moving:
             return
         self.moving = True
+        if kind == "grab":
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.scroll_by(start.x() - point.x(), start.y() - point.y())
+            self.drag = ("grab", point)
+            return
+        snap = self.snap and not event.modifiers() & Qt.KeyboardModifier.AltModifier
         shift = self.mapToScene(point) - self.mapToScene(start)
-        if kind == "nodes":
+        if kind in ("nodes", "container"):
+            if snap:
+                # つかんだノードを揃え、ほかは同じだけ動かす
+                before = next(before for node, before in self.drag[3] if node is self.drag[2])
+                shift = self.near_point(before + shift) - before
             for node, before in self.drag[3]:
                 node.setPos(before + shift)
-            names = {node.id for node, _ in self.drag[3]}
+            names = {node.id for node, _ in self.drag[3] if isinstance(node, NodeItem)}
             for edge in self.edge_items:
                 if edge.link.scene in names or edge.link.target in names:
                     edge.place()
-            self.target = self._screen_under(point) if len(names) == 1 else None
+            self.target = self._screen_under(point) if kind == "nodes" and len(names) == 1 else None
+            change = self._change_at(point) if kind == "nodes" and self.target is None else None
+            self.joining = next((item for item in self.container_items if change and item.index == change[1]), None)
         elif kind == "wire":
             self._draw_wire(point)
         elif kind == "note":
-            self.drag[2].setPos(self.drag[3] + shift)
+            self.drag[2].setPos(self.near_point(self.drag[3] + shift) if snap else self.drag[3] + shift)
         elif kind == "size":
             box = self.drag[4]
-            self.drag[2].setRect(QRectF(0, 0, max(40, box.width() + shift.x()), max(24, box.height() + shift.y())))
+            size = QPointF(box.width() + shift.x(), box.height() + shift.y())
+            if snap:
+                size = self.near_point(size)
+            self.drag[2].setRect(QRectF(0, 0, max(40, size.x()), max(24, size.y())))
         elif kind == "band":
             if self.band is None:
                 self.band = self.scene().addRect(QRectF(), QPen(theme.color("accent"), 0), QColor(72, 217, 190, 40))
@@ -564,9 +700,32 @@ class FlowView(QGraphicsView):
             self.band.setRect(QRectF(self.mapToScene(start), self.mapToScene(point)).normalized())
         self.viewport().update()
 
+    @staticmethod
+    def near(value):
+        return round(value / graph.GRID) * graph.GRID
+
+    def near_point(self, point):
+        """最も近い、グリッドの点。"""
+        return QPointF(self.near(point.x()), self.near(point.y()))
+
+    def _change_at(self, point):
+        """動かしているノードを、ここで放したときの、コンテナの出入り。(ID の並び, 番号か None)。なければ None。"""
+        item, moving = self.drag[2], [node for node, _ in self.drag[3]]
+        still = [box for box in self.container_items if box not in moving]
+        spot = self.mapToScene(point)
+        target = next((box for box in still if box.frame().contains(box.mapFromScene(spot))), None)
+        own = self.owners.get(item.id)
+        if target is own or target is None and own not in still:
+            return None
+        ids = [node.id for node in moving if isinstance(node, NodeItem)]
+        # 中身ごと動くコンテナは、保つ。ただし、つかんだシーンのものは、入れた先に移す
+        kept = [id for id in ids if id in self.owners and self.owners[id] in moving and self.owners[id] is not own]
+        found = [id for id in ids if id not in kept and (target is not None or self.owners.get(id) is own)]
+        return found, None if target is None else target.index
+
     def _node_under(self, point, without=()):
         spot = self.mapToScene(point)
-        return next((item for item in self.node_items.values() if item.id not in without and item.frame().contains(item.mapFromScene(spot))), None)
+        return next((item for item in self.node_items.values() if item.isVisible() and item.id not in without and item.frame().contains(item.mapFromScene(spot))), None)
 
     def _screen_under(self, point):
         """動かしているレイアウトを、使うレイアウトに加えられるスクリーン。"""
@@ -589,38 +748,43 @@ class FlowView(QGraphicsView):
 
     def mouseReleaseEvent(self, event):
         point = event.position().toPoint()
-        if self.drag is None:
+        if self.drag is None or event.button() != self.button:
             return
         drag, target = self.drag, self.target
         moved = self.moving
         band = self.band.rect() if self.band else None
+        change = self._change_at(point) if drag[0] == "nodes" and moved and target is None else None
         self.stop_drag()
         kind = drag[0]
+        if kind == "grab" and not moved:
+            item, spot = self.thing_at(point)
+            self._press(item, spot, False)
+            self.menu_wanted.emit(item, self.mapToScene(point))
         if not moved:
             return
-        if kind == "nodes":
+        if kind in ("nodes", "container"):
             if target is not None:
                 for node, before in drag[3]:
                     node.setPos(before)
                 self._place_edges()
                 self.layout_dropped.emit(target.id, drag[2].id)
-            else:
-                self.moved.emit({node.id: (node.x(), -node.y()) for node, _ in drag[3]})
+            elif any(node.pos() != before for node, before in drag[3]):
+                self.moved.emit({node.id: (node.x(), -node.y()) for node, _ in drag[3] if isinstance(node, NodeItem)}, change)
         elif kind == "wire":
             scene, port = drag[2].id, drag[2].shape_data.ports[drag[3]]
             if target is not None:
                 self.linked.emit(scene, port, target.id)
-            else:
+            elif not ((box := self.container_at(self.mapToScene(point))) and box.closed):
                 self.dropped.emit(scene, port, self.mapToScene(point))
         elif kind in ("note", "size"):
             item = drag[2]
             self.note_moved.emit(item.index, (item.x(), -item.y()), (item.rect().width(), item.rect().height()))
         elif kind == "band" and band is not None:
-            self.choose(self.chosen_nodes | {id for id, item in self.node_items.items() if band.intersects(item.mapRectToScene(item.frame()))})
+            self.choose(self.chosen_nodes | {id for id, item in self.node_items.items() if item.isVisible() and band.intersects(item.mapRectToScene(item.frame()))})
 
     def stop_drag(self):
         """操作の途中の表示を片付ける。"""
-        self.drag = self.target = None
+        self.drag = self.target = self.joining = None
         self.moving = False
         for name in ("wire", "band"):
             if item := getattr(self, name):
@@ -632,7 +796,7 @@ class FlowView(QGraphicsView):
     def cancel_drag(self):
         """Esc で、操作の前の姿に戻す。"""
         if self.drag:
-            if self.drag[0] == "nodes":
+            if self.drag[0] in ("nodes", "container"):
                 for node, before in self.drag[3]:
                     node.setPos(before)
             elif self.drag[0] in ("note", "size"):
@@ -654,6 +818,8 @@ class FlowView(QGraphicsView):
             self.opened.emit(item.id)
         elif isinstance(item, NoteItem):
             self.note_opened.emit(item.index)
+        elif isinstance(item, ContainerItem):
+            self.container_toggled.emit(item.index)
 
     def _hover(self, point):
         item, spot = self.thing_at(point)
@@ -669,6 +835,8 @@ class FlowView(QGraphicsView):
                                                *self.messages.get(item.id, ())[:6])))
         elif isinstance(item, EdgeItem):
             text = f"{item.link.scene} → {item.link.target}" + (f"\n{item.link.screen} での上書き" if item.link.screen else "") + "\nDelete で消せます"
+        elif isinstance(item, ContainerItem):
+            text = item.text()
         elif isinstance(item, NoteItem) and item.corner_at(spot):
             shape = Qt.CursorShape.SizeFDiagCursor
         self.viewport().setCursor(shape) if shape is not None else self.viewport().unsetCursor()
@@ -681,6 +849,8 @@ class FlowView(QGraphicsView):
             self.cancel_drag()
         elif self.drag:
             return
+        elif key == Qt.Key.Key_G and event.modifiers() == Qt.KeyboardModifier.ControlModifier:
+            self.group_wanted.emit()
         elif key == Qt.Key.Key_Delete:
             self.delete_wanted.emit()
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and len(self.chosen_nodes) == 1:
@@ -690,3 +860,17 @@ class FlowView(QGraphicsView):
 
     def drawBackground(self, painter, rect):
         painter.fillRect(rect, theme.color("outside"))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        color = theme.color("text")
+        wide = graph.GRID * 5
+        # 縮小したときに細かい線で埋まらないよう、間が狭ければ、濃い線だけにする
+        for step, alpha in ((graph.GRID, 16), (wide, 30)):
+            if step * self.zoom < 8:
+                continue
+            color.setAlpha(alpha)
+            painter.setPen(QPen(color, 0))
+            lines = [QLineF(x * step, rect.top(), x * step, rect.bottom()) for x in range(math.ceil(rect.left() / step), math.floor(rect.right() / step) + 1)]
+            lines += [QLineF(rect.left(), y * step, rect.right(), y * step) for y in range(math.ceil(rect.top() / step), math.floor(rect.bottom() / step) + 1)]
+            painter.drawLines(lines)
+        painter.restore()

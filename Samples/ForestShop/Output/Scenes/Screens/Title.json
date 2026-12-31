@@ -207,7 +207,7 @@
 										{
 											"name": "セーブデータなし",
 											"memo": "",
-											"actions": [ { "action": "ShowToast", "toast": "Message", "text": { "Text": "セーブデータがありません" } } ]
+											"actions": [ { "action": "ShowToast", "text": "セーブデータがありません", "key": null, "slot": 0, "duration": null } ]
 										}
 									]
 								}
@@ -301,7 +301,20 @@
 							"id": "Quit_Click",
 							"event": "Click",
 							"memo": "",
-							"actions": [ { "action": "OpenDialog", "dialog": "ConfirmQuit", "results": { "Yes": [ { "action": "Quit" } ] } } ]
+							"actions": [
+								{
+									"action": "OpenCommonDialog",
+									"title": null,
+									"message": { "text": "ゲームを終わりますか？", "key": null, "align": "Center" },
+									"buttons": [ { "text": "はい", "key": null }, { "text": "いいえ", "key": null } ],
+									"buttonAlign": "Center",
+									"initialButton": 1,
+									"cancelButton": 1,
+									"closeOnBackdrop": false,
+									"backdrop": "#80000000",
+									"results": { "0": [ { "action": "Quit" } ] }
+								}
+							]
 						}
 					],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },

@@ -6,7 +6,7 @@ from ..core.model import SCENE_KINDS, elements
 from ..core.structure import action_lists, starts
 
 FOLDER = Path(__file__).resolve().parents[1] / "guide"
-LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ", Toast="トースト")
+LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")
 
 
 def _cell(text):
@@ -34,6 +34,10 @@ def _overview(model, assets):
     rows = [(LABELS[kind], f"`{id}`", item.data["name"], f"[PNG](Images/{kind}s/{id}.png)", item.data["memo"])
             for kind in SCENE_KINDS for id, item in sorted(model.scenes.items()) if item.kind == kind]
     lines += ["", _table(["種類", "ID", "名前", "姿", "説明"], rows), "", "全体の遷移は [遷移図](Images/Flow.png) にあります。"]
+    slots = [(name, item["name"], f"[PNG](Images/Toasts/{name}.png)") for name, item in data["toast"]["slots"].items() if item["enabled"]]
+    if slots:
+        lines += ["", "使うトーストのスロット（文は見本）:", "", _table(["番号", "名前", "姿"], slots)]
+    lines += ["", "汎用ダイアログの見本は [PNG](Images/CommonDialog.png) にあります。"]
     if waiting := [name for name, item in assets.items() if item["provisional"]]:
         lines += ["", f"仮の素材: {'、'.join(f'`{name}`' for name in waiting)}。後で差し替えます。"]
     return "\n".join(lines)
@@ -41,7 +45,7 @@ def _overview(model, assets):
 
 def _points(model):
     """プログラムの側で作る処理と、渡す情報の一覧。"""
-    calls, branches, events, shown = [], [], [], []
+    calls, branches, events, shown, spoken = [], [], [], [], []
     overrides = [(document, None, f"{use['layout']} の {id}", actions) for document in model.scenes.values()
                  for use in document.data.get("layouts", ()) for id, actions in use["overrides"].items()]
     for document in sorted(model.scenes.values(), key=lambda item: (SCENE_KINDS.index(item.kind), item.id)):
@@ -54,6 +58,9 @@ def _points(model):
                         calls.append((item["name"], spot, "待つ" if item["wait"] else "待たない", item["memo"]))
                     elif item["action"] == "Branch":
                         branches += [(spot, case["name"], case["memo"]) for case in item["cases"]]
+                    elif item["action"] in ("ShowToast", "OpenCommonDialog"):
+                        said = [item] if item["action"] == "ShowToast" else [item["title"] or {}, item["message"], *item["buttons"]]
+                        spoken += [(part["key"], spot, part["text"]) for part in said if part.get("key")]
         for start in document.data.get("triggers", ()):
             if start["event"] == "RuntimeEvent":
                 events.append((start["name"], document.id, start["memo"]))
@@ -66,7 +73,8 @@ def _points(model):
             ("プログラムが行う処理（`RuntimeCall`）", ["名前", "場所（シーン / 部品 / きっかけ）", "完了", "内容"], calls),
             ("プログラムが選ぶ分岐（`Branch`）", ["場所（シーン / 部品 / きっかけ）", "行き先", "条件"], branches),
             ("プログラムが知らせる出来事（`RuntimeEvent`）", ["名前", "シーン", "説明"], events),
-            ("プログラムが渡す情報（`data`）", ["`key`", "型", "場所", "説明"], shown)):
+            ("プログラムが渡す情報（`data`）", ["`key`", "型", "場所", "説明"], shown),
+            ("プログラムが決める、トーストと汎用ダイアログの文（`key`）", ["`key`", "場所（シーン / 部品 / きっかけ）", "見本の文"], spoken)):
         parts += [f"### {title}", "", _table(head, rows) if rows else "このプロジェクトにはありません。", ""]
     return "\n".join(parts).rstrip()
 

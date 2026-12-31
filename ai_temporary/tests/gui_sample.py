@@ -84,6 +84,10 @@ def expect(**state):
     return [dict(do="Expect", **state)]
 
 
+def said(text):
+    return [dict(slot=0, text=text)]
+
+
 MOVIE = [dict(do="RuntimeEvent", name="MovieEnded"), WAIT]
 LOADED = [WAIT, dict(do="RuntimeEvent", name="Loaded"), WAIT]
 FOREST = {
@@ -91,30 +95,30 @@ FOREST = {
         WAIT, *press("Down"), *press("Down", "Down", "Submit"), *expect(screen="Setting", layouts=["Footer", "SettingSound"]),
         *press("TabNext"), *expect(layouts=["Footer", "SettingGame"]), *press("Down", "Down", "Submit"), *press("TabPrevious"),
         *press("Down", "Left", "Left"), *press("Cancel"), *expect(screen="Title", focus="Setting"),
-        *press("Up", "Submit", choose=["セーブデータなし"]), *expect(screen="Title", toasts=["Message"]), WAIT, WAIT,
+        *press("Up", "Submit", choose=["セーブデータなし"]), *expect(screen="Title", toasts=said("セーブデータがありません")), WAIT, WAIT,
         *press("Up", "Submit"), *expect(screen="Opening"), *MOVIE, *expect(screen="Shop", focus="Goods#0", bgm="ForestTheme"),
-        *press("Down", "Submit", choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *press("Submit"), *expect(dialogs=[], toasts=["Message"]),
-        *press("Cancel"), *expect(screen="Title"), *press("Up"), *press("Submit"), *expect(dialogs=["ConfirmQuit"], focus="No"), *press("Left"), *press("Submit"), *expect(ended=True)],
+        *press("Down", "Submit", choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *press("Submit"), *expect(dialogs=[], toasts=said("お買い上げ ありがとう！")),
+        *press("Cancel"), *expect(screen="Title"), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
     "Mouse": [
         WAIT, *click("Setting"), *click("TabGame"), *click("Vibration"), *click("Fast"), *click("TabSound"), *click("BgmVolume"), *click("Back"),
-        *expect(screen="Title"), *click("Continue", choose=["セーブデータなし"]), *expect(toasts=["Message"]), *click("Start"), *click("Skip"),
+        *expect(screen="Title"), *click("Continue", choose=["セーブデータなし"]), *expect(toasts=said("セーブデータがありません")), *click("Start"), *click("Skip"),
         *expect(screen="Shop"), *click("Goods", item=1, choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *click("Yes"),
-        *expect(dialogs=[], toasts=["Message"]), *click("Back"), *expect(screen="Title"), *click("Quit"), *click("Yes"), *expect(ended=True)],
+        *expect(dialogs=[], toasts=said("お買い上げ ありがとう！")), *click("Back"), *expect(screen="Title"), *click("Quit"), *click("@CommonDialog/Button0"), *expect(ended=True)],
 }
 TASKS = {
     "Console": [
         *LOADED, *press("Submit"), *expect(screen="Main"), *press("Right", "Up", "Submit"), *expect(dialogs=["EditTask"]),
         *press("Submit"), *write("Buy milk", press("Submit")), *press("Down", "Down", "Submit"), *press("Down", "Submit"),
-        *press("Down", "Right", "Submit"), *expect(dialogs=[], toasts=["Notice"]), *press("Down", "Down", "Submit"),
+        *press("Down", "Right", "Submit"), *expect(dialogs=[], toasts=said("作業を保存しました")), *press("Down", "Down", "Submit"),
         *press("Down", "Down", "Down", "Left", "Submit"), *expect(dialogs=["ConfirmDelete"]), *press("Right", "Submit"),
-        *expect(dialogs=[], toasts=["Notice"]), *press("Left"), *expect(focus="NavPreference"), *press("Submit"), *expect(layouts=["Preference"]),
+        *expect(dialogs=[], toasts=said("作業を削除しました")), *press("Left"), *expect(focus="NavPreference"), *press("Submit"), *expect(layouts=["Preference"]),
         *press("Down", "Submit"), *expect(ended=True)],
     "Mouse": [
         *LOADED, *click("New"), *expect(dialogs=["EditTask"]), *click("TaskName"), *write("Buy milk", []), *click("TaskState"),
         # 開いた一覧の 2 行目
-        dict(do="Click", position=[700, 248]), WAIT, *click("Save"), *expect(dialogs=[], toasts=["Notice"]),
+        dict(do="Click", position=[700, 248]), WAIT, *click("Save"), *expect(dialogs=[], toasts=said("作業を保存しました")),
         *click("Tasks", item=1), *click("EditTask/Delete"), *expect(dialogs=["ConfirmDelete"]),
-        *click("ConfirmDelete/Delete"), *expect(dialogs=[], toasts=["Notice"]), *click("NavPreference"), *expect(layouts=["Preference"]),
+        *click("ConfirmDelete/Delete"), *expect(dialogs=[], toasts=said("作業を削除しました")), *click("NavPreference"), *expect(layouts=["Preference"]),
         *click("Hide"), *click("TextSize"), *click("Reset"), *click("Exit"), *expect(ended=True)],
 }
 

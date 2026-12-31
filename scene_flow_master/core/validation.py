@@ -5,12 +5,11 @@ from .forms import joined
 from .model import elements
 from .problem import Problem
 from .references import published_values, references
-from .structure import action_lists, fits, starts
+from .structure import fits, placed_actions, starts
 
-LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", toast="トースト", component="再利用する部品",
+LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", component="再利用する部品",
               style="スタイル", input="入力", scene="シーン", element="部品", asset="素材")
 KINDS = dict(Image="画像", Bgm="BGM", Se="SE", Font="フォント")
-CONTROLS = {"Button", "TabButton", "CheckBox", "RadioButton", "Slider", "TextInput", "DropDown", "ScrollArea", "ListView"}
 LEAVES = {"GoToScreen", "GoBack", "Quit"}
 
 
@@ -79,8 +78,6 @@ def _names(model, document):
             for index, item in enumerate(element.get("interactions", ())):
                 if item["event"] not in {*events, "Focused"}:
                     yield problem(f"再利用する部品 {component.id} は、操作 {item['event']} を公開していません。", item["event"], f"interactions[{index}].event")
-            if document.kind == "Toast" and any(item["type"] in CONTROLS for _, item in elements(component)):
-                yield problem("トーストに、操作を持つ部品は置けません。", component.id, "component", "INVALID_VALUE")
     if document.kind == "Component":
         found = {element["id"]: element for _, element in elements(document)}
         for name, item in document.data["events"].items():
@@ -96,16 +93,6 @@ def _events(model, kind):
     return parts["interactions"]["items"]["properties"]["event"]["enum"] if "interactions" in parts else ()
 
 
-def _all_actions(document):
-    """文書のすべての動作を (部品, 場所, 並び) で返す。レイアウトの上書きも含む。"""
-    for element, path, _, actions in starts(document):
-        inside = path[path.index("interactions"):] if element else path
-        yield element, (*inside, "actions"), actions
-    for index, item in enumerate(document.data.get("layouts", ())):
-        for name, actions in item["overrides"].items():
-            yield None, ("layouts", index, "overrides", name), actions
-
-
 def _actions(model, document):
     if document.kind == "Screen":
         for index, item in enumerate(document.data["layouts"]):
@@ -117,11 +104,8 @@ def _actions(model, document):
                 if name not in known:
                     yield Problem("UNKNOWN_ID", f"レイアウト {item['layout']} に、きっかけ {name} は存在しません。", **document.place,
                                   path=f"layouts[{index}].overrides.{name}", value=name)
-    for element, path, actions in _all_actions(document):
-        for spot, items in action_lists(actions, path):
-            for index, item in enumerate(items):
-                place = document.place | ({} if element is None else dict(element=element["id"])) | dict(path=joined((*spot, index)))
-                yield from _action(model, document, item, place)
+    for place, item in placed_actions(document):
+        yield from _action(model, document, item, place)
 
 
 def _action(model, document, item, place):
@@ -136,11 +120,8 @@ def _action(model, document, item, place):
     elif kind == "CloseDialog" and item["result"] is not None:
         if all(result["id"] != item["result"] for result in document.data["results"]):
             yield Problem("UNKNOWN_ID", f"結果 {item['result']} は存在しません。", **place, value=item["result"])
-    elif kind == "ShowToast" and (toast := model.scenes.get(item["toast"])) and toast.kind == "Toast":
-        known = {element["id"] for _, element in elements(toast) if "text" in element}
-        for name in item["text"]:
-            if name not in known:
-                yield Problem("UNKNOWN_ID", f"トースト {toast.id} に、文を持つ部品 {name} は存在しません。", **place, value=name)
+    elif kind == "ShowToast" and not model.project.data["toast"]["slots"][str(item["slot"])]["enabled"]:
+        yield Problem("TOAST_SLOT_DISABLED", f"トーストのスロット {item['slot']} は、使わない設定です。", **place, value=item["slot"])
 
 
 def _dialogs(model):
@@ -229,6 +210,13 @@ def _font_sizes(model):
         return Problem("INVALID_VALUE", f"{name} の文字の大きさは、{base} の整数倍にしてください。", **place, value=size)
     if wrong(default["asset"], default["size"]):
         yield problem(default["asset"], default["size"], model.project.place | dict(path="font.size"))
+    common = model.project.data["commonDialog"]
+    shared = [(f"toast.slots.{name}", item) for name, item in model.project.data["toast"]["slots"].items() if item["enabled"]]
+    shared += [(f"commonDialog.{name}", common[name]) for name in ("title", "message", "button")]
+    for path, item in shared:
+        name, size = item["font"] or default["asset"], item["size"] or default["size"]
+        if (item["font"] or item["size"]) and wrong(name, size):
+            yield problem(name, size, model.project.place | dict(path=f"{path}.size"))
     for document in (*model.scenes.values(), *model.components.values()):
         for _, element in elements(document):
             text = element.get("text")

@@ -10,8 +10,10 @@ from ..core.text import Face, shorten
 from . import rendering
 
 FONT = Path(__file__).resolve().parents[1] / "fonts/MPLUS1-Regular.ttf"
-COLORS = dict(Screen="#4C8DFF", Layout="#35B889", Dialog="#E79A3C", Toast="#B47CE0")
-LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ", Toast="トースト")
+COLORS = dict(Screen="#4C8DFF", Layout="#35B889", Dialog="#E79A3C")
+LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")
+# コンテナの枠と、その地
+GROUP, GROUP_BODY = "#8E63D9", "#2B2540"
 BACK, BODY, EDGE, WORDS, QUIET = "#1B1E24", "#2A2F38", "#4A5160", "#E8EBF0", "#8D95A3"
 MARGIN = 60
 # 縮小する前の、最大の辺
@@ -83,12 +85,19 @@ def draw(project, pictures=None):
     places, notes = graph.places(model, shapes), model.view.data["notes"]
     boxes = [(*places[id], *item.size) for id, item in shapes.items()] + [
         (*map(float, item["position"]), *map(float, item["size"])) for item in notes]
+    frames = [(item, graph.frame(members, shapes, places)) for _, item, members in graph.containers(model, shapes)]
+    boxes += [box for _, box in frames]
     if not boxes:
         boxes = [(0, 0, 200, 40)]
     left, top = min(box[0] for box in boxes) - MARGIN, max(box[1] for box in boxes) + MARGIN
     size = [round(max(x + w for x, _, w, _ in boxes) + MARGIN - left), round(top - min(y - h for _, y, _, h in boxes) + MARGIN)]
     corner = {id: (round(x - left), round(top - y)) for id, (x, y) in places.items()}
     sheet = _Sheet(size)
+    for item, (x, y, w, h) in frames:
+        x, y, w, h = round(x - left), round(top - y), round(w), round(h)
+        sheet.draw.rectangle((x, y, x + w, y + h), fill=GROUP_BODY, outline=GROUP, width=2)
+        sheet.draw.rectangle((x, y, x + w, y + graph.TITLE - 1), fill=GROUP)
+        sheet.words(x + 10, y + graph.TITLE / 2, item["name"] or "コンテナ", "#FFFFFF", 15, w - 20)
     for item in notes:
         x, y = round(float(item["position"][0]) - left), round(top - float(item["position"][1]))
         w, h = map(round, map(float, item["size"]))
@@ -134,7 +143,7 @@ def _lines(sheet, model, shapes, corner):
         area = [int(max(point[axis] for point in points)) + 16 - low[axis] for axis in (0, 1)]
         mask = Image.new("L", [value * FINE for value in area])
         pen = ImageDraw.Draw(mask)
-        parts = _dashes(points, 9, 6) if changed else _dashes(points, 2, 5) if action == "ShowToast" else [points]
+        parts = _dashes(points, 9, 6) if changed else [points]
         for part in parts:
             pen.line([((x - low[0]) * FINE, (y - low[1]) * FINE) for x, y in part], fill=255, width=width * FINE, joint="curve")
         x, y = (end[0] - low[0]) * FINE, (end[1] - low[1]) * FINE

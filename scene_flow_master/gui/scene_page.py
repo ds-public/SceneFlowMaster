@@ -194,7 +194,7 @@ class ScenePage(QWidget):
 
     def _load_tools(self, resolution):
         kind, model = self.document.kind, self.project.model
-        below = kind in ("Layout", "Dialog", "Toast")
+        below = kind in ("Layout", "Dialog")
         for widget in (self.behind_label, self.behind_box):
             widget.setVisible(below)
         if below:
@@ -212,7 +212,6 @@ class ScenePage(QWidget):
             box.setValue(value)
             box.blockSignals(False)
         self.area_button.setEnabled(self.area is not None)
-        self.focus_mode.setVisible(kind != "Toast")
         self.play_button.setVisible(not self.component)
         self.grid_box.setVisible(model.project.data["snap"]["mode"] == "Grid")
 

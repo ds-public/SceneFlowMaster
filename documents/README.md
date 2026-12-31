@@ -19,6 +19,7 @@
 | 記録 | 内容 |
 | --- | --- |
 | [仕様草案](records/SpecificationDraft.md) | 2026-12-30 時点の草案 |
+| [トーストと汎用ダイアログの仕様草案](records/ToastAndCommonDialogDraft.md) | 2026-12-31 時点の草案 |
 | [M0 実施記録](records/M0Results.md) | 環境の準備と、技術の確認の結果 |
 | [M1 実施記録](records/M1Results.md) | データの読み取りと検証の結果 |
 | [M2 実施記録](records/M2Results.md) | 保存、排他、一括操作の結果 |

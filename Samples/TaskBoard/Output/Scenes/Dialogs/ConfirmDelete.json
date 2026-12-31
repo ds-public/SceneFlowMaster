@@ -14,7 +14,7 @@
 		],
 		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
 	},
-	"focus": { "initial": "Cancel", "wrap": false, "remember": false },
+	"focus": { "initial": "Cancel", "wrap": true, "remember": false },
 	"triggers": [],
 	"elements": [
 		{
