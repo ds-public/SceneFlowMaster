@@ -215,7 +215,7 @@ def arranged(model, shapes=None):
 
 
 def arrangement(model, shapes=None):
-    """すべてのノードの位置と、空か、大きさを決めたコンテナの {番号: 位置}。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
+    """すべてのノードの位置と、空か、大きさを決めたコンテナの {番号: 位置}。開始スクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
     shapes = shapes or nodes(model)
     near = {id: [] for id in shapes}
     for id, item in shapes.items():

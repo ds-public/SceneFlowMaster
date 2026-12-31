@@ -104,7 +104,7 @@ class CommonPage(SettingDesk):
     def build_project(self):
         self.add("name", "表示名", Line("", lambda value: self.set("name", value, "プロジェクトの表示名を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))
         self.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "プロジェクトの説明を変える"), "目的や、想定する利用者と操作を、AI に伝えます"))
-        self.choose("startScreen", "最初のスクリーン", "最初のスクリーンを変える", "起動したときに、最初に表示するスクリーンです", choices(self.model, "screen", "決めていません"))
+        self.choose("startScreen", "開始スクリーン", "開始スクリーンを変える", "起動したときに、最初に表示するスクリーンです", choices(self.model, "screen", "決めていません"))
 
     def build_resolution(self):
         self.add("resolution.mode", "画面の種類", Choice(MODES, "Fixed", self.set_mode, "固定では、同じ広さの画面を拡大して示します。可変では、ウィンドウに合わせて広さが変わります"))

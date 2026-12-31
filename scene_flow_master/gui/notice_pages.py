@@ -91,7 +91,7 @@ class NoticePage(SettingDesk):
         column.addWidget(whole)
         self.timer = QTimer(self, interval=16, timerType=Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.tick)
-        # 最初は、最初のスクリーンの上に示す
+        # 最初は、開始スクリーンの上に示す
         self.screen = self.data["startScreen"]
         attach(self)
 

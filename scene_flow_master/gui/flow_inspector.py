@@ -78,13 +78,13 @@ class ScenePanel(QWidget):
         self.form.add("name", "表示名", Line("", lambda value: self.set("name", value, "表示名を変える"), "一覧とノードに示す名前です。日本語を使えます"))
         self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "説明を変える"), "画面の目的や、条件による違いを、AI に伝えます"))
         self.form.add("locked", "", Check("ロックする", False, self.lock, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
-        self.first_button = button("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))
+        self.first_button = button("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.desk.set_first(self.scene))
         column.addWidget(self.first_button)
         opening = [] if self.inside else [button("開く", "シーンの内容を、タブで開きます", lambda: self.desk.opened.emit(self.scene))]
         column.addWidget(line(*opening,
                               button("ID を変える", "ID を変え、参照している箇所もすべて直します", lambda: self.desk.rename_scene(self.scene)),
                               button("複製", "同じ内容の、新しいシーンを作ります", lambda: self.desk.duplicate_scene(self.scene)),
-                              button("消す", "このシーンを消します。ほかから参照されていると、消せません", lambda: self.desk.delete_scene(self.scene))))
+                              button("削除", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.desk.delete_scene(self.scene))))
         if self.kind == "Screen":
             self._build_layouts(column)
         if self.kind == "Dialog":
@@ -104,7 +104,7 @@ class ScenePanel(QWidget):
         first = self.desk.project.model.project.data["startScreen"] == self.scene
         self.first_button.setVisible(self.kind == "Screen")
         self.first_button.setEnabled(not first)
-        self.first_button.setText("最初のスクリーンです" if first else "最初のスクリーンにする")
+        self.first_button.setText("開始スクリーンです" if first else "開始スクリーンに設定する")
         if self.kind == "Screen":
             self._load_layouts(data)
         if self.kind == "Dialog":

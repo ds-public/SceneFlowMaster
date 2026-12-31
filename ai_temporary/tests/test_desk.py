@@ -657,7 +657,7 @@ def test_cancel_and_errors_of_deploy(shop, qtbot):
         shop.answers.append(refuse)
         window.deploy()
     else:
-        pytest.fail("最初のスクリーンがなくても、エラーにならない")
+        pytest.fail("開始スクリーンがなくても、エラーにならない")
 
 
 def test_ai_work_stops_desks(shop):

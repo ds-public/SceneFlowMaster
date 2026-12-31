@@ -26,7 +26,7 @@ def found(root, *argv):
 def test_sample_is_valid(tmp_path):
     result = run(build(tmp_path), "validate")
     assert result["errors"] == [] and result["exitCode"] == 0
-    # 最初のスクリーンからは、GoBack が上書きで消えている。Replace で移った Shop では、履歴が空のことがある
+    # 開始スクリーンからは、GoBack が上書きで消えている。Replace で移った Shop では、履歴が空のことがある
     assert [(item["code"], item["scene"], item["element"]) for item in result["warnings"]] == [("BACK_WITHOUT_HISTORY", "Footer", "Back")]
     assert run(tmp_path, "validate", "--strict")["exitCode"] == 3
 

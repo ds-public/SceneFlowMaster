@@ -158,7 +158,7 @@ class Window(QMainWindow):
         self.tips_action.triggered.connect(self.set_tips)
         menu.addAction(self.tips_action)
         menu = self.menuBar().addMenu("プレビュー")
-        self.start_action = add(menu, "最初から", self.preview_start, "F5", "最初のスクリーンから再生します")
+        self.start_action = add(menu, "最初から", self.preview_start, "F5", "開始スクリーンから再生します")
         self.scene_action = add(menu, "選んだシーンから", self.preview_scene, "Shift+F5", "選んでいるシーンから再生します")
         menu = self.menuBar().addMenu("ヘルプ")
         add(menu, "マニュアル", lambda: open_page(MANUAL), "F1", "使い方の説明を、ブラウザで開きます")

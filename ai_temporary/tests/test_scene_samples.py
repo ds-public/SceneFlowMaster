@@ -70,7 +70,7 @@ def test_same_sample(name, qtbot, tmp_path, monkeypatch):
     first = json.loads((SAMPLES / name / f"{name}.sfm.json").read_bytes())["startScreen"]
     window.flow.select(first)
     if window.flow.inspector.scene_panel.first_button.isEnabled():
-        hand.click(window.flow.inspector.scene_panel, "最初のスクリーンにする")
+        hand.click(window.flow.inspector.scene_panel, "開始スクリーンに設定する")
     assert window.save()
     paths = [*wanted, *(f"Components/{id}.json" for id in components), f"{name}.sfm.json"]
     gaps = [gap for path in paths for gap in differences(plain(json.loads((root / path).read_bytes())), plain(json.loads((SAMPLES / name / path).read_bytes())), path)]

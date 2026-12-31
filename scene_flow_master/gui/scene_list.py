@@ -42,7 +42,7 @@ def kind_icon(kind):
 
 
 def draw_start(painter):
-    """最初のスクリーンの印。16 × 16 の範囲に、丸の中の再生の三角を描く。"""
+    """開始スクリーンの印。16 × 16 の範囲に、丸の中の再生の三角を描く。"""
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor("#E5484D"))
     painter.drawEllipse(QRectF(0.5, 0.5, 15, 15))
@@ -56,7 +56,7 @@ def start_icon():
 
 def about(document, first):
     """マウスを重ねたときの説明。"""
-    return "\n".join(filter(None, (f"ID: {document.id}", document.data["memo"], "最初のスクリーンです" if first else "")))
+    return "\n".join(filter(None, (f"ID: {document.id}", document.data["memo"], "開始スクリーンです" if first else "")))
 
 
 class SceneList(QTreeWidget):

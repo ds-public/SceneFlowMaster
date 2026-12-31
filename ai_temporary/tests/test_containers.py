@@ -181,6 +181,11 @@ def test_menus(grouped, hand, monkeypatch):
     def entry(text):
         return next(item for item in shown[-1].actions() if item.text() == text)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, hand.head("Confirm"))
+    # シーンの一覧のメニューにあるものは、図にもある
+    row = window.scenes.visualItemRect(window.scenes.rows["Confirm"]).center()
+    here = {item.text() for item in shown[-1].actions()}
+    page.show_list_menu(row)
+    assert {item.text() for item in shown.pop().actions()} <= here
     entry("「序盤」に入れる").trigger()
     assert "Confirm" in boxes(window)[0][1]
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, hand.head("Confirm"))

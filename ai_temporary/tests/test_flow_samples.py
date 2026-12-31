@@ -93,7 +93,7 @@ def test_same_flow_as_sample(name, qtbot, tmp_path, monkeypatch):
     make(hand, wanted)
     window.flow.select(first)
     if window.flow.inspector.scene_panel.first_button.isEnabled():
-        hand.click(window.flow.inspector.scene_panel, "最初のスクリーンにする")
+        hand.click(window.flow.inspector.scene_panel, "開始スクリーンに設定する")
     assert window.save()
     made = scenes(root)
     assert {path: flow(data) for path, data in made.items()} == {path: flow(data) for path, data in wanted.items()}

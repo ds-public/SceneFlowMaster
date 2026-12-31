@@ -22,7 +22,7 @@ def open_project(root):
 
 
 def create_project(path, mode, size, minimum=None, grid=None, name=""):
-    """新しいプロジェクトを作り、空の Title を、最初のスクリーンにする。"""
+    """新しいプロジェクトを作り、空の Title を、開始スクリーンにする。"""
     root = Path(saving.create_project(path, mode, size, minimum, grid, name)["project"])
     items = [dict(op="CreateScene", kind="Screen", id="Title", values=dict(name="タイトル")),
              dict(op="SetProject", values=dict(startScreen="Title"))]

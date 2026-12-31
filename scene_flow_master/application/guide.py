@@ -27,7 +27,7 @@ def _overview(model, assets):
     else:
         size += f"（可変。最小 {'×'.join(map(str, data['resolution'].get('minSize', data['resolution']['size'])))}）"
     first = data["startScreen"]
-    lines = ["## このプロジェクト", "", f"- 解像度: {size}", f"- 最初のスクリーン: `{first}`",
+    lines = ["## このプロジェクト", "", f"- 解像度: {size}", f"- 開始スクリーン: `{first}`",
              f"- 既定のフォント: `{data['font']['asset']}`、大きさ {data['font']['size']}"]
     if data["memo"]:
         lines += ["", "作った人からの説明:", "", *(f"> {line}".rstrip() for line in data["memo"].splitlines())]

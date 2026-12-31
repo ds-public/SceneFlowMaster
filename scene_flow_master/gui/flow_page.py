@@ -138,13 +138,13 @@ class FlowPage(QWidget):
         line.addWidget(self.group_button)
         line.addWidget(button("トースト…", "一定の時間で消える知らせの、場所、見た目、動きを決めます", lambda: self.host.guard(self.host.open_toast)))
         line.addWidget(button("汎用ダイアログ…", "どのシーンからも、文とボタンだけを決めて開けるダイアログの、見た目を決めます", lambda: self.host.guard(self.host.open_common_dialog)))
-        line.addWidget(button("並べ直す", "すべてのノードを、最初のスクリーンからの順に並べ直します。元に戻せます", self.arrange))
+        line.addWidget(button("並べ直す", "すべてのノードを、開始スクリーンからの順に並べ直します。元に戻せます", self.arrange))
         self.snap = QCheckBox("グリッドに揃える", checked=settings.flow_snap(), toolTip="動かしたノードと注釈を、下地のグリッドに揃えます。Alt を押している間は揃えません")
         self.snap.toggled.connect(self.set_snap)
         self.view.snap = self.snap.isChecked()
         line.addWidget(self.snap)
         line.addStretch(1)
-        self.play_button = button("最初からプレビュー", "最初のスクリーンから再生します  F5", self.host.preview_start)
+        self.play_button = button("最初からプレビュー", "開始スクリーンから再生します  F5", self.host.preview_start)
         self.play_here_button = button("ここからプレビュー", "選んでいるシーンから再生します  Shift+F5", self.host.preview_scene)
         line.addWidget(self.play_button)
         line.addWidget(self.play_here_button)
@@ -330,7 +330,7 @@ class FlowPage(QWidget):
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
             add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             menu.addSeparator()
-            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.confirm_delete(id))
+            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.delete_scene(id))
         else:
             kind = next(kind for kind, group in self.list.groups.items() if group is item)
             add(f"{LABELS[kind]}を追加…", SCENE_TIPS[kind], lambda: self.new_scene(kind))
@@ -464,7 +464,7 @@ class FlowPage(QWidget):
         return self.create(kind, place or self.middle(), inside=place and self.container_at(place))
 
     def set_first(self, id):
-        self.apply([dict(op="SetProject", values=dict(startScreen=id))], "最初のスクリーンを変える")
+        self.apply([dict(op="SetProject", values=dict(startScreen=id))], "開始スクリーンを変える")
 
     def rename_scene(self, id):
         dialog = NameDialog(self, "シーンの ID を変える", "シーン", id, self.project.model.scenes.keys() - {id}, "参照している箇所も、すべて直します。")
@@ -481,12 +481,6 @@ class FlowPage(QWidget):
             if values:
                 self.apply([dict(op="SetScene", id=id, values=values)], f"{id} の名前と説明を変える")
 
-    def confirm_delete(self, id):
-        name = self.project.model.scenes[id].data["name"]
-        text = f"{LABELS[self.project.model.scenes[id].kind]}「{name or id}」" + (f"（{id}）" if name else "")
-        if self.host.ask("シーンの削除", f"{text}を削除します。本当によろしいですか？", ["削除する", "キャンセル"], "削除した後も、「元に戻す」で戻せます。") == 0:
-            self.delete_scene(id)
-
     def duplicate_scene(self, id):
         dialog = NameDialog(self, "シーンを複製する", "シーン", flowing.numbered(id, {name.casefold() for name in self.project.model.scenes}), self.project.model.scenes)
         if self.run(dialog):
@@ -500,10 +494,20 @@ class FlowPage(QWidget):
                 self.pick_node(dialog.result_id)
 
     def delete_scene(self, id):
-        # 保存するまでファイルは消えず、保存の後も元に戻せるので、確認は求めない
-        first = self.project.model.project.data["startScreen"] == id
+        self.delete_scenes([id])
+
+    def delete_scenes(self, ids):
+        """確認してから、まとめて消す。"""
+        scenes = [self.project.model.scenes[id] for id in ids]
+        words = [f"{LABELS[scene.kind]}「{scene.data['name'] or scene.id}」" + (f"（{scene.id}）" if scene.data["name"] else "") for scene in scenes]
+        most = 10
+        text = words[0] if len(words) == 1 else f"次の {len(words)} 個のシーン"
+        detail = "" if len(words) == 1 else "\n".join([*words[:most], *([f"ほか {len(words) - most} 個"] if len(words) > most else [])]) + "\n\n"
+        if self.host.ask("シーンの削除", f"{text}を削除します。本当によろしいですか？", ["削除する", "キャンセル"], f"{detail}削除した後も、「元に戻す」で戻せます。") != 0:
+            return
+        first = self.project.model.project.data["startScreen"] in ids
         items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
-        self.apply([*items, dict(op="DeleteScene", id=id)], f"{id} を消す", confirm=True)
+        self.apply([*items, *(dict(op="DeleteScene", id=id) for id in ids)], f"{'、'.join(ids)} を削除する", confirm=True)
 
     # ---- コンテナ
 
@@ -607,10 +611,7 @@ class FlowPage(QWidget):
         elif view.chosen_container is not None:
             self.delete_container(view.chosen_container)
         elif view.chosen_nodes and not view.chosen_port:
-            names = sorted(view.chosen_nodes)
-            first = self.project.model.project.data["startScreen"] in names
-            items = [dict(op="SetProject", values=dict(startScreen=None))] if first else []
-            self.apply([*items, *(dict(op="DeleteScene", id=id) for id in names)], f"{'、'.join(names)} を消す", confirm=True)
+            self.delete_scenes(sorted(view.chosen_nodes))
 
     # ---- 遷移
 
@@ -729,7 +730,8 @@ class FlowPage(QWidget):
             add("ここからプレビュー", "このシーンから再生します", lambda: self.preview_wanted.emit(id))
             menu.addSeparator()
             if kind == "Screen":
-                add("最初のスクリーンにする", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
+                add("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
+            add("名前と説明を設定…", "一覧とノードに示す名前と、AI に伝える説明を変えます", lambda: self.describe_scene(id))
             add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
             add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
@@ -743,7 +745,7 @@ class FlowPage(QWidget):
             if own is not None:
                 add("コンテナから出す", "選んでいるシーンを、コンテナから出します。位置は変わりません", lambda: self.regroup(chosen))
             menu.addSeparator()
-            add("消す", "選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
+            add("削除…", "確認してから、選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
         elif isinstance(item, ContainerItem):
             index = item.index
             add("開く" if item.closed else "折り畳む", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.toggle_container(index))

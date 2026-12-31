@@ -58,7 +58,7 @@ class Model:
 
 
 def ordered(model, kind):
-    """1 つの種類のシーンを、一覧に示す順に並べる。順を決めていないものは後に置き、最初のスクリーン、ID の順とする。"""
+    """1 つの種類のシーンを、一覧に示す順に並べる。順を決めていないものは後に置き、開始スクリーン、ID の順とする。"""
     order = model.view.data.get("order", ())
     known, first = {id: index for index, id in reversed(list(enumerate(order)))}, model.project.data.get("startScreen")
     return sorted((item for item in model.scenes.values() if item.kind == kind), key=lambda item: (known.get(item.id, len(order)), item.id != first, item.id))

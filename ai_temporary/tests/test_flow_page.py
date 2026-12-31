@@ -271,8 +271,12 @@ def test_band_selects_and_deletes_together(window, hand):
         hand.scene("Dialog", id)
     view = window.flow.view
     view.choose(["Spare1", "Spare2"])
+    # 確認でやめれば、残る
     QTest.keyClick(view, Qt.Key.Key_Delete)
-    assert not {"Spare1", "Spare2"} & set(window.project.model.scenes) and not window.asked
+    assert {"Spare1", "Spare2"} <= set(window.project.model.scenes) and "2 個" in window.asked[-1][1] and "Spare2" in window.asked[-1][3]
+    window.replies.append(0)
+    QTest.keyClick(view, Qt.Key.Key_Delete)
+    assert not {"Spare1", "Spare2"} & set(window.project.model.scenes) and len(window.asked) == 2
     view.show_all()
     corner = view.viewport().rect()
     hand.drag(QPoint(3, 3), corner.bottomRight() - QPoint(3, 3))
@@ -405,6 +409,7 @@ def test_scene_operations(window, hand):
     page.duplicate_scene("Market")
     assert "Market_2" in window.project.model.scenes, window.asked
     assert not hand.overlap()
+    window.replies.append(0)
     page.delete_scene("Market")
     assert "Market" in window.project.model.scenes and "参照" in window.asked[-1][1]
 

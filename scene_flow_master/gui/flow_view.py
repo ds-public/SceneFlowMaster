@@ -120,7 +120,7 @@ class NodeItem(QGraphicsItem):
         errors, warnings = self.marks
         if detailed:
             painter.setPen(QColor("#FFFFFF"))
-            note = "最初  " if self.first else ""
+            note = "開始  " if self.first else ""
             left = 52 if self.first else 34
             self._icon(painter, document.kind)
             self.words(painter, "name", document.data["name"] or self.id, left, 14, width - left - 8, 15, True)

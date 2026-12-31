@@ -23,7 +23,7 @@ def validate(model, more=()):
             errors += _actions(model, document)
     start = model.project.data["startScreen"]
     if start is None:
-        errors.append(Problem("START_SCREEN_NOT_SET", "最初のスクリーンが決まっていません。", **model.project.place, path="startScreen"))
+        errors.append(Problem("START_SCREEN_NOT_SET", "開始スクリーンが決まっていません。", **model.project.place, path="startScreen"))
     flows = {name: screen_transitions(model, name) for name, item in model.scenes.items() if item.kind == "Screen"}
     errors += _dialogs(model)
     errors += _font_sizes(model)
@@ -163,7 +163,7 @@ def _buttons(model):
 
 
 def _movement(model, start, flows):
-    """最初のスクリーンからの経路を調べる。"""
+    """開始スクリーンからの経路を調べる。"""
     if start not in flows:
         return
     reached, waiting = set(), [start]
@@ -175,7 +175,7 @@ def _movement(model, start, flows):
         waiting += [move.target for items in flows[screen].values() for move in items if move.action == "GoToScreen"]
     for name, document in model.scenes.items():
         if name not in reached:
-            yield Problem("UNREACHABLE_SCENE", "最初のスクリーンから、たどり着けません。", **document.place)
+            yield Problem("UNREACHABLE_SCENE", "開始スクリーンから、たどり着けません。", **document.place)
     # 履歴が空のまま表示されることがあるスクリーン
     empty, waiting = set(), [start]
     while waiting:

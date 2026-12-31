@@ -139,7 +139,7 @@ def test_begin_shows_reason_and_opens_file(window, tmp_path, monkeypatch):
 
 def test_scene_list_and_preview(window):
     rows = window.scenes.rows
-    assert rows["Title"].text(0) == "タイトル" and "最初" in rows["Title"].toolTip(0) and len(rows) == 5
+    assert rows["Title"].text(0) == "タイトル" and "開始" in rows["Title"].toolTip(0) and len(rows) == 5
     assert "試験" in window.windowTitle()
     window.open_scene("Title")
     page = window.tabs.currentWidget()

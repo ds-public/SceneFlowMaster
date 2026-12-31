@@ -205,7 +205,7 @@ class PreviewWindow(QWidget):
     # ---- 内容
 
     def load(self, project, scene=None):
-        """project の内容を、最初から再生する。scene を省くと、選んであるシーンか、最初のスクリーンから始める。"""
+        """project の内容を、最初から再生する。scene を省くと、選んであるシーンか、開始スクリーンから始める。"""
         self.newer = None
         self.notice.hide()
         scene = scene or self.starts.currentData()
