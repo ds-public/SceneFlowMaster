@@ -238,7 +238,7 @@ def delete_scene(edit, item):
         for container, corner in zip(containers, corners):
             if item["id"] in container["scenes"]:
                 container["scenes"].remove(item["id"])
-                if not container["scenes"]:
+                if not container["scenes"] and container.get("size") is None:
                     container["position"] = corner
 
 

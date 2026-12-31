@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QL
 from ..adapters import settings
 from ..application import flowing, library
 from ..application.rendering import Scenery
+from ..core import graph
 from ..core.problem import Problem, Problems
 from .compositor import converted
 from .desk import show_places
@@ -70,7 +71,8 @@ class FlowPage(QWidget):
         middle.addWidget(self.view)
         middle.addWidget(self.problems)
         middle.setStretchFactor(0, 1)
-        middle.setSizes([560, 130])
+        # 折り畳んだまま起動したときは、場所も空けない
+        middle.setSizes([560, 130 if self.problems.title.opened else self.problems.maximumHeight()])
         # 開いたときに、折り畳む前の高さへ戻す
         self.middle_split, self.problem_room = middle, 130
         self.problems.title.switched.connect(self.show_problem_room)
@@ -80,12 +82,12 @@ class FlowPage(QWidget):
         whole.addWidget(middle)
         whole.addWidget(self.side_box)
         whole.setStretchFactor(1, 1)
-        whole.setSizes([220, 700, 360])
         self.whole_split, self.side_room = whole, 360
         self.show_side(settings.flow_side())
+        whole.setSizes([220, 700, 360 if settings.flow_side() else SIDE])
         column.addWidget(whole, 1)
         view = self.view
-        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.container_moved, self.move_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
+        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.container_resized, self.resize_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
                                (view.layout_dropped, self.add_layout), (view.delete_wanted, self.delete_chosen), (view.note_moved, self.move_note),
                                (view.note_opened, self.edit_note), (view.menu_wanted, self.show_menu), (view.opened, self.opened.emit)):
             signal.connect(action)
@@ -386,12 +388,12 @@ class FlowPage(QWidget):
 
     # ---- ノード
 
-    def move_nodes(self, places, change=None):
-        """change は、コンテナの出入り。"""
+    def move_nodes(self, places, change=None, shifts=None):
+        """change は、コンテナの出入り。shifts は、一緒に動いた枠。"""
         project = self.project
         items = flowing.settle_places(project, places) + [flowing.move_node(id, place) for id, place in places.items()]
-        if change:
-            items.append(flowing.regroup(project, *change))
+        if change or shifts:
+            items.append(flowing.regroup(project, *(change or ((), None)), shifts=shifts))
         if not self.apply(items, "ノードを動かす"):
             self.refresh()
 
@@ -470,16 +472,14 @@ class FlowPage(QWidget):
             self.view.choose(container=len(self.project.model.view.data["containers"]) - 1)
 
     def new_container(self, place):
-        """空のコンテナを、place を左上の角として加える。"""
-        dialog = ContainerDialog(self, "コンテナを加える", "加える")
-        if self.run(dialog):
-            found = flowing.containers(self.project)
-            found.append(dict(dialog.answer, position=[round(value) for value in self.settled(place)], scenes=[]))
-            if self.apply([dict(op="SetContainers", containers=found)], "コンテナを加える"):
-                self.view.choose(container=len(found) - 1)
+        """空のコンテナを、place を左上の角として加える。名前と説明は、後から変える。"""
+        found = flowing.containers(self.project)
+        found.append(dict(name="コンテナ", position=[round(value) for value in self.settled(place)], size=list(graph.EMPTY), scenes=[]))
+        if self.apply([dict(op="SetContainers", containers=found)], "コンテナを加える"):
+            self.view.choose(container=len(found) - 1)
 
-    def move_container(self, index, place):
-        if not self.set_container(index, dict(position=[round(value) for value in place]), "コンテナを動かす"):
+    def resize_container(self, index, place, size):
+        if not self.set_container(index, dict(position=[round(value) for value in place], size=[round(value) for value in size]), "コンテナの大きさを変える"):
             self.refresh()
 
     def regroup(self, ids, index=None, label="コンテナの中身を変える", **new):
@@ -697,6 +697,8 @@ class FlowPage(QWidget):
             index = item.index
             add("開く" if item.closed else "折り畳む", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.toggle_container(index))
             add("名前と説明を変える…", "コンテナの名前と説明を変えます", lambda: self.edit_container(index))
+            add("大きさを中身に合わせる", "枠を、中のシーンがちょうど収まる大きさに戻し、シーンに合わせて変わるようにします",
+                lambda: self.set_container(index, dict(size=None), "コンテナの大きさを中身に合わせる"), item.data["size"] is not None and bool(item.members))
             add("コンテナを解く", "枠だけを消します。中のシーンは残ります", lambda: self.delete_container(index))
         elif isinstance(item, EdgeItem):
             add("この遷移を消す", "線の示す動作を消します", self.delete_chosen)
@@ -706,7 +708,7 @@ class FlowPage(QWidget):
         elif item is None:
             for kind, label in LABELS.items():
                 add(f"{label}を加える…", f"新しい{label}を、ここに加えます", lambda kind=kind: self.new_scene(kind, place))
-            add("コンテナを加える…", "シーンをまとめる空のコンテナを、ここに加えます。シーンをドラッグして入れます", lambda: self.new_container(place), self.view.container_at(spot) is None)
+            add("コンテナを加える", "シーンをまとめる空のコンテナを、ここに加えます。シーンをドラッグして入れます", lambda: self.new_container(place), self.view.container_at(spot) is None)
             menu.addSeparator()
             add("注釈を加える…", "フロー編集にだけ示すメモを、ここに加えます", lambda: self.new_note(place))
             add("並べ直す", "すべてのノードを並べ直します", self.arrange)

@@ -375,18 +375,22 @@ def container_of(project, id):
     return next((index for index, item in enumerate(project.model.view.data["containers"]) if id in item["scenes"]), None)
 
 
-def regroup(project, ids, index=None, **new):
+def regroup(project, ids, index=None, shifts=None, **new):
     """シーンを、番号が index のコンテナに移す操作。index がなければ外に出し、new があれば新しいコンテナに入れる。
 
     空になったものは、枠のあった場所に残す。新しいコンテナにまとめ直したときだけは、同じ場所に重なるので消す。
+    shifts は、枠を動かしたコンテナの {番号: (X, Y)}。位置を持つものだけを直す。
     """
     found, corners = containers(project), graph.corners(project.model)
     emptied = []
     for number, item in enumerate(found):
         before = item["scenes"]
         item["scenes"] = [id for id in item["scenes"] if id not in ids] + (list(ids) if number == index else [])
+        if shifts and number in shifts and (item["size"] or not before):
+            item["position"] = [round(value + shift) for value, shift in zip(item["position"], shifts[number])]
         if before and not item["scenes"]:
-            item["position"] = corners[number]
+            if item["size"] is None:
+                item["position"] = corners[number]
             emptied.append(item)
     if new:
         found = [item for item in found if item not in emptied] + [dict(new, scenes=list(ids))]

@@ -183,9 +183,20 @@ def containers(model, shapes):
 
 
 def frame(item, members, shapes, places):
-    """開いたコンテナの枠の (左, 上, 横幅, 縦幅)。"""
+    """開いたコンテナの枠の (左, 上, 横幅, 縦幅)。決めた大きさから中のノードがはみ出すときは、広げる。"""
+    own = (*map(float, item["position"]), *map(float, item["size"] or EMPTY))
     if not members:
-        return *map(float, item["position"]), *EMPTY
+        return own
+    left, top, wide, tall = fitted(members, shapes, places)
+    if item["size"] is None:
+        return left, top, wide, tall
+    right, bottom = max(left + wide, own[0] + own[2]), min(top - tall, own[1] - own[3])
+    left, top = min(left, own[0]), max(top, own[1])
+    return left, top, right - left, top - bottom
+
+
+def fitted(members, shapes, places):
+    """中のノードが、ちょうど収まる枠。"""
     boxes = [(*places[id], *shapes[id].size) for id in members]
     left, top = min(box[0] for box in boxes) - INSIDE, max(box[1] for box in boxes) + INSIDE + TITLE
     return left, top, max(x + wide for x, _, wide, _ in boxes) + INSIDE - left, top - min(y - tall for _, y, _, tall in boxes) + INSIDE
@@ -204,7 +215,7 @@ def arranged(model, shapes=None):
 
 
 def arrangement(model, shapes=None):
-    """すべてのノードの位置と、空のコンテナの {番号: 位置}。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
+    """すべてのノードの位置と、空か、大きさを決めたコンテナの {番号: 位置}。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
     shapes = shapes or nodes(model)
     near = {id: [] for id in shapes}
     for id, item in shapes.items():
@@ -216,23 +227,25 @@ def arrangement(model, shapes=None):
     # たどり着けないものは、スクリーン、レイアウト、ダイアログの順に、後ろへ続ける
     kinds = ("Screen", "Layout", "Dialog")
     rest = sorted(shapes, key=lambda id: (id != first, kinds.index(shapes[id].document.kind), id))
-    sizes, owner, inner, blank = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}, {}
+    sizes, owner, inner, blank, sized = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}, {}, set()
     for index, item, members in containers(model, shapes):
         if not members:
-            sizes[index], near[index], owner[index] = EMPTY, [], index
+            sizes[index], near[index], owner[index] = tuple(item["size"] or EMPTY), [], index
             rest.append(index)
             continue
         spots = _lay(sizes, near, [id for id in rest if id in members], first)
         inner[index] = spots
         owner |= dict.fromkeys(members, index)
         near[index] = [target for id in members for target in near[id]]
-        sizes[index] = frame(item, members, shapes, spots)[2:]
+        sizes[index] = tuple(map(max, fitted(members, shapes, spots)[2:], item["size"] or (0, 0)))
+        if item["size"]:
+            sized.add(index)
     near = {key: [owner[target] for target in targets if target in owner] for key, targets in near.items()}
     found = {}
     for key, (x, y) in _lay(sizes, near, list(dict.fromkeys(owner[id] for id in rest)), owner.get(first)).items():
         if key in shapes or key in inner:
             found |= {id: (x + INSIDE + left, y - INSIDE - TITLE + top) for id, (left, top) in inner[key].items()} if key in inner else {key: (x, y)}
-        else:
+        if key in sized or key not in shapes and key not in inner:
             blank[key] = x, y
     return found, blank
 

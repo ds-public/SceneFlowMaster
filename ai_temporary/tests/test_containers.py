@@ -196,6 +196,72 @@ def test_menus(grouped, hand, monkeypatch):
     assert not boxes(window) and view.node_items["Title"].isVisible()
 
 
+def outline(window, index=0):
+    box = window.flow.view.container_items[index]
+    return box.x(), box.y(), *box.size
+
+
+def test_resize_by_edges(grouped, hand):
+    window, view = grouped, grouped.flow.view
+    x, y, wide, tall = outline(window)
+
+    def grab(across, down, shift):
+        point = spot(window, view.container_items[0], across, down)
+        pull(hand, point, point + shift)
+    grab(wide, tall / 2, QPoint(60, 0))
+    _, _, wider, same = outline(window)
+    assert wider > wide and wider % 20 == 0 and same == tall and view.chosen_container == 0
+    grab(wider, tall, QPoint(30, 30))
+    assert outline(window)[2] > wider and outline(window)[3] > tall
+    grab(0, tall / 2, QPoint(-40, 0))
+    grab(200, 0, QPoint(0, -40))
+    left, top, *size = outline(window)
+    assert left < x and top < y and graph.places(window.project.model)["Title"] == (0, 0)
+    saved = window.project.model.view.data["containers"][0]
+    assert saved["position"] == [left, -top] and saved["size"] == size
+    # 枠を動かすと、大きさを保って、中のシーンも動く
+    pull(hand, spot(window, view.container_items[0]), spot(window, view.container_items[0]) + QPoint(0, 60))
+    moved = outline(window)
+    assert list(moved[2:]) == size and moved[1] - top == -graph.places(window.project.model)["Title"][1] > 0
+    # 中身より小さくはできない。小さくしても、シーンは出ない
+    grab(moved[2], moved[3] / 2, QPoint(-2000, 0))
+    assert outline(window)[0] + outline(window)[2] == x + wide and boxes(window)[0][1] == ["Title", "Shop"]
+    # Esc で戻す
+    before = outline(window)
+    point = spot(window, view.container_items[0], before[2], before[3] / 2)
+    hand.mouse(QEvent.Type.MouseButtonPress, point)
+    hand.mouse(QEvent.Type.MouseMove, point + QPoint(50, 0), NOWHERE)
+    assert outline(window) != before
+    QTest.keyClick(view, Qt.Key.Key_Escape)
+    assert outline(window) == before
+    # シーンを出しても、決めた大きさは変わらない
+    view.show_all()
+    pull(hand, hand.head("Shop"), spot(window, view.container_items[0], 300, -200))
+    assert boxes(window)[0][1] == ["Title"] and outline(window) == before
+
+
+def test_folds_survive_restart(window, qtbot, monkeypatch):
+    from scene_flow_master.gui.window import Window
+    page = window.flow
+    page.side_button.click()
+    page.problems.title.click()
+    again = Window()
+    qtbot.addWidget(again)
+    monkeypatch.setattr(again, "ask", lambda *args: 1)
+    again.show()
+    for size in ((1300, 800), (1500, 950)):
+        again.resize(*size)
+        QApplication.processEvents()
+        page = again.flow
+        # 中身だけでなく、場所も空けない
+        assert not page.side.isVisible() and page.whole_split.sizes()[2] == 16 and page.side_button.text() == "◀"
+        assert not page.problems.list.isVisible() and page.middle_split.sizes()[1] == page.problems.height() < 50
+    page.side_button.click()
+    page.problems.title.click()
+    QApplication.processEvents()
+    assert page.side.isVisible() and page.whole_split.sizes()[2] > 330 and page.problems.list.isVisible() and page.problems.height() > 100
+
+
 def test_side_folds_to_the_right(window):
     page = window.flow
     width, side = page.view.width(), page.side_box.width()
@@ -219,10 +285,9 @@ def test_add_empty_by_menu(grouped, hand, monkeypatch):
     point = view.mapFromScene(QPointF(-600, 600))
     place = view.mapToScene(point)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, point)
-    assert entries().index("コンテナを加える…") == entries().index("ダイアログを加える…") + 1
-    hand.answers.append(lambda dialog: dialog.name.setText("空"))
-    next(item for item in shown[-1].actions() if item.text() == "コンテナを加える…").trigger()
-    assert boxes(window)[1] == ("空", []) and view.chosen_container == 1
+    assert entries().index("コンテナを加える") == entries().index("ダイアログを加える…") + 1
+    next(item for item in shown[-1].actions() if item.text() == "コンテナを加える").trigger()
+    assert boxes(window)[1] == ("コンテナ", []) and view.chosen_container == 1
     x, y = window.project.model.view.data["containers"][1]["position"]
     assert abs(x - place.x()) <= 10 and abs(-y - place.y()) <= 10 and x % 20 == y % 20 == 0
     # 空のまま動かし、開閉する
@@ -234,10 +299,10 @@ def test_add_empty_by_menu(grouped, hand, monkeypatch):
     window.flow.toggle_container(1)
     # シーンを入れると、枠がシーンに合う
     pull(hand, hand.head("Confirm"), spot(window, view.container_items[1], 100, 120))
-    assert boxes(window)[1] == ("空", ["Confirm"]) and view.container_items[1].size[0] == 280
+    assert boxes(window)[1] == ("コンテナ", ["Confirm"]) and view.container_items[1].size[0] >= 280
     # 開いたコンテナの中では、加えられない
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, spot(window, view.container_items[0], 270, 100))
-    assert not next(item for item in shown[-1].actions() if item.text() == "コンテナを加える…").isEnabled()
+    assert not next(item for item in shown[-1].actions() if item.text() == "コンテナを加える").isEnabled()
 
 
 def test_dragging_scenes_only_takes_them_out(grouped, hand):
@@ -275,7 +340,7 @@ def saved(root):
 
 def test_operation(root):
     apply(root, dict(op="SetContainers", containers=[dict(name="序盤", scenes=["Title", "Shop"]), dict(scenes=["Confirm"], closed=True)]))
-    assert saved(root) == [dict(name="序盤", memo="", closed=False, position=[0, 0], scenes=["Title", "Shop"]), dict(name="", memo="", closed=True, position=[0, 0], scenes=["Confirm"])]
+    assert saved(root) == [dict(name="序盤", memo="", closed=False, position=[0, 0], size=None, scenes=["Title", "Shop"]), dict(name="", memo="", closed=True, position=[0, 0], size=None, scenes=["Confirm"])]
     apply(root, dict(op="RenameScene", id="Shop", to="Store"))
     assert saved(root)[0]["scenes"] == ["Title", "Store"]
     apply(root, dict(op="CreateScene", kind="Screen", id="Extra"), dict(op="SetContainers", containers=[dict(scenes=["Extra"]), dict(scenes=["Title"])]))
@@ -302,7 +367,7 @@ def overlapping(a, b):
 
 def test_arrange_keeps_containers_apart(root):
     names = sorted(saving.load(root).model.scenes)
-    apply(root, dict(op="SetContainers", containers=[dict(scenes=names[:2]), dict(scenes=[names[3], names[-1]]), dict(scenes=[])]), dict(op="ArrangeNodes"))
+    apply(root, dict(op="SetContainers", containers=[dict(scenes=names[:2], size=[900, 700]), dict(scenes=[names[3], names[-1]]), dict(scenes=[])]), dict(op="ArrangeNodes"))
     model = saving.load(root).model
     shapes = graph.nodes(model)
     places = graph.places(model, shapes)

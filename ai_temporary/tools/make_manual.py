@@ -71,7 +71,7 @@ def main():
     shot(window, "flow", 3)
     # 2 つにまとめ、片方を折り畳み、右側も畳んだ姿
     window.edit([dict(op="SetContainers", containers=[dict(name="設定", memo="設定の画面と、そのタブ", scenes=["Setting", "SettingSound", "SettingGame"]),
-                                                      dict(name="買い物", scenes=["Shop", "ConfirmBuy"], closed=True), dict(name="これから作る", scenes=[])]), dict(op="ArrangeNodes")], "")
+                                                      dict(name="買い物", scenes=["Shop", "ConfirmBuy"], closed=True), dict(name="これから作る", size=[600, 300], scenes=[])]), dict(op="ArrangeNodes")], "")
     window.flow.open_side(False)
     window.flow.view.choose(container=0)
     wait()

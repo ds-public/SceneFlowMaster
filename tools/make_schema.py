@@ -446,7 +446,8 @@ def build():
     yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
                                     notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), []),
                                     containers=default(array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
-                                                                      position=default(vector(), [0, 0]), scenes=array(ID)))), []),
+                                                                      position=default(vector(), [0, 0]), size=default(nullable(vector(number(1))), None),
+                                                                      scenes=array(ID)))), []),
                                     order=default(array(ID), [])))
     blank = nullable(ID)
     yield script()
