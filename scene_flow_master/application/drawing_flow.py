@@ -85,7 +85,7 @@ def draw(project, pictures=None):
     places, notes = graph.places(model, shapes), model.view.data["notes"]
     boxes = [(*places[id], *item.size) for id, item in shapes.items()] + [
         (*map(float, item["position"]), *map(float, item["size"])) for item in notes]
-    frames = [(item, graph.frame(members, shapes, places)) for _, item, members in graph.containers(model, shapes)]
+    frames = [(item, graph.frame(item, members, shapes, places)) for _, item, members in graph.containers(model, shapes)]
     boxes += [box for _, box in frames]
     if not boxes:
         boxes = [(0, 0, 200, 40)]

@@ -85,7 +85,7 @@ class FlowPage(QWidget):
         self.show_side(settings.flow_side())
         column.addWidget(whole, 1)
         view = self.view
-        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
+        for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.container_moved, self.move_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
                                (view.layout_dropped, self.add_layout), (view.delete_wanted, self.delete_chosen), (view.note_moved, self.move_note),
                                (view.note_opened, self.edit_note), (view.menu_wanted, self.show_menu), (view.opened, self.opened.emit)):
             signal.connect(action)
@@ -469,6 +469,19 @@ class FlowPage(QWidget):
             self.regroup(ids, None, "コンテナにまとめる", **dialog.answer)
             self.view.choose(container=len(self.project.model.view.data["containers"]) - 1)
 
+    def new_container(self, place):
+        """空のコンテナを、place を左上の角として加える。"""
+        dialog = ContainerDialog(self, "コンテナを加える", "加える")
+        if self.run(dialog):
+            found = flowing.containers(self.project)
+            found.append(dict(dialog.answer, position=[round(value) for value in self.settled(place)], scenes=[]))
+            if self.apply([dict(op="SetContainers", containers=found)], "コンテナを加える"):
+                self.view.choose(container=len(found) - 1)
+
+    def move_container(self, index, place):
+        if not self.set_container(index, dict(position=[round(value) for value in place]), "コンテナを動かす"):
+            self.refresh()
+
     def regroup(self, ids, index=None, label="コンテナの中身を変える", **new):
         return self.apply([*flowing.settle_places(self.project), flowing.regroup(self.project, ids, index, **new)], label)
 
@@ -693,6 +706,7 @@ class FlowPage(QWidget):
         elif item is None:
             for kind, label in LABELS.items():
                 add(f"{label}を加える…", f"新しい{label}を、ここに加えます", lambda kind=kind: self.new_scene(kind, place))
+            add("コンテナを加える…", "シーンをまとめる空のコンテナを、ここに加えます。シーンをドラッグして入れます", lambda: self.new_container(place), self.view.container_at(spot) is None)
             menu.addSeparator()
             add("注釈を加える…", "フロー編集にだけ示すメモを、ここに加えます", lambda: self.new_note(place))
             add("並べ直す", "すべてのノードを並べ直します", self.arrange)

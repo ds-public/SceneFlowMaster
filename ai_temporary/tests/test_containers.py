@@ -209,6 +209,59 @@ def test_side_folds_to_the_right(window):
     assert page.inspector.isVisible() and page.inspector.scene_panel.isVisible() and abs(page.side_box.width() - side) < 3 and settings.flow_side()
 
 
+def test_add_empty_by_menu(grouped, hand, monkeypatch):
+    window, view = grouped, grouped.flow.view
+    shown = []
+    monkeypatch.setattr(QMenu, "popup", lambda menu, *_: shown.append(menu))
+
+    def entries():
+        return [item.text() for item in shown[-1].actions()]
+    point = view.mapFromScene(QPointF(-600, 600))
+    place = view.mapToScene(point)
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, point)
+    assert entries().index("コンテナを加える…") == entries().index("ダイアログを加える…") + 1
+    hand.answers.append(lambda dialog: dialog.name.setText("空"))
+    next(item for item in shown[-1].actions() if item.text() == "コンテナを加える…").trigger()
+    assert boxes(window)[1] == ("空", []) and view.chosen_container == 1
+    x, y = window.project.model.view.data["containers"][1]["position"]
+    assert abs(x - place.x()) <= 10 and abs(-y - place.y()) <= 10 and x % 20 == y % 20 == 0
+    # 空のまま動かし、開閉する
+    pull(hand, spot(window, view.container_items[1]), spot(window, view.container_items[1]) + QPoint(0, 40))
+    moved = window.project.model.view.data["containers"][1]["position"]
+    assert moved[0] == x and moved[1] < y
+    window.flow.toggle_container(1)
+    assert view.container_items[1].closed
+    window.flow.toggle_container(1)
+    # シーンを入れると、枠がシーンに合う
+    pull(hand, hand.head("Confirm"), spot(window, view.container_items[1], 100, 120))
+    assert boxes(window)[1] == ("空", ["Confirm"]) and view.container_items[1].size[0] == 280
+    # 開いたコンテナの中では、加えられない
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, spot(window, view.container_items[0], 270, 100))
+    assert not next(item for item in shown[-1].actions() if item.text() == "コンテナを加える…").isEnabled()
+
+
+def test_dragging_scenes_only_takes_them_out(grouped, hand):
+    window, view = grouped, grouped.flow.view
+    put(window, dict(name="1 つ", scenes=["Confirm"]))
+    view.show_all()
+    corner = view.container_items[0].pos()
+    start = hand.head("Confirm")
+    hand.mouse(QEvent.Type.MouseButtonPress, start)
+    hand.mouse(QEvent.Type.MouseMove, start + QPoint(0, -60), NOWHERE)
+    # シーンだけが動き、枠は残る
+    assert view.container_items[0].pos() == corner
+    hand.mouse(QEvent.Type.MouseButtonRelease, start + QPoint(0, -60), LEFT, NOWHERE)
+    assert boxes(window) == [("1 つ", [])] and view.container_items[0].pos() == corner
+    window.undo()
+    assert boxes(window) == [("1 つ", ["Confirm"])]
+    # すべてを選んで引き出しても、同じになる
+    put(window, dict(name="2 つ", scenes=["Title", "Shop"]))
+    view.choose(["Title", "Shop"])
+    view.show_all()
+    pull(hand, hand.head("Title"), hand.head("Title") + QPoint(0, -80))
+    assert boxes(window) == [("2 つ", [])]
+
+
 # ---- データとコマンド
 
 @pytest.fixture
@@ -222,19 +275,19 @@ def saved(root):
 
 def test_operation(root):
     apply(root, dict(op="SetContainers", containers=[dict(name="序盤", scenes=["Title", "Shop"]), dict(scenes=["Confirm"], closed=True)]))
-    assert saved(root) == [dict(name="序盤", memo="", closed=False, scenes=["Title", "Shop"]), dict(name="", memo="", closed=True, scenes=["Confirm"])]
+    assert saved(root) == [dict(name="序盤", memo="", closed=False, position=[0, 0], scenes=["Title", "Shop"]), dict(name="", memo="", closed=True, position=[0, 0], scenes=["Confirm"])]
     apply(root, dict(op="RenameScene", id="Shop", to="Store"))
     assert saved(root)[0]["scenes"] == ["Title", "Store"]
     apply(root, dict(op="CreateScene", kind="Screen", id="Extra"), dict(op="SetContainers", containers=[dict(scenes=["Extra"]), dict(scenes=["Title"])]))
     path = root.parent / "in.json"
     path.write_text(json.dumps(dict(type="Operations", formatVersion=1, operations=[dict(op="DeleteScene", id="Extra")])), "utf-8")
     assert execute(["apply", "--input", str(path), "--project", str(root), "--confirm"])["success"]
-    # 空になったコンテナは消える
-    assert [item["scenes"] for item in saved(root)] == [["Title"]]
+    # 空になったコンテナは、枠のあった場所に残る
+    assert [item["scenes"] for item in saved(root)] == [[], ["Title"]] and saved(root)[0]["position"] != [0, 0]
 
 
 @pytest.mark.parametrize("items, code", [
-    ([dict(scenes=[])], "INVALID_VALUE"), ([dict(scenes=["Title", "Title"])], "INVALID_VALUE"), ([dict(name="A")], "INVALID_VALUE"),
+    ([dict(scenes=["Title", "Title"])], "INVALID_VALUE"), ([dict(name="A")], "INVALID_VALUE"),
     ([dict(scenes=["Title"]), dict(scenes=["Title"])], "INVALID_VALUE"), ([dict(scenes=["Nobody"])], "UNKNOWN_ID")])
 def test_wrong_containers(root, items, code, tmp_path):
     path = tmp_path / "in.json"
@@ -249,12 +302,12 @@ def overlapping(a, b):
 
 def test_arrange_keeps_containers_apart(root):
     names = sorted(saving.load(root).model.scenes)
-    apply(root, dict(op="SetContainers", containers=[dict(scenes=names[:2]), dict(scenes=[names[3], names[-1]])]), dict(op="ArrangeNodes"))
+    apply(root, dict(op="SetContainers", containers=[dict(scenes=names[:2]), dict(scenes=[names[3], names[-1]]), dict(scenes=[])]), dict(op="ArrangeNodes"))
     model = saving.load(root).model
     shapes = graph.nodes(model)
     places = graph.places(model, shapes)
     inside = {id for item in saved(root) for id in item["scenes"]}
-    areas = [graph.frame(members, shapes, places) for *_, members in graph.containers(model, shapes)] + [(*places[id], *shapes[id].size) for id in names if id not in inside]
+    areas = [graph.frame(item, members, shapes, places) for _, item, members in graph.containers(model, shapes)] + [(*places[id], *shapes[id].size) for id in names if id not in inside]
     assert not any(overlapping(a, b) for index, a in enumerate(areas) for b in areas[:index])
     assert all(value % 20 == 0 for place in places.values() for value in place)
 

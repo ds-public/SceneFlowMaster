@@ -217,7 +217,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
 - `MoveScene` は、シーンの一覧での順を変える。`index` は、同じ種類の中の番号とし、元の場所から取り除いた後で数える。`list` も、この順で返す。
 - `ArrangeNodes` は、すべてのノードを、最初のスクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。コンテナの中のシーンは、まとめて並べる。今の位置は失われる。
-- `SetNotes` と `SetContainers` は、すべての注釈、すべてのコンテナを、渡した配列に置き換える。シーンの ID の変更と削除は、コンテナにも反映する。
+- `SetNotes` と `SetContainers` は、すべての注釈、すべてのコンテナを、渡した配列に置き換える。シーンの ID の変更と削除は、コンテナにも反映する。最後のシーンを削除したコンテナは、空のまま残る。
 - `render-flow` と指示書の遷移図では、折り畳んだコンテナも、開いた姿で描く。
 - `index` は 0 から数える。省略すると最後とし、`DuplicateElement` では元の部品の次とする。`MoveElement` では、元の場所から取り除いた後の番号とし、`parent` を省略すると親を変えない。シーンの直下は `null` とする。
 - `RenameScene` などの ID の変更では、参照もすべて直す。大文字と小文字だけを変える場合は、別の ID に変えて保存してから、もう一度変える。

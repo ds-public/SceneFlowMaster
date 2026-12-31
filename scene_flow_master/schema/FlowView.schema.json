@@ -92,14 +92,25 @@
 						"type": "boolean",
 						"default": false
 					},
+					"position": {
+						"type": "array",
+						"items": {
+							"type": "number"
+						},
+						"minItems": 2,
+						"maxItems": 2,
+						"default": [
+							0,
+							0
+						]
+					},
 					"scenes": {
 						"type": "array",
 						"items": {
 							"type": "string",
 							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 							"x-id": true
-						},
-						"minItems": 1
+						}
 					}
 				},
 				"required": [

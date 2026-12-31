@@ -228,14 +228,18 @@ def _delete_document(edit, table, document, places, label):
 @operation
 def delete_scene(edit, item):
     document = edit.scene(item["id"])
+    # 空になるコンテナは、枠のあった場所に残す
+    corners = graph.corners(edit.filled()) if edit.model.view.data.get("containers") else []
     _delete_document(edit, edit.model.scenes, document, edit.places({"scene", document.kind.lower()}, document.id), "シーン")
     edit.model.view.data.get("nodes", {}).pop(item["id"], None)
     if order := edit.model.view.data.get("order"):
         order[:] = [id for id in order if id != item["id"]]
     if containers := edit.model.view.data.get("containers"):
-        for container in containers:
-            container["scenes"] = [id for id in container["scenes"] if id != item["id"]]
-        containers[:] = [container for container in containers if container["scenes"]]
+        for container, corner in zip(containers, corners):
+            if item["id"] in container["scenes"]:
+                container["scenes"].remove(item["id"])
+                if not container["scenes"]:
+                    container["position"] = corner
 
 
 @operation
@@ -675,7 +679,10 @@ def move_scene(edit, item):
 
 @operation
 def arrange_nodes(edit, item):
-    edit.model.view.data["nodes"] = {id: dict(position=list(place)) for id, place in graph.arranged(edit.filled()).items()}
+    places, blank = graph.arrangement(edit.filled())
+    edit.model.view.data["nodes"] = {id: dict(position=list(place)) for id, place in places.items()}
+    for index, place in blank.items():
+        edit.model.view.data["containers"][index]["position"] = list(place)
 
 
 @operation

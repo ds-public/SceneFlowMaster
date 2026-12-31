@@ -18,6 +18,8 @@ GAP = 100, 40
 GRID = 20
 # コンテナの見出しの高さと、中のノードまでの間
 TITLE, INSIDE = 40, GRID
+# 空のコンテナの枠の大きさ
+EMPTY = WIDTH + 2 * INSIDE, 200
 EVENTS = dict(Click="押す", LongPress="長押し", Selected="選択", ValueChanged="値の変化", Submit="入力の決定", ItemFocused="項目へ移動",
               ItemSubmit="項目の決定", Focused="カーソル", Shown="表示の完了", Timer="時間", Input="入力", RuntimeEvent="通知", Cancel="キャンセル")
 MARKS = dict(OpenCommonDialog="汎用ダイアログ", ShowToast="トースト", GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了")
@@ -175,22 +177,34 @@ def step(height):
 
 
 def containers(model, shapes):
-    """コンテナの (番号, 内容, 中のシーン)。今はないシーンと、空のコンテナは除く。"""
+    """コンテナの (番号, 内容, 中のシーン)。今はないシーンは除く。"""
     for index, item in enumerate(model.view.data["containers"]):
-        members = [id for id in item["scenes"] if id in shapes]
-        if members:
-            yield index, item, members
+        yield index, item, [id for id in item["scenes"] if id in shapes]
 
 
-def frame(members, shapes, places):
+def frame(item, members, shapes, places):
     """開いたコンテナの枠の (左, 上, 横幅, 縦幅)。"""
+    if not members:
+        return *map(float, item["position"]), *EMPTY
     boxes = [(*places[id], *shapes[id].size) for id in members]
     left, top = min(box[0] for box in boxes) - INSIDE, max(box[1] for box in boxes) + INSIDE + TITLE
     return left, top, max(x + wide for x, _, wide, _ in boxes) + INSIDE - left, top - min(y - tall for _, y, _, tall in boxes) + INSIDE
 
 
+def corners(model):
+    """すべてのコンテナの、枠の左上の角。保存する形とする。"""
+    shapes = nodes(model)
+    spots = places(model, shapes)
+    return [[round(value) for value in frame(item, members, shapes, spots)[:2]] for _, item, members in containers(model, shapes)]
+
+
 def arranged(model, shapes=None):
-    """すべてのノードの位置。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
+    """すべてのノードの位置。"""
+    return arrangement(model, shapes)[0]
+
+
+def arrangement(model, shapes=None):
+    """すべてのノードの位置と、空のコンテナの {番号: 位置}。最初のスクリーンからの、遷移の回数ごとに、左から右へ並べる。コンテナは、中を並べてから、1 つのまとまりとして扱う。"""
     shapes = shapes or nodes(model)
     near = {id: [] for id in shapes}
     for id, item in shapes.items():
@@ -202,18 +216,25 @@ def arranged(model, shapes=None):
     # たどり着けないものは、スクリーン、レイアウト、ダイアログの順に、後ろへ続ける
     kinds = ("Screen", "Layout", "Dialog")
     rest = sorted(shapes, key=lambda id: (id != first, kinds.index(shapes[id].document.kind), id))
-    sizes, owner, inner = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}
-    for index, _, members in containers(model, shapes):
+    sizes, owner, inner, blank = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}, {}
+    for index, item, members in containers(model, shapes):
+        if not members:
+            sizes[index], near[index], owner[index] = EMPTY, [], index
+            rest.append(index)
+            continue
         spots = _lay(sizes, near, [id for id in rest if id in members], first)
         inner[index] = spots
         owner |= dict.fromkeys(members, index)
         near[index] = [target for id in members for target in near[id]]
-        sizes[index] = frame(members, shapes, spots)[2:]
+        sizes[index] = frame(item, members, shapes, spots)[2:]
     near = {key: [owner[target] for target in targets if target in owner] for key, targets in near.items()}
     found = {}
     for key, (x, y) in _lay(sizes, near, list(dict.fromkeys(owner[id] for id in rest)), owner.get(first)).items():
-        found |= {id: (x + INSIDE + left, y - INSIDE - TITLE + top) for id, (left, top) in inner[key].items()} if key in inner else {key: (x, y)}
-    return found
+        if key in shapes or key in inner:
+            found |= {id: (x + INSIDE + left, y - INSIDE - TITLE + top) for id, (left, top) in inner[key].items()} if key in inner else {key: (x, y)}
+        else:
+            blank[key] = x, y
+    return found, blank
 
 
 def _lay(sizes, near, rest, first):

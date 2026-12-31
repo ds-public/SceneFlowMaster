@@ -11,8 +11,8 @@ from .widgets import LABELS, scene_name
 
 ROLE = Qt.ItemDataRole.UserRole
 ICON = 16
-# 画面の枠の中の、その種類が占める範囲
-AREAS = dict(Screen=(1, 2, 14, 12), Layout=(1, 10.5, 14, 3.5), Dialog=(4, 5, 8, 6))
+# 画面の枠の中の、その種類が占める範囲。スクリーンは、枠との間を空けて、画面に見えるようにする
+AREAS = dict(Screen=(3.6, 4.6, 8.8, 6.8), Layout=(1, 10.5, 14, 3.5), Dialog=(4, 5, 8, 6))
 
 
 def _icon(draw):
@@ -41,15 +41,17 @@ def kind_icon(kind):
     return _icon(draw)
 
 
+def draw_start(painter):
+    """最初のスクリーンの印。16 × 16 の範囲に、丸の中の再生の三角を描く。"""
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("#E5484D"))
+    painter.drawEllipse(QRectF(0.5, 0.5, 15, 15))
+    painter.setBrush(QColor("#FFFFFF"))
+    painter.drawPolygon(QPolygonF([QPointF(6, 4.2), QPointF(12.2, 8), QPointF(6, 11.8)]))
+
+
 def start_icon():
-    """最初のスクリーンの印。丸の中の、再生の三角。"""
-    def draw(painter):
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#E5484D"))
-        painter.drawEllipse(QRectF(0.5, 0.5, 15, 15))
-        painter.setBrush(QColor("#FFFFFF"))
-        painter.drawPolygon(QPolygonF([QPointF(6, 4.2), QPointF(12.2, 8), QPointF(6, 11.8)]))
-    return _icon(draw)
+    return _icon(draw_start)
 
 
 def about(document, first):

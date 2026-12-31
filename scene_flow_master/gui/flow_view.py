@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsPathItem, QGraphicsRectIte
 from ..core import graph
 from . import theme
 from .tips import live
+from .scene_list import draw_start
 from .widgets import LABELS
 
 ZOOMS = 0.08, 2.0
@@ -117,9 +118,16 @@ class NodeItem(QGraphicsItem):
         errors, warnings = self.marks
         if detailed:
             painter.setPen(QColor("#FFFFFF"))
-            note = "▶ 最初  " if self.first else ""
+            note = "最初  " if self.first else ""
+            left = 52 if self.first else 34
             self._icon(painter, document.kind)
-            self.words(painter, "name", document.data["name"] or self.id, 34, 14, width - 42, 15, True)
+            self.words(painter, "name", document.data["name"] or self.id, left, 14, width - left - 8, 15, True)
+            if self.first:
+                painter.save()
+                painter.translate(32, 5.5)
+                draw_start(painter)
+                painter.restore()
+                painter.setPen(QColor("#FFFFFF"))
             self.words(painter, "id", f"{note}{LABELS[document.kind]}  {self.id}{'  （ロック中）' if self.locked else ''}", 8, 33, width - 60, 11)
         picture = QRectF((width - shape.picture[0]) / 2, graph.HEADER, *shape.picture)
         painter.fillRect(picture, QColor("#14161A"))
@@ -146,7 +154,7 @@ class NodeItem(QGraphicsItem):
     def _icon(painter, kind):
         """種類の印。画面の中の、表示する場所を塗って示す。"""
         painter.drawRect(QRectF(9, 7, 18, 13))
-        area = dict(Screen=QRectF(9, 7, 18, 13), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6))[kind]
+        area = dict(Screen=QRectF(12, 10, 12, 7), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6))[kind]
         painter.fillRect(area, QColor("#FFFFFF"))
 
     def _ports(self, painter, detailed):
@@ -340,6 +348,10 @@ class ContainerItem(QGraphicsItem):
                 painter.setPen(theme.color("text"))
                 painter.setFont(view.fonts[11, False])
                 painter.drawText(QRectF(FOLD, graph.TITLE, 120, 20), way, f"シーン {len(self.members)} 個")
+            elif not self.members:
+                painter.setPen(theme.color("weak"))
+                painter.setFont(view.fonts[13, False])
+                painter.drawText(QRectF(0, graph.TITLE, box.width(), box.height() - graph.TITLE), Qt.AlignmentFlag.AlignCenter, "ここにシーンを入れます")
         if self.closed and (errors or warnings):
             badge = QRectF(box.width() - 34, graph.TITLE + 2, 28, 16)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -358,6 +370,8 @@ class FlowView(QGraphicsView):
     chosen = Signal()
     # ノードを動かした。{ID: (X, Y)} と、コンテナの出入り ((ID の並び), コンテナの番号か None)。出入りがなければ None
     moved = Signal(dict, object)
+    # 空のコンテナを動かした。番号と (X, Y)
+    container_moved = Signal(int, tuple)
     # コンテナの開閉と、内容の変更
     container_toggled = Signal(int)
     group_wanted = Signal()
@@ -426,7 +440,7 @@ class FlowView(QGraphicsView):
         self.rows = {(id, port_key(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
         for item in self.container_items:
             self.scene().removeItem(item)
-        self.container_items = [ContainerItem(self, index, data, members, graph.frame(members, shapes, places)) for index, data, members in graph.containers(model, shapes)]
+        self.container_items = [ContainerItem(self, index, data, members, graph.frame(data, members, shapes, places)) for index, data, members in graph.containers(model, shapes)]
         self.owners = {id: item for item in self.container_items for id in item.members}
         for item in self.container_items:
             self.scene().addItem(item)
@@ -633,8 +647,8 @@ class FlowView(QGraphicsView):
             elif item.id not in self.chosen_nodes or self.chosen_port or self.chosen_link:
                 self.choose([item.id])
             chosen = [self.node_items[id] for id in self.chosen_nodes]
-            # すべてのシーンを選んでいるコンテナは、枠も一緒に動かす
-            whole = [box for box in self.container_items if set(box.members) <= self.chosen_nodes]
+            # すべてのシーンを選んでいるコンテナは、外のものも選んでいるときだけ、枠も一緒に動かす
+            whole = [box for box in self.container_items if box.members and set(box.members) <= self.chosen_nodes and self.chosen_nodes - set(box.members)]
             return "nodes", item, [(node, node.pos()) for node in (*chosen, *whole)]
         if isinstance(item, EdgeItem):
             self.choose(link=item.link, port=(item.link.scene, item.link.port))
@@ -768,7 +782,11 @@ class FlowView(QGraphicsView):
                     node.setPos(before)
                 self._place_edges()
                 self.layout_dropped.emit(target.id, drag[2].id)
-            elif any(node.pos() != before for node, before in drag[3]):
+            elif all(node.pos() == before for node, before in drag[3]):
+                pass
+            elif kind == "container" and not drag[2].members:
+                self.container_moved.emit(drag[2].index, (drag[2].x(), -drag[2].y()))
+            else:
                 self.moved.emit({node.id: (node.x(), -node.y()) for node, _ in drag[3] if isinstance(node, NodeItem)}, change)
         elif kind == "wire":
             scene, port = drag[2].id, drag[2].shape_data.ports[drag[3]]

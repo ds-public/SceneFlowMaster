@@ -349,7 +349,7 @@ def free_place(project, place, inside=None):
     shapes = graph.nodes(project.model)
     places = graph.places(project.model, shapes)
     boxes = [(x, y, *shapes[id].size) for id, (x, y) in places.items()]
-    boxes += [graph.frame(members, shapes, places) for index, _, members in graph.containers(project.model, shapes) if index != inside]
+    boxes += [graph.frame(item, members, shapes, places) for index, item, members in graph.containers(project.model, shapes) if index != inside]
     # 新しいノードの高さは、まだ端子がないので、低めに見る
     width, height = graph.WIDTH, graph.HEADER + graph.PICTURE
     # グリッドに揃えた位置から始めれば、ずらした先も揃う
@@ -376,13 +376,21 @@ def container_of(project, id):
 
 
 def regroup(project, ids, index=None, **new):
-    """シーンを、番号が index のコンテナに移す操作。index がなければ外に出し、new があれば新しいコンテナに入れる。"""
-    found = containers(project)
+    """シーンを、番号が index のコンテナに移す操作。index がなければ外に出し、new があれば新しいコンテナに入れる。
+
+    空になったものは、枠のあった場所に残す。新しいコンテナにまとめ直したときだけは、同じ場所に重なるので消す。
+    """
+    found, corners = containers(project), graph.corners(project.model)
+    emptied = []
     for number, item in enumerate(found):
+        before = item["scenes"]
         item["scenes"] = [id for id in item["scenes"] if id not in ids] + (list(ids) if number == index else [])
+        if before and not item["scenes"]:
+            item["position"] = corners[number]
+            emptied.append(item)
     if new:
-        found.append(dict(new, scenes=list(ids)))
-    return dict(op="SetContainers", containers=[item for item in found if item["scenes"]])
+        found = [item for item in found if item not in emptied] + [dict(new, scenes=list(ids))]
+    return dict(op="SetContainers", containers=found)
 
 
 def counted(name, used):
