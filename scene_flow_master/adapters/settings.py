@@ -147,6 +147,19 @@ def scene_shelf(name):
     return load().get(f"scene{name}") is not False
 
 
+def rooms(name, first):
+    """分割した画面の、領域の大きさ。使えない値なら first とする。"""
+    found = load().get("rooms")
+    sizes = found.get(name) if isinstance(found, dict) else None
+    good = isinstance(sizes, list) and len(sizes) == len(first) and all(type(size) is int and 0 <= size <= 20000 for size in sizes) and any(sizes)
+    return list(sizes if good else first)
+
+
+def save_rooms(name, sizes):
+    found = load().get("rooms")
+    save(rooms=(found if isinstance(found, dict) else {}) | {name: list(sizes)})
+
+
 def scene_grid():
     """シーン編集で、部品を揃えるグリッドの大きさ。"""
     found = load().get("sceneGrid")

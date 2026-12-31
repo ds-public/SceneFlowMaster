@@ -1,7 +1,9 @@
 """シーン編集の左側。加える UI の種類の一覧と、置いた UI のヒエラルキー。"""
 
+import json
+
 from PySide6.QtCore import QLineF, QMimeData, QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QDrag, QPen
+from PySide6.QtGui import QBrush, QColor, QDrag, QDragLeaveEvent, QPen
 from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem
 
 from ..application import composing
@@ -56,13 +58,13 @@ def part_tip(element):
 
 
 class Palette(QListWidget):
-    """部品の種類の一覧。キャンバスへドラッグして加える。"""
+    """部品の種類の一覧。キャンバスかヒエラルキーへドラッグして加える。"""
 
     # ダブルクリックか Enter で選んだ種類
     wanted = Signal(str)
 
     def __init__(self):
-        super().__init__(toolTip="キャンバスへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
+        super().__init__(toolTip="キャンバスかヒエラルキーへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
         self.setAlternatingRowColors(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
@@ -94,12 +96,14 @@ class SceneTree(QTreeWidget):
     chosen_changed = Signal(object)
     # (動かす部品の ID の一覧, 新しい親か None, 兄弟の中の番号か None)
     moved = Signal(object, object, object)
+    # 「UI」の一覧から放した (種類, 素材か部品の ID か空, 親か None, 兄弟の中の番号か None)
+    dropped = Signal(str, str, object, object)
     menu_wanted = Signal(object)
     # (部品の ID, 編集の間だけ隠すか)
     veil_wanted = Signal(str, bool)
 
     def __init__(self):
-        super().__init__(headerHidden=True, toolTip="置いた UI の親子です。下にあるものほど、手前に描きます。ドラッグで、順と親を変えられます")
+        super().__init__(headerHidden=True, toolTip="置いた UI の親子です。下にあるものほど、手前に描きます。ドラッグで、順と親を変えられます。上の「UI」からドラッグすると、放した所に追加します")
         self.setAlternatingRowColors(True)
         self.setIndentation(16)
         self.setIconSize(QSize(WIDE, SIZE))
@@ -287,7 +291,34 @@ class SceneTree(QTreeWidget):
             return id, 0
         return parent, index + (share >= 0.5)
 
+    def mimeTypes(self):
+        return [*super().mimeTypes(), MIME]
+
+    def outside(self, on):
+        """ほかの一覧からのドラッグを受け付ける間だけ、InternalMove をやめる。"""
+        way = QAbstractItemView.DragDropMode.DragDrop if on else QAbstractItemView.DragDropMode.InternalMove
+        if self.dragDropMode() != way:
+            self.setDragDropMode(way)
+
+    def dragEnterEvent(self, event):
+        self.outside(event.mimeData().hasFormat(MIME))
+        super().dragEnterEvent(event)
+
+    def dragLeaveEvent(self, event):
+        super().dragLeaveEvent(event)
+        self.outside(False)
+
     def dropEvent(self, event):
+        if event.mimeData().hasFormat(MIME):
+            kind, source = json.loads(bytes(event.mimeData().data(MIME)))
+            parent, index = self.target(event.position().toPoint())
+            event.acceptProposedAction()
+            # Qt に、ドラッグ中の線と自動スクロールを片付けさせる
+            super().dragLeaveEvent(QDragLeaveEvent())
+            self.outside(False)
+            self.viewport().update()
+            self.dropped.emit(kind, source or "", parent, index)
+            return
         ids = [row.data(0, ROLE) for row in self.selectedItems()]
         parent, index = self.target(event.position().toPoint())
         # 並べ替えは、操作列の結果として描き直す

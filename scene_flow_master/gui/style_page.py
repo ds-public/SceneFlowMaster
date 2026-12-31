@@ -17,6 +17,7 @@ from .compositor import converted
 from .desk import Desk, show_places
 from .fields import Choice, Form, Line, Memo, Real, Tint, head
 from .flow_inspector import button, line
+from .rooms import Rooms
 from .scene_dialogs import NameDialog
 from .scene_names import LOOKS, PARTS, STATES
 from .schema_fields import field, put
@@ -151,7 +152,7 @@ class StylePage(Desk):
         self.preset_panel = PresetPanel(self)
         self.motion.addWidget(self.motion_view)
         self.motion.addWidget(self.preset_panel)
-        self.motion.setSizes([320, 260])
+        Rooms(self.motion, "styleMotion", (320, 260))
         for view in (self.blank, self.states_view, self.motion):
             self.views.addWidget(view)
         room.addWidget(self.views, 1)
@@ -169,7 +170,9 @@ class StylePage(Desk):
         column_side.addWidget(scroll, 1)
         whole.addWidget(side)
         whole.setStretchFactor(1, 1)
-        whole.setSizes([260, 660, 360])
+        Rooms(whole, "styleWhole", (260, 660, 360), 1)
+        Rooms(lists, "styleLists", (1, 1))
+        self.whole_split, self.list_split = whole, lists
         column.addWidget(whole)
 
     def _build_list(self, parent, title, tip, pick, add, duplicate, rename, delete):

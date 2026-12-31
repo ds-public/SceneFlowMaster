@@ -23,6 +23,7 @@ from .flow_inspector import StartPanel, button
 from .folding import FoldTabs, SideBox
 from .part_icons import part_icon
 from .problem_list import ProblemList
+from .rooms import Rooms
 from .scene_canvas import SceneCanvas
 from .scene_dialogs import NameDialog, id_problem
 from .scene_settings import ComponentPanel, ManyPanel, SettingPanel, align_buttons
@@ -68,6 +69,7 @@ class ScenePage(QWidget):
         self.tree, self.palette_list = SceneTree(), Palette()
         self.tree.chosen_changed.connect(self.canvas.choose)
         self.tree.moved.connect(self.move_into)
+        self.tree.dropped.connect(self.drop_row)
         self.tree.menu_wanted.connect(lambda spot: self.show_menu(None, spot))
         self.tree.veil_wanted.connect(self.veil)
         self.palette_list.wanted.connect(self.add_part)
@@ -94,14 +96,17 @@ class ScenePage(QWidget):
         middle.addWidget(stand)
         middle.addWidget(self.below)
         middle.setStretchFactor(0, 1)
-        middle.setSizes([520, 190])
         whole = QSplitter(childrenCollapsible=False)
         self.side_box = SideBox(self._build_inspector(), 360, "右側を折り畳み、画面を広く示します", "右側の、選んだものの編集を開きます")
         self.side_box.switched.connect(lambda on: settings.save(sceneSide=on))
         for widget in (left, middle, self.side_box):
             whole.addWidget(widget)
         whole.setStretchFactor(1, 1)
-        whole.setSizes([210, 700, 360])
+        self.whole_split, self.middle_split = whole, middle
+        self.rooms = [
+            Rooms(whole, "sceneWhole", (210, 700, 360), 1, told=lambda sizes: setattr(self.side_box, "room", sizes[2])),
+            Rooms(middle, "sceneMiddle", (520, 190), 0, told=lambda sizes: setattr(self.below, "room", sizes[1])),
+            Rooms(left, "sceneLeft", left.rooms.values(), read=lambda _: list(left.rooms.values()), write=lambda sizes: left.show_rooms(dict(zip(left.rooms, sizes))))]
         self.show_folds()
         column.addWidget(whole, 1)
 
@@ -221,11 +226,13 @@ class ScenePage(QWidget):
         self.canvas.redraw()
 
     def show_folds(self):
-        """ほかのタブで変えた開閉に合わせる。"""
+        """ほかのタブで変えた開閉と、領域の大きさに合わせる。"""
         for name in self.shelves.folds:
             self.shelves.show_opened(name, settings.scene_shelf(name))
         self.side_box.show_opened(settings.scene_shelf("Side"))
         self.below.show_opened(settings.scene_shelf("Below"))
+        for rooms in self.rooms:
+            rooms.apply()
 
     def _load_tools(self, resolution):
         kind, model = self.document.kind, self.project.model
@@ -468,6 +475,15 @@ class ScenePage(QWidget):
         parent = composing.holder_at(self.canvas.easel.stage, point, self.veiled)
         self._add(kind, source or None, parent, point)
 
+    def drop_row(self, kind, source, parent, index):
+        """一覧からヒエラルキーへドラッグした部品を、その行の親のピボットの位置に加える。"""
+        if parent is None and self.component:
+            parent, index = self.document.data["root"]["id"], None
+        node = self.canvas.node(parent) if parent else None
+        if node and node.element["type"] not in composing.HOLDERS:
+            node = None
+        self._add(kind, source or None, node, None, index)
+
     def add_part(self, kind):
         """一覧でダブルクリックした部品を、選んでいる部品の中か、画面の中央に加える。"""
         chosen = self.canvas.nodes()
@@ -478,7 +494,8 @@ class ScenePage(QWidget):
         matrix, area = parent.inner if parent else (stage.matrix, stage.area)
         self._add(kind, None, parent, composing.layout.apply(matrix, [value / 2 for value in area]))
 
-    def _add(self, kind, source, parent, point):
+    def _add(self, kind, source, parent, point, index=None):
+        """point は、仮想画面の位置。None なら、親のピボットの位置に置く。"""
         if self.component and parent is None:
             self.tell("根の部品が、子を置ける種類ではありません。")
             return
@@ -488,12 +505,14 @@ class ScenePage(QWidget):
                 return
         try:
             element = composing.new_element(self.project, self.document, kind, source, grid=self.canvas.grid)
-            if parent is not None and parent.element.get("arrange", "None") == "None" or parent is None:
+            if point is None:
+                element = composing.at_pivot(element, parent and parent.element)
+            elif parent is not None and parent.element.get("arrange", "None") == "None" or parent is None:
                 element = composing.placed(self.canvas.easel.stage, element, parent, point, self.canvas.grid)
         except Problem as exc:
             self.tell(exc.message)
             return
-        if self.apply([composing.add_element(self.document, element, parent and parent.key)], f"{element['id']} を追加する"):
+        if self.apply([composing.add_element(self.document, element, parent and parent.key, index)], f"{element['id']} を追加する"):
             self.canvas.choose([element["id"]])
             self.canvas.setFocus()
 
@@ -628,7 +647,9 @@ class ScenePage(QWidget):
         if self.component or self.document.kind not in ("Screen", "Layout"):
             return []
         scenes = self.project.model.scenes
-        found = [scenes[id] for id in self.shown_layouts() if scenes[id].data["focusable"]]
+        found = [scenes[id] for id in self.shown_layouts() if scenes[id].data["focusable"] and not scenes[id].data["blocksInput"]]
+        if self.document.data.get("blocksInput"):
+            return [item for item in found if item.data["order"] >= self.document.data["order"]]
         return ([scenes[self.screen]] if self.screen and self.document.kind == "Layout" else []) + found
 
     def link(self, id, direction, target):

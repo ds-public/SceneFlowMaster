@@ -15,6 +15,7 @@ from .gamepad import Gamepad
 from .playing import Playback
 from .preview_audio import QtAudio
 from .preview_canvas import PreviewCanvas
+from .rooms import Rooms
 from .tips import attach
 from .widgets import LABELS, Number, panel, plain, scene_label
 
@@ -62,7 +63,7 @@ class PreviewWindow(QWidget):
         self.split.addWidget(self.canvas)
         self.split.addWidget(self._build_side())
         self.split.setStretchFactor(0, 1)
-        self.split.setSizes([930, 330])
+        Rooms(self.split, "preview", (930, 330), 0)
         layout.addWidget(self.split, 1)
         self.warning = plain(objectName="warning")
         self.warning.hide()

@@ -31,6 +31,17 @@ def holder(node):
     return node
 
 
+def front(scenes, document=lambda shown: shown):
+    """奥から並べたスクリーンとレイアウトのうち、操作が届くもの。奥への入力を止めるレイアウトから手前とする。"""
+    blocks = [index for index, shown in enumerate(scenes) if document(shown).data.get("blocksInput")]
+    return scenes[blocks[-1]:] if blocks else scenes
+
+
+def solid(node):
+    """部品に当たらなくても、後ろへのポインター操作を止める、塗った土台か。"""
+    return node.element["type"] in ("Panel", "ScrollArea") and bool(node.look["image"] or not node.look["background"].startswith("#00"))
+
+
 def in_list(node):
     while node := node.parent:
         if node.element["type"] == "ListView":

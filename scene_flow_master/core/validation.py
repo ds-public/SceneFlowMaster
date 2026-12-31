@@ -28,6 +28,7 @@ def validate(model, more=()):
     errors += _dialogs(model)
     errors += _font_sizes(model)
     warnings += _buttons(model)
+    warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
     warnings += _provisional(model)
     hidden = [item for item in warnings if _suppressed(model, item)]
@@ -142,7 +143,8 @@ def _dialogs(model):
     for name, document in model.scenes.items():
         if document.kind == "Dialog" and name not in moves:
             moves[name] = list(scene_transitions(None, document))
-    ways = LEAVES | {"CloseAllDialogs"}
+    # 新しいレイアウトを開くと、すべてのダイアログが閉じる
+    ways = LEAVES | {"CloseAllDialogs", "OpenLayout"}
     leaving = {name for name, items in moves.items() if any(move.action in ways for move in items)}
     # 上に開いたダイアログから、まとめて閉じる場合も、閉じられるものとする
     while more := {name for name, items in moves.items() if name not in leaving
@@ -151,6 +153,32 @@ def _dialogs(model):
     for name, document in model.scenes.items():
         if document.kind == "Dialog" and name not in leaving and all(move.action != "CloseDialog" for move in moves[name]):
             yield Problem("DIALOG_CANNOT_CLOSE", "閉じる方法がありません。", **document.place)
+
+
+def _blockers(model, flows):
+    """奥への入力を止めたまま、閉じる手段が見当たらないレイアウト。"""
+    for name, document in model.scenes.items():
+        if document.kind == "Layout" and document.data["blocksInput"]:
+            if any(name in scenes and not _closable(model, scenes, document) for scenes in flows.values()):
+                yield Problem("LAYOUT_CANNOT_CLOSE", "奥への入力を止めますが、閉じる手段も、ほかへ移る手段も見当たりません。", **document.place)
+
+
+def _closable(model, scenes, document):
+    """表示中に操作できるシーン、プログラムからの通知、開いた動作の続きのどれかで、閉じるか移るか。"""
+    group, order = document.data["group"], document.data["order"]
+    active = {document.id} | {name for name in scenes if model.scenes[name].kind == "Layout" and model.scenes[name].data["order"] > order}
+    while more := {move.target for name in active for move in scenes.get(name, ()) if move.action == "OpenDialog"} - active:
+        active |= more
+    opening = {(move.scene, move.trigger) for moves in scenes.values() for move in moves
+               if move.trigger and move.action == "OpenLayout" and move.target == document.id}
+
+    def closes(move):
+        if move.action == "CloseLayout":
+            return move.target == document.id
+        other = model.scenes.get(move.target) if move.action == "OpenLayout" else None
+        return move.action in LEAVES or other is not None and other is not document and group is not None and other.data.get("group") == group
+    return any(closes(move) for name, moves in scenes.items() for move in moves
+               if name in active or move.event == "RuntimeEvent" or (move.scene, move.trigger) in opening)
 
 
 def _buttons(model):

@@ -86,7 +86,14 @@ class Easel:
         """カーソルを移れる範囲のシーン。"""
         if self.document.kind in ("Dialog", "Component"):
             return [self._stage(self.document)]
-        return [self._stage(item) for item in (*self.behind[:1], self.document, *self.behind[1:], *self.above) if item.kind == "Screen" or item.data["focusable"]]
+        # 奥への入力を止めるレイアウトと、その奥の間は、移れない
+        own = self.document
+        others = [item for item in (*self.behind[1:], *self.above) if not item.data["blocksInput"]]
+        if own.data.get("blocksInput"):
+            found = [own, *(item for item in others if item.data["order"] >= own.data["order"])]
+        else:
+            found = [*self.behind[:1], own, *others]
+        return [self._stage(item) for item in found if item.kind == "Screen" or item.data["focusable"]]
 
     def moves(self):
         """カーソルを合わせられる場所と、移動先の一覧。一覧は (場所, 向き, 移動先, 指定したものか) とする。

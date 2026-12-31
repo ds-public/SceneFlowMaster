@@ -25,7 +25,7 @@ def _line(p, *place):
 
 
 def _panel(p):
-    _fill(p, 2, 2, 12, 12)
+    p.drawRect(QRectF(2.5, 2.5, 11, 11))
 
 
 def _label(p):

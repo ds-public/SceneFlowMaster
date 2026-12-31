@@ -14,7 +14,7 @@ from .tips import attach
 from .widgets import plain
 
 ROLE = Qt.ItemDataRole.UserRole
-OWN = dict(Screen=("background",), Layout=("order", "group", "focusable"), Dialog=("backdrop", "closeOnBackdrop"))
+OWN = dict(Screen=("background",), Layout=("order", "group", "focusable", "blocksInput"), Dialog=("backdrop", "closeOnBackdrop"))
 ALIGNS = (("Left", "左揃え", "選んだものの、左の端に揃えます"), ("Center", "左右中央", "選んだものの、左右の中央に揃えます"), ("Right", "右揃え", "選んだものの、右の端に揃えます"),
           ("Top", "上揃え", "選んだものの、上の端に揃えます"), ("Middle", "上下中央", "選んだものの、上下の中央に揃えます"), ("Bottom", "下揃え", "選んだものの、下の端に揃えます"))
 SPREADS = (("SameWidth", "同じ幅", "最初に選んだものと、同じ幅にします"), ("SameHeight", "同じ高さ", "最初に選んだものと、同じ高さにします"),

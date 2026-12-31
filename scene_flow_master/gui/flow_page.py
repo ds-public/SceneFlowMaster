@@ -18,6 +18,7 @@ from .folding import SideBox
 from .flow_inspector import Guide, Inspector, button
 from .flow_view import ContainerItem, EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
+from .rooms import Rooms
 from .scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
 from .scene_list import GROUP, SceneList
 from .tips import attach
@@ -65,19 +66,18 @@ class FlowPage(QWidget):
         middle.addWidget(self.problems)
         middle.setStretchFactor(0, 1)
         # 折り畳んだまま起動したときは、場所も空けない
-        middle.setSizes([560, 130 if self.problems.title.opened else self.problems.maximumHeight()])
         # 開いたときに、折り畳む前の高さへ戻す
         self.middle_split, self.problem_room = middle, 130
         self.problems.title.switched.connect(self.show_problem_room)
-        middle.splitterMoved.connect(lambda *_: self.keep_problem_room())
+        Rooms(middle, "flowMiddle", (560, 130), 0, told=lambda sizes: setattr(self, "problem_room", sizes[1]))
         whole = QSplitter(childrenCollapsible=False)
         whole.addWidget(self._build_list())
         whole.addWidget(middle)
         whole.addWidget(self.side_box)
         whole.setStretchFactor(1, 1)
         self.whole_split = whole
-        whole.setSizes([220, 700, 360])
         self.side_box.show_opened(settings.flow_side())
+        Rooms(whole, "flowWhole", (220, 700, 360), 1, told=lambda sizes: setattr(self.side_box, "room", sizes[2]))
         column.addWidget(whole, 1)
         view = self.view
         for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.container_resized, self.resize_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
@@ -87,10 +87,6 @@ class FlowPage(QWidget):
         # 縮小した画面は、見えているものから 1 つずつ描く
         self.painter = QTimer(self, interval=0)
         self.painter.timeout.connect(self.draw_next)
-
-    def keep_problem_room(self):
-        if self.problems.title.opened:
-            self.problem_room = self.middle_split.sizes()[1]
 
     def show_problem_room(self, on):
         whole = sum(self.middle_split.sizes())
@@ -155,7 +151,8 @@ class FlowPage(QWidget):
         whole.addWidget(box)
         whole.addWidget(self._build_components())
         whole.setStretchFactor(0, 1)
-        whole.setSizes([500, 170])
+        Rooms(whole, "flowLists", (500, 170), 0)
+        self.list_split = whole
         return whole
 
     def _build_components(self):

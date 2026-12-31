@@ -598,6 +598,124 @@ def test_input_trigger(tmp_path):
     assert play(project(tmp_path, scenes), key("Cancel"), IDLE)["screen"] == "C"
 
 
+# ---- 奥への入力を止めるレイアウト
+
+def opened(name):
+    return dict(action="OpenLayout", layout=name)
+
+
+def closed(name=None):
+    return dict(action="CloseLayout", layout=name)
+
+
+def overlay(tmp_path, *items, front=(), screen_more=None, **more):
+    """スクリーン A の Open で、奥への入力を止める Over を開く。Foot は、その手前にある。"""
+    items = items or (button("Shut", [closed()], at(0, 0)),)
+    listed = [dict(layout="Over"), dict(layout="Foot", initial=bool(front)), dict(layout="Under")]
+    return project(tmp_path, dict(
+        A=screen(button("Top", [go("B")], at(0, 80)), button("Open", [opened("Over")], at(0, 40)), layouts=listed, **(screen_more or {})),
+        B=screen(button("Back", [dict(action="GoBack")])),
+        Over=scene("Layout", *items, **(dict(order=5, blocksInput=True) | more)),
+        Foot=scene("Layout", *front, order=10), Under=scene("Layout", button("Low", [], at(0, -40)), order=1, focus=dict(initial="Low"))))
+
+
+def test_blocking_layout_stops_everything_behind(tmp_path):
+    """マウス、カーソル、キャンセルの入力は、奥に届かない。閉じると、元の位置に戻る。"""
+    root = overlay(tmp_path, screen_more=dict(triggers=[dict(id="Esc", event="Input", input="Cancel", actions=[go("B")])]))
+    steps = (IDLE, click("Open"), IDLE)
+    assert play(root, *steps)["focus"] == "Over/Shut"
+    assert play(root, *steps, click("Top"))["result"] == "Hidden"
+    assert play(root, *steps, dict(do="Click", position=[10, 10]), IDLE)["screen"] == "A"
+    assert play(root, *steps, key("Cancel"))["result"] == "Unused"
+    assert play(root, *steps, key("Up"), key("Up"), IDLE)["focus"] == "Over/Shut"
+    back = play(root, *steps, click("Shut"), IDLE)
+    assert (back["layouts"], back["focus"]) == (["Under"][:0], "A/Open")
+    assert play(root, *steps, click("Shut"), IDLE, key("Cancel"), IDLE)["screen"] == "B"
+
+
+def test_layout_does_not_block_by_default(tmp_path):
+    root = overlay(tmp_path, blocksInput=False)
+    assert play(root, IDLE, click("Open"), IDLE)["focus"] == "A/Open"
+    assert play(root, IDLE, click("Open"), IDLE, click("Top"), IDLE)["screen"] == "B"
+
+
+def test_front_layout_stays_operable(tmp_path):
+    root = overlay(tmp_path, front=[button("Home", [go("B")], at(0, -80))])
+    steps = (IDLE, click("Open"), IDLE)
+    assert play(root, *steps, key("Down"), key("Down"))["focus"] == "Foot/Home"
+    assert play(root, *steps, click("Home"), IDLE)["screen"] == "B"
+
+
+def test_blocking_without_parts_hides_cursor(tmp_path):
+    root = overlay(tmp_path, dict(id="Text", type="Label", rect=RECT), screen_more=dict(triggers=[
+        dict(id="Done", event="RuntimeEvent", name="Done", actions=[closed("Over")])]))
+    steps = (IDLE, key("Up"), key("Down"), key("Submit"), IDLE)
+    shown = play(root, *steps)
+    assert (shown["layouts"], shown["focus"], shown["cursor"]) == (["Over"], None, False)
+    # プログラムからの通知は、奥にも届く
+    after = play(root, *steps, dict(do="RuntimeEvent", name="Done"), IDLE)
+    assert (after["layouts"], after["focus"], after["cursor"]) == ([], "A/Open", True)
+
+
+def test_layout_opened_behind_does_not_take_cursor(tmp_path):
+    root = overlay(tmp_path, button("Shut", [opened("Under")]))
+    assert play(root, IDLE, click("Open"), IDLE, click("Shut"), IDLE)["focus"] == "Over/Shut"
+
+
+def test_blocking_from_the_start_and_history(tmp_path):
+    """最初から表示する場合と、戻って復元する場合も、中に置く。"""
+    root = project(tmp_path, dict(
+        A=screen(button("Top", [go("B")], at(0, 80)), layouts=[dict(layout="Over", initial=True)]), B=screen(button("Back", [dict(action="GoBack")])),
+        Over=scene("Layout", button("Shut", [closed()], at(0, 0)), button("Next", [go("B")], at(0, -40)), blocksInput=True)))
+    assert play(root, IDLE)["focus"] == "Over/Shut" and play(root, IDLE, click("Shut"), IDLE)["focus"] == "A/Top"
+    assert play(root, IDLE, click("Next"), IDLE, click("Back"), IDLE)["focus"] == "Over/Next"
+
+
+def test_timer_stops_behind_blocking_layout(tmp_path):
+    root = overlay(tmp_path, screen_more=dict(triggers=[dict(id="T", event="Timer", seconds=1, actions=[go("B")])]))
+    steps = (wait(0.4), click("Open"), wait(5))
+    assert play(root, *steps)["screen"] == "A"
+    assert play(root, *steps, click("Shut"), wait(0.5))["screen"] == "A" and play(root, *steps, click("Shut"), wait(0.7), IDLE)["screen"] == "B"
+
+
+def test_dialog_closes_before_new_layout(tmp_path):
+    """ダイアログから新しいレイアウトを開くと、先にすべてのダイアログを閉じ、開いた側の続きは実行しない。"""
+    scenes = lambda *actions: dict(
+        A=screen(button("Ask", [dict(dialog("D1"), results={"Yes": [go("B")]}), dict(action="ShowToast", text="続き")]), layouts=[dict(layout="L")]), B=screen(),
+        D1=scene("Dialog", button("More", [dialog("D2")]), results=[dict(id="Yes")], cancelResult="Yes"),
+        D2=scene("Dialog", button("Add", actions), tweens=dict(exit=[fade_in(1)])), L=scene("Layout", button("In", [closed()]), blocksInput=True))
+    steps = (IDLE, click("Ask"), IDLE, click("More"), IDLE, click("D2/Add"))
+    root = project(tmp_path / "1", scenes(opened("L"), dict(action="ShowToast", text="後")))
+    half = play(root, *steps, wait(0.5))
+    assert (half["layouts"], half["dialogs"]) == ([], ["D1", "D2"])
+    after = play(root, *steps, wait(1.1))
+    assert (after["screen"], after["layouts"], after["dialogs"], after["focus"]) == ("A", ["L"], [], "L/In")
+    assert [toast["text"] for toast in after["toasts"]] == ["後"]
+    # 操作を受け付け、閉じた自分を閉じる動作は何もしない
+    root = project(tmp_path / "2", scenes(opened("L"), close()))
+    assert play(root, *steps, IDLE, click("In"), IDLE)["layouts"] == []
+
+
+def blocked(root):
+    return [(item.code, item.place["scene"], item.place.get("element")) for item in queries.validate(saving.load(root))[1]
+            if item.code in ("LAYOUT_CANNOT_CLOSE", "BLOCK_WITHOUT_FOCUS", "COVER_WITHOUT_BLOCK")]
+
+
+def test_blocking_warnings(tmp_path):
+    label = dict(id="Text", type="Label", rect=RECT)
+    assert blocked(overlay(tmp_path / "1")) == []
+    assert blocked(overlay(tmp_path / "2", label)) == [("LAYOUT_CANNOT_CLOSE", "Over", None)]
+    # 奥のボタンからは閉じられない。通知なら閉じられる
+    more = lambda event, **data: dict(triggers=[dict(id="X", event=event, actions=[closed("Over")], **data)])
+    assert blocked(overlay(tmp_path / "3", label, screen_more=more("Input", input="Cancel"))) == [("LAYOUT_CANNOT_CLOSE", "Over", None)]
+    assert blocked(overlay(tmp_path / "4", label, screen_more=more("RuntimeEvent", name="Done"))) == []
+    assert blocked(overlay(tmp_path / "5", focusable=False)) == [("BLOCK_WITHOUT_FOCUS", "Over", None)]
+    whole = dict(id="Cover", type="Panel", rect=dict(anchorMin=[0, 0], anchorMax=[1, 1], sizeDelta=[0, 0]), styleOverrides=dict(Normal=dict(background="#80000000")))
+    assert blocked(overlay(tmp_path / "6", whole, blocksInput=False)) == [("COVER_WITHOUT_BLOCK", "Over", "Cover")]
+    assert blocked(overlay(tmp_path / "7", whole, button("Shut", [closed()]))) == []
+    assert blocked(overlay(tmp_path / "8", whole | dict(styleOverrides={}), blocksInput=False)) == []
+
+
 # ---- 音
 
 def test_bgm(tmp_path):

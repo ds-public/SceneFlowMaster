@@ -6,6 +6,7 @@
 	"order": 10,
 	"group": null,
 	"focusable": true,
+	"blocksInput": false,
 	"tweens": {
 		"enter": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ],
 		"exit": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]

@@ -343,6 +343,16 @@ def add_element(document, element, parent=None, index=None):
         dict(index=index) if index is not None else {})
 
 
+def at_pivot(element, parent):
+    """親のピボットの位置に置いた部品。parent は、親の部品の内容か None（シーンの直下で、中央とする）。
+
+    ピボットも親に合わせ、親の角を基準にしても、外へはみ出さないようにする。
+    """
+    pivot = [exact(min(1.0, max(0.0, float(value)))) for value in (parent["rect"]["pivot"] if parent else (0.5, 0.5))]
+    rect = dict(anchorMin=pivot, anchorMax=pivot, pivot=pivot, position=[0, 0], sizeDelta=element["rect"]["sizeDelta"])
+    return element | dict(rect=rect)
+
+
 def placed(stage, element, parent, point, grid=1):
     """中央が point に来るように置いた部品。親の左上をアンカーとする。parent は、親の部品か None。
 

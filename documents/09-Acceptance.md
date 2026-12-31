@@ -32,8 +32,8 @@
 | 2.2 | `test_layout.py::test_children_follow_scale_then_rotation`、`test_layout.py::test_arrange`、`test_layout.py::test_scroll_area_starts_at_top_left` | |
 | 2.3 | `test_drawing.py::test_order_opacity_and_visibility`、`test_drawing.py::test_disabled_reaches_children` | |
 | 3.1 | `test_drawing.py::test_scene_order_and_backdrop`、`test_player.py::test_dialog_stack` | |
-| 3.2 | `test_player.py::test_tabs_and_layout_group`、`test_player.py::test_kept_layout_stays_and_uses_new_override` | |
-| 3.3 | `test_player.py::test_dialog_stack`、`test_player.py::test_cancel_result`、`test_player.py::test_backdrop_click` | |
+| 3.2 | `test_player.py::test_tabs_and_layout_group`、`test_player.py::test_kept_layout_stays_and_uses_new_override`、`test_player.py::test_blocking_layout_stops_everything_behind`、`test_player.py::test_front_layout_stays_operable` | |
+| 3.3 | `test_player.py::test_dialog_stack`、`test_player.py::test_dialog_closes_before_new_layout`、`test_player.py::test_cancel_result`、`test_player.py::test_backdrop_click` | |
 | 3.4 | `test_player.py::test_toast_queue`、`test_player.py::test_toast_replace_and_stack`、`test_notice_pages.py::test_every_toast_setting` | |
 | 3.5 | `test_common_dialog.py`、`test_notice_pages.py` | |
 | 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |

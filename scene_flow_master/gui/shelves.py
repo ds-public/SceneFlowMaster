@@ -40,6 +40,12 @@ class Shelves(QSplitter):
             if self.opened(name) and size:
                 self.rooms[name] = size
 
+    def show_rooms(self, rooms):
+        """高さの割合を変える。"""
+        if rooms != self.rooms:
+            self.rooms = dict(rooms)
+            self._share()
+
     def _switch(self, name, on):
         self._show(name, on)
         self.switched.emit(name, on)

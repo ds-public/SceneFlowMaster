@@ -10,6 +10,7 @@ from .compositor import converted
 from .fields import Choice, Line, Maybe, Memo, Real, Several, Tint
 from .flow_inspector import button, line
 from .input_panel import InputPanel
+from .rooms import Rooms
 from .schema_fields import choices
 from .setting_desk import SettingDesk
 from .style_page import draw_sample
@@ -53,7 +54,8 @@ class CommonPage(SettingDesk):
         scroll.setWidget(self.inputs)
         room.addWidget(scroll, 1)
         whole.addWidget(right)
-        whole.setSizes([620, 620])
+        Rooms(whole, "common", (620, 620))
+        self.whole_split = whole
         column.addWidget(whole)
 
     # ---- 内容

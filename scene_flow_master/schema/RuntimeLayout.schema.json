@@ -33,6 +33,9 @@
 		"focusable": {
 			"type": "boolean"
 		},
+		"blocksInput": {
+			"type": "boolean"
+		},
 		"tweens": {
 			"$ref": "#/$defs/Tweens"
 		},
@@ -104,6 +107,7 @@
 		"order",
 		"group",
 		"focusable",
+		"blocksInput",
 		"tweens",
 		"focus",
 		"triggers",

@@ -6,6 +6,7 @@
 	"order": 0,
 	"group": "Page",
 	"focusable": true,
+	"blocksInput": false,
 	"tweens": {
 		"enter": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ],
 		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]

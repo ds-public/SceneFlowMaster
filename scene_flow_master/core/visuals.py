@@ -12,6 +12,8 @@ def check(model, document, painter):
     data = model.project.data
     resolution = data["resolution"]
     stage = Stage(model, document, resolution["size"])
+    if document.kind == "Layout":
+        yield from _blocking(document, stage)
     least = resolution.get("minSize", resolution["size"])
     yield from _outside(document, stage if least == resolution["size"] else Stage(model, document, least), least)
     seen = set()
@@ -30,6 +32,26 @@ def check(model, document, painter):
                 yield from _composed(model, action, place, painter, least)
             except Problem:
                 pass
+
+
+def _blocking(document, stage):
+    """奥への入力を止める設定と、内容の食い違い。"""
+    if document.data["blocksInput"]:
+        if not document.data["focusable"] and focusing.spots([stage]):
+            yield Problem("BLOCK_WITHOUT_FOCUS", "奥への入力を止めますが、カーソルを移せないため、コンソール操作では何もできません。", **document.place, path="focusable")
+        return
+    width, height = stage.area
+    corners = [(x, y) for x in (SMALL, width - SMALL) for y in (SMALL, height - SMALL)]
+    for node in stage.walk():
+        if focusing.solid(node) and all(_covers(matrix, size, corners) for matrix, size in (*node.clips, (node.matrix, node.size))):
+            yield Problem("COVER_WITHOUT_BLOCK", "画面の全体を覆うため、マウスとタッチだけが奥に届きません。奥の操作を止めるなら、「奥の入力をブロックする」を使ってください。",
+                          **document.place, element=_owner(node))
+            return
+
+
+def _covers(matrix, size, points):
+    back = layout.inverse(matrix)
+    return back is not None and all(-SMALL <= x <= size[0] + SMALL and -SMALL <= y <= size[1] + SMALL for x, y in (layout.apply(back, point) for point in points))
 
 
 def _composed(model, action, place, painter, area):
@@ -75,22 +97,30 @@ def unreachable(model, document, stages):
         initial = model.scenes[name].data["focus"]["initial"]
         return initial and focusing.named(found, name, initial)
 
+    def reach(names):
+        """操作が届くシーンのうち、カーソルを移せるもの。"""
+        layers = sorted(names[1:], key=lambda name: model.scenes[name].data["order"])
+        front = focusing.front([names[0], *layers], model.scenes.get)
+        return [name for name in front if model.scenes[name].data.get("focusable", True)]
+
     cases = [([document.id], None)]
     if document.kind == "Screen":
         uses = [use for use in document.data["layouts"] if use["layout"] in model.scenes and model.scenes[use["layout"]].data.get("focusable")]
-        shown = [use["layout"] for use in uses if use["initial"]]
+        # 奥への入力を止めるものは、最初から表示する場合も、閉じた後と分けて調べる
+        shown = [use["layout"] for use in uses if use["initial"] and not model.scenes[use["layout"]].data["blocksInput"]]
         cases = [([document.id, *shown], None)]
         for use in uses:
-            if not use["initial"]:
+            if use["layout"] not in shown:
                 group = model.scenes[use["layout"]].data["group"]
                 others = [name for name in shown if group is None or model.scenes[name].data["group"] != group]
                 cases.append(([document.id, *others, use["layout"]], use["layout"]))
     for names, added in cases:
+        names = reach(names)
         found = spots(names)
         if not found:
             continue
         wraps = {name: model.scenes[name].data["focus"]["wrap"] for name in names}
-        seen = focusing.reachable(found, start(found, document.id) or focusing.first(found), wraps)
+        seen = focusing.reachable(found, start(found, document.id) or focusing.first([spot for spot in found if document.id in names or spot.scene == added]) or found[0], wraps)
         if added and start(found, added) and start(found, added) not in seen:
             seen |= focusing.reachable(found, start(found, added), wraps)
         for spot in found:

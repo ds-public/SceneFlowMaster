@@ -15,6 +15,7 @@ from .fields import Check, Choice, Form, Line, Memo, Real, Several, Maybe, head
 from .flow_inspector import button, line
 from .import_dialog import FILTER, KINDS, RENDERS, ImportDialog
 from .qt_dialogs import FileDialog
+from .rooms import Rooms
 from .tips import attach
 from .widgets import panel, plain
 
@@ -46,7 +47,8 @@ class AssetPage(Desk):
         whole.addWidget(middle)
         whole.addWidget(self._build_side())
         whole.setStretchFactor(1, 1)
-        whole.setSizes([330, 600, 340])
+        Rooms(whole, "assets", (330, 600, 340), 1)
+        self.whole_split = whole
         column.addWidget(whole)
 
     # ---- 組み立て

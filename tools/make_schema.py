@@ -428,7 +428,7 @@ def build():
     bgm = obj(dict(mode=default(enum("Keep", "Play", "Stop"), "Keep"), asset=default(nullable(target("asset:Bgm")), None),
                    restart=OFF, fade=default(SECONDS, 0), volume=default(RATIO, 1)))
     yield scene("Screen", dict(background=default(COLOR, "#FF000000"), bgm=default(bgm, {}), layouts=default(array(layout), [])))
-    yield scene("Layout", dict(order=default(number(kind="integer"), 0), group=default(nullable(KEY), None), focusable=ON))
+    yield scene("Layout", dict(order=default(number(kind="integer"), 0), group=default(nullable(KEY), None), focusable=ON, blocksInput=OFF))
     yield scene("Dialog", dict(
         backdrop=default(COLOR, "#80000000"), results=default(array(obj(dict(id=ID, name=NAME))), []),
         cancelResult=default(nullable(ID), None), closeOnBackdrop=OFF))

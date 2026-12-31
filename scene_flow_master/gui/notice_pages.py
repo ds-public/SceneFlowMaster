@@ -17,6 +17,7 @@ from .compositor import Compositor
 from .fields import Choice, Line, Maybe, Memo, Real, Tint
 from .flow_inspector import button
 from .preview_canvas import PreviewCanvas
+from .rooms import Rooms
 from .schema_fields import choices
 from .setting_desk import SettingDesk
 from .tips import attach
@@ -84,10 +85,12 @@ class NoticePage(SettingDesk):
         self.tweens = NoticeTweens(self)
         right.addWidget(self.tweens)
         right.setStretchFactor(0, 1)
-        right.setSizes([680, 150])
+        # トーストと汎用ダイアログは、同じ大きさにする
+        Rooms(right, "noticeRight", (680, 150), 0)
         whole.addWidget(right)
         whole.setStretchFactor(1, 1)
-        whole.setSizes([400, 860])
+        Rooms(whole, "noticeWhole", (400, 860), 1)
+        self.whole_split, self.right_split = whole, right
         column.addWidget(whole)
         self.timer = QTimer(self, interval=16, timerType=Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.tick)

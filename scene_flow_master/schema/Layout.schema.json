@@ -42,6 +42,10 @@
 			"type": "boolean",
 			"default": true
 		},
+		"blocksInput": {
+			"type": "boolean",
+			"default": false
+		},
 		"tweens": {
 			"$ref": "#/$defs/Tweens",
 			"default": {}

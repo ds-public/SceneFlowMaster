@@ -92,6 +92,11 @@ class Shown:
         return self.document.id == assembling.COMMON
 
     @property
+    def blocks(self):
+        """奥への入力を止めるレイアウトか。"""
+        return self.document.data.get("blocksInput", False)
+
+    @property
     def id(self):
         return self.document.id
 
@@ -119,6 +124,8 @@ class Player:
         self.calls, self.queue, self.processes = [], [], []
         self.choices = []
         self._fade = None
+        # 今、進めている並び
+        self._current = None
         self._heap, self._ready, self._serial, self._pumping, self._steps = [], deque(), count(), False, 0
         self._start(scene, screen)
 
@@ -196,6 +203,7 @@ class Player:
         if process not in self.processes:
             return
         process.quiet = False
+        self._current = process
         try:
             wait = process.steps.send(value)
         except (StopIteration, _End):
@@ -233,12 +241,21 @@ class Player:
         """スクリーンとレイアウト。奥から順に並べる。"""
         return ([self.screen] if self.screen else []) + sorted(self.layouts, key=lambda shown: shown.document.data["order"])
 
+    def front(self):
+        """スクリーンとレイアウトのうち、奥への入力を止めるレイアウトに遮られないもの。"""
+        return focusing.front(self.base(), lambda shown: shown.document)
+
+    def blocker(self):
+        """奥への入力を止めている、最も手前のレイアウト。"""
+        front = self.front()
+        return front[0] if front and front[0].blocks else None
+
     def scenes(self):
         return self.base() + self.dialogs + sorted(self.toasts, key=lambda toast: toast.action["slot"])
 
     def scope(self):
         """操作を受け付けるシーン。"""
-        return [self.top] if self.top else self.base()
+        return [self.top] if self.top else self.front()
 
     @property
     def operable(self):
@@ -331,7 +348,9 @@ class Player:
             if base:
                 self._switch(base, None, None)
                 if document.kind == "Layout" and scene not in [shown.id for shown in self.layouts]:
-                    self.layouts.append(self._prepare(self._shown(scene, "Layout")))
+                    self.layouts.append(shown := self._prepare(self._shown(scene, "Layout")))
+                    if shown.blocks:
+                        self._enter_layout(shown)
             elif document.kind == "Layout":
                 self.layouts.append(self._prepare(self._shown(scene, "Layout")))
                 self._place(None)
@@ -446,22 +465,37 @@ class Player:
         if old:
             yield from self._close_layouts(old, False)
         self._prepare(shown)
-        shown.focus = self.focus
         self.layouts.append(shown)
-        # 位置は、最初の部品の指定があるか、今の位置がないときだけ移す
-        if shown.document.data["focusable"] and (shown.document.data["focus"]["initial"] or not self._valid(self.focus)):
-            self.focus = self._default(shown) or self.focus
+        self._enter_layout(shown)
         yield self._enter(shown)
         self._arrive(shown)
+
+    def _enter_layout(self, shown):
+        """開いたレイアウトに、位置を移す。"""
+        shown.focus = self.focus
+        if shown.blocks:
+            self.editing, self.popup, self.pressed, self.held = None, None, None, None
+        if shown is self.blocker():
+            self._place(None)
+        # ほかのレイアウトには、最初の部品の指定があるか、今の位置がないときだけ移す
+        elif shown in self.front() and shown.document.data["focusable"] and (shown.document.data["focus"]["initial"] or not self._valid(self.focus)):
+            self.focus = self._default(shown) or self.focus
 
     def _close_layouts(self, closing, place=True):
         yield self._exit(*closing)
         for shown in closing:
-            self._note(shown.id, self.focus)
+            inside = self.focus and self.focus[0] == shown.id
+            if inside or not shown.blocks:
+                self._note(shown.id, self.focus)
             shown.alive = False
             self.layouts.remove(shown)
-            if self.focus and self.focus[0] == shown.id:
+            if inside or shown.blocks and self.focus is None:
                 self.focus = shown.focus
+            if shown.blocks:
+                # 上に開いたものが、閉じたレイアウトの中へ戻らないようにする
+                for other in self.layouts:
+                    if other.focus and other.focus[0] == shown.id:
+                        other.focus = shown.focus
         if place and not self._valid(self.focus):
             self._place(None)
 
@@ -475,7 +509,7 @@ class Player:
         dialog.closed = Signal()
         self.dialogs.append(dialog)
         dialog.focus = self._default(dialog)
-        self.pressed = self.held = None
+        self.editing = self.popup = self.pressed = self.held = None
         return dialog
 
     def _opened(self, dialog):
@@ -486,17 +520,22 @@ class Player:
     def _close_dialogs(self, closing, result=None):
         """閉じるダイアログの動作を終え、消失の後に、開いた側の続きへ進む。"""
         def leave():
-            for dialog in closing:
-                self._note(dialog.id, dialog.focus)
-            yield self._exit(*closing)
-            for dialog in closing:
-                dialog.alive = False
-                self.dialogs.remove(dialog)
-            self.changing = False
+            yield from self._leave(closing)
             if len(closing) == 1:
                 self._signal(closing[0].closed, result)
-        self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
+        self.changing = True
         self._launch(leave())
+
+    def _leave(self, closing):
+        """ダイアログを、消失の後に取り除く。"""
+        self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
+        for dialog in closing:
+            self._note(dialog.id, dialog.focus)
+        yield self._exit(*closing)
+        for dialog in closing:
+            dialog.alive = False
+            self.dialogs.remove(dialog)
+        self.changing = False
 
     def _toast(self, action):
         slot = action["slot"]
@@ -588,6 +627,12 @@ class Player:
                         back = self.history.pop()
                         self._go(back["screen"], back["layouts"], back["focus"], action.get("fade"))
                 case "OpenLayout":
+                    if self.dialogs and all(layer.id != action["layout"] for layer in self.layouts):
+                        # 先にすべてのダイアログを閉じる。開いた側の続きは終え、この並びだけを続ける
+                        process = self._current
+                        self._kill(lambda other: other.toast is not None or other is process)
+                        yield from self._leave(list(self.dialogs))
+                        process.level = None
                     yield from self._open_layout(action["layout"])
                 case "CloseLayout":
                     wanted = action["layout"] or shown.id
@@ -603,6 +648,8 @@ class Player:
                         result = yield from self._opened(self._open_common(action))
                         yield from self._run(shown, id, action["results"].get(result, ()), choices)
                 case "CloseDialog":
+                    if not shown.alive:
+                        raise _End
                     self._kill(lambda process: process.level is not shown)
                     self._close_dialogs([shown], action["result"])
                     raise _End
@@ -661,9 +708,10 @@ class Player:
         return "Accepted" if found else "Unused"
 
     def _run_timers(self):
-        """手前にダイアログがある間は、タイマーを止める。"""
+        """操作が届かないシーンのタイマーを止める。"""
+        scope = self.scope()
         for shown in self.base() + self.dialogs:
-            active = shown.phase == "Shown" and not self.ended and (shown is self.top or not self.dialogs)
+            active = shown.phase == "Shown" and not self.ended and shown in scope
             for timer in shown.timers:
                 if active and timer["started"] is None and timer["left"] is not None:
                     timer["started"], timer["token"] = self.now, timer["token"] + 1
@@ -706,7 +754,7 @@ class Player:
         return focus and next((spot for spot in found if spot.scene == focus[0] and spot.key == focus[1].partition("#")[0]), None)
 
     def _valid(self, focus):
-        return self._spot(self._spots(self.base()), focus) is not None
+        return self._spot(self._spots(self.front()), focus) is not None
 
     def _inside(self, spot):
         """部品に移ったときの位置。リストでは、前にいた項目か、最初の項目とする。"""
@@ -723,14 +771,21 @@ class Player:
             self.memory[scene] = focus
 
     def _remember(self):
+        # 奥への入力を止めるレイアウトの中なら、スクリーンの位置は、開く前の位置とする
+        focus = self.focus
+        if focus is None and self.blocker():
+            focus = self.blocker().focus
+        while focus and (layer := next((layer for layer in self.layouts if layer.blocks and layer.id == focus[0]), None)):
+            self._note(layer.id, focus)
+            focus = layer.focus
         if self.screen:
-            self._note(self.screen.id, self.focus)
+            self._note(self.screen.id, focus)
         for dialog in self.dialogs:
             self._note(dialog.id, dialog.focus)
 
     def _default(self, shown, focus=None):
         """表示が始まったときの位置。"""
-        scenes = self.base() if shown is self.screen else [shown]
+        scenes = self.front() if shown is self.screen else [shown]
         found, setting = self._spots(scenes), shown.document.data["focus"]
         if setting["remember"]:
             before = focus or self.memory.get(shown.id)
@@ -740,8 +795,13 @@ class Player:
         return self._inside(spot or focusing.first(found))
 
     def _place(self, focus):
-        base = self.base()
-        self.focus = self._default(self.screen or base[-1], focus) if base else None
+        base, blocker = self.base(), self.blocker()
+        if blocker is None:
+            self.focus = self._default(self.screen or base[-1], focus) if base else None
+        elif not (focus and focus[0] != blocker.id and self._valid(focus)):
+            self.focus = self._default(blocker, focus) or (self.focus if self._valid(self.focus) else self._inside(focusing.first(self._spots(self.front()))))
+        else:
+            self.focus = focus
 
     def _scene(self, id):
         return next(shown for shown in self.scenes()[::-1] if shown.id == id)
@@ -948,7 +1008,7 @@ class Player:
         for shown in self.scope()[::-1]:
             for node in list(self.stage(shown).walk())[::-1]:
                 kind = node.element["type"]
-                solid = kind in ("Panel", "ScrollArea") and (shown.common or node.look["image"] or not node.look["background"].startswith("#00"))
+                solid = focusing.solid(node) or shown.common and kind in ("Panel", "ScrollArea")
                 if (kind not in OPERABLE and not solid) or focusing.in_list(node) or not self._holds(node, point):
                     continue
                 key = node.key

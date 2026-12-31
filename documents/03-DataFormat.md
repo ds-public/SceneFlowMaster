@@ -188,6 +188,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | Layout | `order` | 0 | 重なる順。整数 |
 | Layout | `group` | `null` | 1 つだけを表示するグループの名前 |
 | Layout | `focusable` | `true` | カーソルの移動の範囲に含めるか |
+| Layout | `blocksInput` | `false` | 表示中、奥のシーンへの入力を止めるか |
 | Dialog | `backdrop` | `#80000000` | 背後を覆う色 |
 | Dialog | `results` | `[]` | `{ "id", "name" }` の配列。`name` は「はい」などの名前 |
 | Dialog | `cancelResult` | `null` | キャンセルの入力で閉じるときの結果 |

@@ -7,17 +7,20 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt
+from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox
 
 from scene_flow_master.adapters import settings
+from scene_flow_master.application import composing
 from scene_flow_master.gui import theme, tips
 from scene_flow_master.gui.anchor_picker import SIDE
 from scene_flow_master.gui.part_icons import DRAW, part_icon
-from scene_flow_master.gui.scene_canvas import BAR, MARGIN
+from scene_flow_master.gui.scene_canvas import BAR, MARGIN, MIME, palette_data
 from scene_flow_master.gui.scene_names import PARTS
 from scene_flow_master.gui.scene_tree import part_tip, part_words
+from scene_flow_master.gui.window import Window
 from gui_sample import Clock
 from test_scene_page import board, hand, shop, window  # noqa: F401
 
@@ -300,3 +303,178 @@ def test_tight_inspector(shop):
     assert fields["pivot"].y() - fields["anchorY"].y() <= 29
     made = next(iter(fields["anchor"].buttons.values()))
     assert (made.width(), made.height()) == (SIDE + 10, SIDE + 8)
+
+
+# ---- 「UI」からヒエラルキーへのドラッグ
+
+def drop_row(page, kind, id=None, share=0.5):
+    """一覧から、ヒエラルキーの行へドラッグする。id を省くと、何もない所に放す。"""
+    tree, port = page.tree, page.tree.viewport()
+    box = tree.visualItemRect(tree.rows[id]) if id else None
+    spot = QPoint(box.left() + 60, round(box.top() + share * box.height())) if id else QPoint(60, port.height() - 3)
+    before, data = set(composing.names(page.document)), QMimeData()
+    data.setData(MIME, palette_data(kind))
+    for made in (QDragEnterEvent, QDragMoveEvent):
+        event = made(spot, Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton, NOTHING)
+        QApplication.sendEvent(port, event)
+        assert event.isAccepted()
+    QApplication.sendEvent(port, QDropEvent(QPointF(spot), Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton, NOTHING))
+    assert tree.dragDropMode() == tree.DragDropMode.InternalMove
+    return next(iter(set(composing.names(page.document)) - before), None)
+
+
+def test_drop_into_tree(shop):
+    page = shop.open("Shop")
+
+    def rect(id):
+        found = shop.element(id)["rect"]
+        return [[float(value) for value in found[name]] for name in ("anchorMin", "anchorMax", "pivot", "position")]
+    # 行の中央では、子の最後。親のピボットの位置に置く
+    made = drop_row(page, "Label", "Head")
+    assert composing.place(page.document, made) == ("Head", 2) and page.canvas.chosen == [made]
+    pivot = [float(value) for value in shop.element("Head")["rect"]["pivot"]]
+    assert rect(made) == [pivot, pivot, pivot, [0, 0]]
+    assert page.apply([composing.set_element(page.document, "Head", rect=dict(pivot=[1, 0]))], "")
+    made = drop_row(page, "Button", "Head")
+    assert rect(made) == [[1, 0], [1, 0], [1, 0], [0, 0]]
+    parent, child = page.canvas.node("Head"), page.canvas.node(made)
+    box, inner = (composing.layout.bounds(node.matrix, node.size) for node in (parent, child))
+    assert (inner[2], inner[1]) == (box[2], box[1])
+    # 行の間では、その順に入る
+    made = drop_row(page, "Label", "Money", 0.1)
+    assert composing.place(page.document, made) == ("Head", 1)
+    # 何もない所では、シーンの中央
+    made = drop_row(page, "Panel")
+    parent, index = composing.place(page.document, made)
+    assert parent is None and index == len(page.document.data["elements"]) - 1 and rect(made) == [[0.5, 0.5]] * 3 + [[0, 0]]
+    shop.window.undo()
+    assert made not in composing.names(page.document)
+
+
+def test_drop_into_component_tree(shop):
+    id = next(iter(shop.model.components))
+    shop.window.open_component(id)
+    page = shop.window.tabs.currentWidget()
+    made = drop_row(page, "Label")
+    assert composing.place(page.document, made)[0] == page.document.data["root"]["id"]
+
+
+# ---- 領域の大きさ
+
+def test_rooms_are_kept(shop):
+    page = shop.open("Title")
+    QApplication.processEvents()
+
+    def pull(split, number, way):
+        handle = split.handle(number)
+        spot = handle.rect().center()
+        QTest.mousePress(handle, Qt.MouseButton.LeftButton, NOTHING, spot)
+        QTest.mouseMove(handle, spot + way)
+        QTest.mouseRelease(handle, Qt.MouseButton.LeftButton, NOTHING, spot + way)
+
+    def sizes(page):
+        QApplication.processEvents()
+        return [page.whole_split.sizes()[0], page.whole_split.sizes()[2], page.middle_split.sizes()[1], page.shelves.sizes()[0]]
+    first = sizes(page)
+    pull(page.whole_split, 1, QPoint(60, 0))
+    pull(page.whole_split, 2, QPoint(-40, 0))
+    pull(page.middle_split, 1, QPoint(0, -50))
+    pull(page.shelves, 1, QPoint(0, 80))
+    changed = sizes(page)
+    assert all(abs(new - old - more) <= 2 for new, old, more in zip(changed, first, (60, 40, 50, 80))), (first, changed)
+    # ほかのタブも同じ大きさで開く
+    other = shop.open("Shop")
+    assert all(abs(new - old) <= 2 for new, old in zip(sizes(other), changed)), (sizes(other), changed)
+    # 畳んで開いても、戻る
+    other.side_box.button.click()
+    other.side_box.button.click()
+    other.below.button.click()
+    other.below.button.click()
+    assert all(abs(new - old) <= 2 for new, old in zip(sizes(other), changed)), (sizes(other), changed)
+    # 保存を待つ前にウィンドウを閉じても残り、次に起動したときに戻る
+    pull(other.whole_split, 1, QPoint(30, 0))
+    root, size = shop.window.project.root, shop.window.size()
+    shop.window.close()
+    assert abs(settings.rooms("sceneWhole", [0, 0, 0])[0] - changed[0] - 30) <= 2
+    again = Window()
+    again.resize(size)
+    again.show()
+    again.open_project(root)
+    found = sizes(again.open_scene("Title"))
+    again.close()
+    assert abs(found[0] - changed[0] - 30) <= 2 and all(abs(new - old) <= 2 for new, old in zip(found[1:], changed[1:])), (found, changed)
+    # 使えない値は、最初の大きさとする
+    for wrong in ("a", [1, 2], [1, -1, 2], [0, 0, 0], [1, 2.5, 3], None):
+        settings.save(rooms=dict(sceneWhole=wrong))
+        assert settings.rooms("sceneWhole", (210, 700, 360)) == [210, 700, 360]
+
+
+def test_every_page_keeps_rooms(shop):
+    window, root = shop.window, shop.window.project.root
+
+    def show(window, name):
+        """その画面を開き、(分割, 境の番号, 動かす量) を返す。"""
+        across, down = QPoint(40, 0), QPoint(0, -40)
+        if name == "preview":
+            window.play("Title")
+            QApplication.processEvents()
+            return [(window.preview.split, 1, QPoint(-40, 0))]
+        page = dict(flow=window.flow, assets=window.assets, styles=window.styles, common=window.common).get(name)
+        if page is None:
+            page = (window.open_toast if name == "toast" else window.open_common_dialog)() or window.tabs.currentWidget()
+        window.tabs.setCurrentWidget(page)
+        if name == "styles":
+            page.select(None, "Pop")
+        QApplication.processEvents()
+        return dict(flow=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across), (page.middle_split, 1, down), (page.list_split, 1, down)],
+                    assets=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across)],
+                    styles=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across), (page.list_split, 1, down), (page.motion, 1, down)],
+                    common=lambda: [(page.whole_split, 1, across)],
+                    toast=lambda: [(page.whole_split, 1, across), (page.right_split, 1, down)], dialog=lambda: [(page.whole_split, 1, across), (page.right_split, 1, down)])[name]()
+    window.edit([dict(op="SetTweenPreset", id="Pop", values=dict(tweens=dict(enter=[composing.new_tween("opacity")], exit=[])))], "")
+    assert window.save() is not False and not window.session.dirty
+    window.resize(1600, 1000)
+    kept = {}
+    for name in ("flow", "assets", "styles", "common", "toast", "preview"):
+        places = show(window, name)
+        before = [split.sizes() for split, *_ in places]
+        for split, number, way in places:
+            handle = split.handle(number)
+            spot = handle.rect().center()
+            QTest.mousePress(handle, Qt.MouseButton.LeftButton, NOTHING, spot)
+            QTest.mouseMove(handle, spot + way)
+            QTest.mouseRelease(handle, Qt.MouseButton.LeftButton, NOTHING, spot + way)
+        QApplication.processEvents()
+        kept[name] = [split.sizes() for split, *_ in places]
+        assert all(old != new for old, new in zip(before, kept[name])), (name, before)
+    # トーストで変えた大きさは、汎用ダイアログでも使う
+    kept["dialog"] = kept["toast"]
+    window.close()
+    again = Window()
+    again.resize(1600, 1000)
+    again.show()
+    again.open_project(root)
+    for name, wanted in kept.items():
+        found = [split.sizes() for split, *_ in show(again, name)]
+        assert all(abs(a - b) <= 2 for one, two in zip(found, wanted) for a, b in zip(one, two)), (name, found, wanted)
+    # ウィンドウの大きさを変えても、主な領域のほかは保つ
+    again.tabs.setCurrentWidget(again.flow)
+    again.resize(1300, 800)
+    QApplication.processEvents()
+    left, _, right = again.flow.whole_split.sizes()
+    assert abs(left - kept["flow"][0][0]) <= 2 and abs(right - kept["flow"][0][2]) <= 2
+    # 畳んだまま起動しても、開くと、畳む前の大きさに戻る
+    again.flow.side_button.click()
+    again.flow.problems.title.click()
+    again.close()
+    last = Window()
+    last.resize(1600, 1000)
+    last.show()
+    last.open_project(root)
+    QApplication.processEvents()
+    assert last.flow.whole_split.sizes()[2] == 16 and last.flow.problems.height() < 50
+    last.flow.side_button.click()
+    last.flow.problems.title.click()
+    QApplication.processEvents()
+    assert abs(last.flow.whole_split.sizes()[2] - kept["flow"][0][2]) <= 2 and abs(last.flow.middle_split.sizes()[1] - kept["flow"][2][1]) <= 2
+    last.close()

@@ -671,6 +671,21 @@ def test_play_and_presets(shop):
 
 # ---- 検証、保存、AI の作業
 
+def test_blocks_input_setting(shop):
+    """レイアウトの設定欄で、奥への入力を止める。カーソルの移動先から、奥のスクリーンを除く。"""
+    page = shop.open("Footer")
+    page.canvas.choose([])
+    check, _ = page.setting_panel.fields["blocksInput"]
+    assert check.isVisible() and check.text() == "奥の入力をブロックする" and not check.isChecked()
+    screens = lambda: [scene.id for scene in page.linkable() if scene.kind == "Screen"]
+    before = screens()
+    check.click()
+    assert page.document.data["blocksInput"] is True and before and screens() == []
+    assert "Screen" not in [stage.document.kind for stage in page.canvas.easel.focus_stages()]
+    shop.window.undo()
+    assert page.document.data["blocksInput"] is False and screens() == before
+
+
 def test_problems_in_page(shop):
     page = shop.open("Title")
     shop.window.check_problems()
