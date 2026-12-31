@@ -32,7 +32,7 @@ class PressDialog(Dialog):
 
     def __init__(self, parent, pad=None):
         super().__init__(parent)
-        self.setWindowTitle("押して加える")
+        self.setWindowTitle("押して追加")
         self.setMinimumWidth(380)
         self.answer, self.pad = None, pad or Gamepad()
         # 開いたときに押していたボタンは、離すまで数えない
@@ -124,7 +124,7 @@ class InputPanel(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(self.pick)
         column.addWidget(self.table, 1)
-        column.addWidget(button("入力を加える", "このプロジェクトだけの、新しい入力を加えます", self.add))
+        column.addWidget(button("入力を追加", "このプロジェクトだけの、新しい入力を追加します", self.add))
         self.title = head("")
         column.addWidget(self.title)
         self.form = Form()
@@ -134,18 +134,18 @@ class InputPanel(QWidget):
             chips = self.chips[group] = Chips(group, self.remove)
             menu = self.menus[group] = QMenu(self)
             menu.aboutToShow.connect(lambda group=group: self.fill(group))
-            choose = QPushButton("一覧から加える", toolTip=tip)
+            choose = QPushButton("一覧から追加", toolTip=tip)
             choose.setMenu(menu)
             self.form.lines.addRow(title, chips)
             self.form.lines.addRow("", choose)
         column.addWidget(self.form)
-        self.press_button = button("キーを押して加える…", "割り当てたいキーか、ゲームパッドのボタンを、実際に押して加えます", self.press)
+        self.press_button = button("キーを押して追加…", "割り当てたいキーか、ゲームパッドのボタンを、実際に押して追加します", self.press)
         column.addWidget(self.press_button)
         self.notice = plain(objectName="warning")
         column.addWidget(self.notice)
         self.first_button = button("既定に戻す", "この入力の名前と割り当てを、最初の内容に戻します", self.restore)
         self.rename_button = button("ID を変える", "ID を変え、参照している箇所もすべて直します", self.rename)
-        self.delete_button = button("消す", "この入力を消します。使っていると、消せません", self.delete)
+        self.delete_button = button("削除", "この入力を削除します。使っていると、削除できません", self.delete)
         self.places_button = button("使っている場所…", "この入力を使っている場所の一覧を示します", lambda: show_places(desk.host, "input", self.id))
         column.addWidget(line(self.first_button, self.rename_button, self.delete_button, self.places_button))
 
@@ -215,12 +215,12 @@ class InputPanel(QWidget):
                 room = rooms.get(title) or rooms.setdefault(title, menu.addMenu(title))
             entry = room.addAction(label_of(group, name))
             entry.setEnabled(name not in item[group])
-            entry.setToolTip("この入力に加えます" if entry.isEnabled() else "すでに割り当てています")
+            entry.setToolTip("この入力に追加します" if entry.isEnabled() else "すでに割り当てています")
             entry.triggered.connect(lambda _, name=name: self.give(group, name))
 
     def give(self, group, name):
         if name not in self.inputs[self.id][group]:
-            self.set("入力の割り当てを加える", **{group: [*self.inputs[self.id][group], name]})
+            self.set("入力の割り当てを追加する", **{group: [*self.inputs[self.id][group], name]})
 
     def remove(self, group, name):
         self.set("入力の割り当てを外す", **{group: [item for item in self.inputs[self.id][group] if item != name]})
@@ -237,10 +237,10 @@ class InputPanel(QWidget):
         number = 1
         while f"Input{number}" in self.inputs:
             number += 1
-        dialog = NameDialog(self, "入力を加える", "入力", f"Input{number}", self.inputs)
+        dialog = NameDialog(self, "入力を追加", "入力", f"Input{number}", self.inputs)
         if self.desk.run(dialog):
             id = dialog.result_id
-            if self.desk.apply([dict(op="SetInput", id=id, values={})], f"入力 {id} を加える"):
+            if self.desk.apply([dict(op="SetInput", id=id, values={})], f"入力 {id} を追加する"):
                 self.select(id)
 
     def rename(self):
@@ -248,4 +248,4 @@ class InputPanel(QWidget):
             self.select(id)
 
     def delete(self):
-        self.desk.apply([dict(op="DeleteInput", id=self.id)], f"入力 {self.id} を消す")
+        self.desk.apply([dict(op="DeleteInput", id=self.id)], f"入力 {self.id} を削除する")

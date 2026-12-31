@@ -295,7 +295,7 @@ class ElementPanel(QWidget):
         self.fields |= dict(keep=keep, with_pivot=both)
         self.section.form.lines.addRow(line(keep, both))
         for axis, (letter, label, start, end) in enumerate((("X", "アンカー(X)", "左", "右"), ("Y", "アンカー(Y)", "下", "上"))):
-            self.add(f"anchor{letter}", label, Several((f"{letter}Min", f"{letter}Max"), [0, 0], lambda values, axis=axis: self.set_range(axis, values), 0, 1, 0.5, tips=(
+            self.add(f"anchor{letter}", label, Several(("Min", "Max"), [0, 0], lambda values, axis=axis: self.set_range(axis, values), 0, 1, 0.5, tips=(
                 f"アンカーの範囲の{start}端です。親の{start}端を 0、{end}端を 1 とします", f"アンカーの範囲の{end}端です。親の{start}端を 0、{end}端を 1 とします")),
                 lambda element, axis=axis: (element["rect"]["anchorMin"][axis], element["rect"]["anchorMax"][axis]))
         self.add("pivot", "ピボット", Several(("X", "Y"), [0, 0], lambda values: self.set_anchor("ピボットを変える", pivot=values), -100, 100, 0.5, "部品の左下を 0、右上を 1 とする、位置と回転の中心です"),
@@ -459,7 +459,7 @@ class ElementPanel(QWidget):
         self.fields["options"] = table
         self.section.form.lines.addRow(QLabel("選択肢"))
         self.section.form.lines.addRow(table)
-        self.section.form.lines.addRow(line(button("加える", "選択肢を、最後に加えます", self.add_option), button("消す", "選んだ選択肢を消します", self.remove_option),
+        self.section.form.lines.addRow(line(button("追加", "選択肢を、最後に追加します", self.add_option), button("削除", "選んだ選択肢を削除します", self.remove_option),
                                             button("上へ", "選んだ選択肢を、1 つ前にします", lambda: self.shift_options(-1)), button("下へ", "選んだ選択肢を、1 つ後にします", lambda: self.shift_options(1))))
         self.loaders.append(lambda element: table.load([(item["id"], item["text"]) for item in element["options"]]))
 
@@ -484,13 +484,13 @@ class ElementPanel(QWidget):
     def add_option(self):
         items = self.options
         items.append(dict(id=flowing.counted("Option", [item["id"] for item in items]), text=f"選択肢 {len(items) + 1}"))
-        self.set_options(items, "選択肢を加える")
+        self.set_options(items, "選択肢を追加する")
 
     def remove_option(self):
         row, items = self.fields["options"].currentRow(), self.options
         if 0 <= row < len(items):
             gone = items.pop(row)["id"]
-            self.set_options(items, "選択肢を消す", **(dict(selected=None) if self.element["selected"] == gone else {}))
+            self.set_options(items, "選択肢を削除する", **(dict(selected=None) if self.element["selected"] == gone else {}))
 
     def shift_options(self, step):
         table = self.fields["options"]
@@ -507,7 +507,7 @@ class ElementPanel(QWidget):
         self.fields["sampleItems"], self.sample_names = table, names
         self.section.form.lines.addRow(QLabel("見本の項目"))
         self.section.form.lines.addRow(table)
-        self.section.form.lines.addRow(line(button("加える", "選んだ項目の内容を写して、最後に加えます", self.add_sample), button("消す", "選んだ項目を消します", self.remove_sample),
+        self.section.form.lines.addRow(line(button("追加", "選んだ項目の内容を写して、最後に追加します", self.add_sample), button("削除", "選んだ項目を削除します", self.remove_sample),
                                             button("上へ", "選んだ項目を、1 つ前にします", lambda: self.shift_samples(-1)), button("下へ", "選んだ項目を、1 つ後にします", lambda: self.shift_samples(1))))
 
         def load(element):
@@ -545,14 +545,14 @@ class ElementPanel(QWidget):
     def add_sample(self):
         items, row = self.samples, self.fields["sampleItems"].currentRow()
         items.append(copy.deepcopy(items[row]) if 0 <= row < len(items) else {})
-        if self.set_samples(items, "見本の項目を加える"):
+        if self.set_samples(items, "見本の項目を追加する"):
             self.fields["sampleItems"].setCurrentCell(len(items) - 1, 0)
 
     def remove_sample(self):
         items, row = self.samples, self.fields["sampleItems"].currentRow()
         if 0 <= row < len(items):
             del items[row]
-            self.set_samples(items, "見本の項目を消す")
+            self.set_samples(items, "見本の項目を削除する")
 
     def shift_samples(self, step):
         row = self.fields["sampleItems"].currentRow()
@@ -634,7 +634,7 @@ class ElementPanel(QWidget):
     def switch_data(self, on):
         kind = self.element["type"]
         first = dict(ListView="List", Image="Image", CheckBox="Boolean", Slider="Number", ProgressBar="Number").get(kind, "Text")
-        return self.set("ランタイムの情報を加える" if on else "ランタイムの情報をやめる", data=dict(key=self.id, valueType=first) if on else None)
+        return self.set("ランタイムの情報を追加する" if on else "ランタイムの情報をやめる", data=dict(key=self.id, valueType=first) if on else None)
 
     def set_type(self, kind):
         return self.set("情報の型を変える", data=dict(valueType=kind, sample=None))
@@ -650,7 +650,7 @@ class ElementPanel(QWidget):
         self.starts.itemClicked.connect(self.pick_start)
         self.starts.itemActivated.connect(self.pick_start)
         lines.addRow(self.starts)
-        self.start_button = QPushButton("操作を加える", toolTip="この部品の操作に、動作の並びを加えます")
+        self.start_button = QPushButton("操作を追加", toolTip="この部品の操作に、動作の並びを追加します")
         self.start_menu = QMenu(self.start_button)
         self.start_menu.aboutToShow.connect(self.fill_starts)
         self.start_button.setMenu(self.start_menu)
@@ -693,13 +693,13 @@ class ElementPanel(QWidget):
             entry.setToolTip(EVENT_TIPS.get(event, OWN_EVENT))
             entry.triggered.connect(lambda _, event=event: self.add_start(event))
         if self.start_menu.isEmpty():
-            self.start_menu.addAction("加えられる操作がありません").setEnabled(False)
+            self.start_menu.addAction("追加できる操作がありません").setEnabled(False)
         attach(self.start_menu)
 
     def add_start(self, event):
         items, _ = flowing.add_start(self.desk.project, self.document.id, self.id, event)
         self.trigger = event, None
-        self.desk.apply(items, "操作を加える")
+        self.desk.apply(items, "操作を追加する")
 
     # ---- カーソルの移動
 

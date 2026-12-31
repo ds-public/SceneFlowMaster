@@ -67,7 +67,7 @@ class ManyPanel(QWidget):
             form.add("enabled", "", Check("有効にする", bool(shared("enabled")), lambda on: self.set("enabled", on), "選んだすべての部品の、有効かどうかを変えます"))
             form.add("style", "スタイル", Choice(choices(self.desk.project.model, "style", "なし"), shared("style"), lambda value: self.set("style", value), "選んだすべての部品のスタイルを変えます"))
         column.addWidget(form)
-        column.addWidget(line(button("複製", "選んだ部品を複製します  Ctrl+D", self.desk.duplicate), button("消す", "選んだ部品を消します  Delete", self.desk.delete)))
+        column.addWidget(line(button("複製", "選んだ部品を複製します  Ctrl+D", self.desk.duplicate), button("削除", "選んだ部品を削除します  Delete", self.desk.delete)))
         column.addStretch(1)
         self.column.replaceWidget(old, self.body)
         self.body.show()
@@ -185,7 +185,7 @@ class ComponentPanel(QWidget):
         column.addWidget(self.form)
         column.addWidget(line(button("ID を変える", "ID を変え、使っている箇所もすべて直します", lambda: self.desk.rename_component(self.desk.document.id)),
                               button("複製", "同じ内容の、新しい部品を作ります", lambda: self.desk.duplicate_component(self.desk.document.id)),
-                              button("消す", "この部品を消します。使われていると、消せません", lambda: self.desk.delete_component(self.desk.document.id))))
+                              button("削除", "この部品を削除します。使われていると、削除できません", lambda: self.desk.delete_component(self.desk.document.id))))
         column.addWidget(head("公開する項目と操作"))
         column.addWidget(plain("置いた側から変えられる項目と、受け取れる操作です。公開していないものは、置いた側で変えられません。", objectName="weak"))
         self.list = QListWidget(toolTip="押すと、下で内容を変えられます")

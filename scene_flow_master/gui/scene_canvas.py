@@ -242,8 +242,9 @@ class SceneCanvas(QWidget):
         shown = [node for node in self.easel.stage.walk() if node.direct and self.visible(node) and composing.contains(node, point)]
         return shown[::-1]
 
-    @staticmethod
-    def visible(node):
+    def visible(self, node):
+        if composing.veiled(node, self.easel.veiled):
+            return False
         while node is not None:
             if not node.element["visible"]:
                 return False
@@ -356,7 +357,7 @@ class SceneCanvas(QWidget):
             # 動かさずに放したら、押したところの部品を選び直す
             boxes = [layout.bounds(found.matrix, found.size) for found in nodes]
             box = min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes), max(box[3] for box in boxes)
-            self.drag = drag | dict(kind="move", nodes=nodes, box=box, lines=composing.lines(self.easel.stage, nodes), pick=node.element["id"])
+            self.drag = drag | dict(kind="move", nodes=nodes, box=box, lines=composing.lines(self.easel.stage, nodes, self.easel.veiled), pick=node.element["id"])
         else:
             self.drag = drag | dict(kind="band", more=[], now=spot, pick=node and node.element["id"])
 
@@ -436,7 +437,7 @@ class SceneCanvas(QWidget):
         node, side = drag["node"], drag["side"]
         stage = self.easel.stage
         if layout.plain(node.matrix) and not (keep and all(side)):
-            spots = drag.setdefault("lines", ([], []) if node.arranged else composing.lines(stage, [node]))
+            spots = drag.setdefault("lines", ([], []) if node.arranged else composing.lines(stage, [node], self.easel.veiled))
             ends = [() if way == 0 else (2,) if way > 0 else (0,) for way in side]
             (dx, dy), self.hits = composing.snapped(layout.bounds(node.matrix, node.size), (dx, dy), ([], []) if free else spots, grid, reach, ends)
         rects = composing.resized(stage, node, side, dx, dy, keep)
@@ -581,7 +582,7 @@ class SceneCanvas(QWidget):
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event):
-        self.over = composing.holder_at(self.easel.stage, self.to_scene(event.position()))
+        self.over = composing.holder_at(self.easel.stage, self.to_scene(event.position()), self.easel.veiled)
         event.acceptProposedAction()
         self.update()
 

@@ -211,11 +211,11 @@ def test_filter_marks_and_delete(hand, window, tmp_path):
     page.kind_box.activated.emit(0)
     assert shown() == ["Decide"] and page.chosen == []
     page.select("Decide")
-    hand.click(page.form, "消す")
+    hand.click(page.form, "削除")
     assert "参照" in window.asked[-1][1] and "Decide" in hand.model.assets.data["assets"]
     page.select("Free", "Free2")
     window.replies[:] = [0]
-    hand.click(page.form, "消す")
+    hand.click(page.form, "削除")
     assert not {"Free", "Free2"} & set(hand.model.assets.data["assets"])
 
 

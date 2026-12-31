@@ -138,13 +138,13 @@ class Hand:
                 dialog.item.setCurrentText(component)
         self.answers.append(answer)
         self.page.select(scene)
-        self.click(self.page.inspector.scene_panel, "部品を加える")
+        self.click(self.page.inspector.scene_panel, "部品を追加")
 
     def results(self, scene, items, cancel):
         self.page.select(scene)
         panel = self.page.inspector.scene_panel
         for row, item in enumerate(items):
-            # 「加える」は、結果の欄の下にある
+            # 「追加」は、結果の欄の下にある
             panel.add_result()
             panel.results.item(row, 0).setText(item["id"])
             panel.results.item(row, 1).setText(item.get("name", ""))
@@ -224,7 +224,7 @@ class Hand:
         if item.get("title"):
             self.fill(editor.form, title=True)
         while len(editor.value(editor.path)["buttons"]) < len(item["buttons"]):
-            self.click(editor, "ボタンを加える")
+            self.click(editor, "ボタンを追加")
         values = {f"{part}.{name}": value for part in ("title", "message") for name, value in (item.get(part) or {}).items()}
         values |= {f"button.{index}" + ("" if name == "text" else f".{name}"): value for index, button in enumerate(item["buttons"]) for name, value in button.items()}
         return values | {name: item[name] for name in ("buttonAlign", "initialButton", "cancelButton", "closeOnBackdrop", "backdrop") if name in item}

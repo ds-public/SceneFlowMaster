@@ -133,7 +133,7 @@ class CommonPage(SettingDesk):
 
     def build_font(self):
         fonts = choices(self.model, "asset:Font")
-        self.add("font.asset", "フォント", Choice(fonts, None, self.set_font, "フォントを指定していない、すべての文に使います。「素材」で加えられます"))
+        self.add("font.asset", "フォント", Choice(fonts, None, self.set_font, "フォントを指定していない、すべての文に使います。「素材」で追加できます"))
         self.add("font.size", "文字の大きさ", Real(1, 1000, 12, self.set_font_size, 1, "大きさを指定していない、すべての文に使います。ビットマップ系では、基準の整数倍にします"))
 
     def set_font(self, asset):

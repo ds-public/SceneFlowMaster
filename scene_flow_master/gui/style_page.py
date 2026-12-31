@@ -178,9 +178,9 @@ class StylePage(Desk):
         found.currentItemChanged.connect(lambda *_: pick())
         found.itemClicked.connect(lambda *_: pick())
         column.addWidget(found, 1)
-        column.addWidget(line(button("加える", f"新しい{title}を作ります", add), button("複製", f"選んだ{title}と同じ内容の、新しいものを作ります", duplicate)))
+        column.addWidget(line(button("追加", f"新しい{title}を作ります", add), button("複製", f"選んだ{title}と同じ内容の、新しいものを作ります", duplicate)))
         column.addWidget(line(button("ID を変える", "ID を変え、参照している箇所もすべて直します", rename),
-                              button("消す", f"選んだ{title}を消します。使っていると、消せません" if title == "スタイル" else f"選んだ{title}を消します。当てはめたシーンは変わりません", delete)))
+                              button("削除", f"選んだ{title}を削除します。使っていると、削除できません" if title == "スタイル" else f"選んだ{title}を削除します。当てはめたシーンは変わりません", delete)))
         parent.addWidget(box)
         return found
 
@@ -410,8 +410,8 @@ class StylePage(Desk):
         return dialog.result_id if self.run(dialog) else None
 
     def add_style(self):
-        if id := self.ask_id("スタイルを加える", "スタイル", "Style", self.styles):
-            if self.apply([dict(op="SetStyle", id=id, values=FIRST)], f"スタイル {id} を加える"):
+        if id := self.ask_id("スタイルを追加", "スタイル", "Style", self.styles):
+            if self.apply([dict(op="SetStyle", id=id, values=FIRST)], f"スタイル {id} を追加する"):
                 self.select(id)
 
     def duplicate_style(self):
@@ -425,7 +425,7 @@ class StylePage(Desk):
 
     def delete_style(self):
         if self.style:
-            self.apply([dict(op="DeleteStyle", id=self.style)], f"スタイル {self.style} を消す")
+            self.apply([dict(op="DeleteStyle", id=self.style)], f"スタイル {self.style} を削除する")
 
     def add_preset(self):
         if id := self.ask_id("Tween を登録する", "登録した Tween", "Tween", self.presets):
@@ -445,4 +445,4 @@ class StylePage(Desk):
 
     def delete_preset(self):
         if self.preset:
-            self.apply([dict(op="DeleteTweenPreset", id=self.preset)], f"Tween {self.preset} を消す")
+            self.apply([dict(op="DeleteTweenPreset", id=self.preset)], f"Tween {self.preset} を削除する")

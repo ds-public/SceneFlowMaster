@@ -168,7 +168,7 @@ def turned(stage, node, start, now, step=0):
 # ---- 吸い付け
 
 
-def lines(stage, nodes):
+def lines(stage, nodes, hidden=()):
     """吸い付ける先の線。(横の位置の一覧, 縦の位置の一覧)。動かすものの兄弟と親の、端と中央とする。"""
     moving, across, down = set(nodes), set(), set()
 
@@ -180,7 +180,7 @@ def lines(stage, nodes):
         matrix, area = space(stage, node)
         add(layout.bounds(matrix, area))
         for other in siblings:
-            if other not in moving and other.element["visible"]:
+            if other not in moving and other.element["visible"] and not veiled(other, hidden):
                 add(layout.bounds(other.matrix, other.size))
     return sorted(across), sorted(down)
 
@@ -264,11 +264,20 @@ def kinds(model, document):
     return model.schemas[document.kind]["$defs"]["Element"]["x-names"]
 
 
-def holder_at(stage, point):
-    """点の上にある、最も手前の、子を置ける部品。なければ None。"""
+def veiled(node, hidden):
+    """部品か、その親が、編集の間だけ隠したもの（hidden の ID）か。"""
+    while node is not None:
+        if node.element["id"] in hidden and node.direct:
+            return True
+        node = node.parent
+    return False
+
+
+def holder_at(stage, point, hidden=()):
+    """点の上にある、最も手前の、子を置ける部品。なければ None。hidden は、編集の間だけ隠した部品の ID。"""
     found = None
     for node in stage.walk():
-        if node.direct and node.element["type"] in HOLDERS and node.element["visible"] and contains(node, point) and not locked(stage, node):
+        if node.direct and node.element["type"] in HOLDERS and node.element["visible"] and contains(node, point) and not locked(stage, node) and not veiled(node, hidden):
             found = node
     return found or (stage.nodes[0] if stage.document.kind == "Component" and stage.nodes[0].element["type"] in HOLDERS else None)
 

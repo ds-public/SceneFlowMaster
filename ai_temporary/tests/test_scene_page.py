@@ -288,7 +288,7 @@ def test_anchor_numbers(shop):
     page.canvas.choose(["Logo"])
     panel = page.element_panel
     marks = lambda name: [label.text() for label in panel.fields[name].findChildren(QLabel)]
-    assert marks("anchorX") == ["XMin", "XMax"] and marks("anchorY") == ["YMin", "YMax"]
+    assert marks("anchorX") == marks("anchorY") == ["Min", "Max"]
     # 倍率は、見た目の倍率と同じ名前のため、欄の並びから探す
     lines = panel.fields["rotation"].parentWidget().layout()
     after = lines.itemAt(lines.getWidgetPosition(panel.fields["rotation"])[0] + 1, QFormLayout.ItemRole.FieldRole).widget()
@@ -536,12 +536,17 @@ def test_play_and_presets(shop):
     clock = Clock()
     panel.clock = clock
     still = page.canvas.front.frame.copy()
-    shop.click(panel, "再生")
+    shop.click(panel, "▶ 再生")
     panel.tick()
-    assert page.canvas.front.frame != still
+    assert page.canvas.front.frame != still and panel.play_button.text() == "一時停止"
+    # 終わりの姿を少し見せてから、配置した姿に戻り、編集できるようになる
+    clock.now += panel.timeline.length / 1000 + 0.1
+    panel.tick()
+    assert panel.timer.isActive() and page.canvas.still and panel.timeline.now == panel.timeline.length
     clock.now += 5
     panel.tick()
-    assert not panel.timer.isActive() and page.canvas.front.frame == still and page.canvas.still
+    assert not panel.timer.isActive() and page.canvas.front.frame == still and not page.canvas.still and panel.play_button.text() == "▶ 再生"
+    shop.click(panel, "▶ 再生")
     # 編集すると、配置した姿に戻る
     page.canvas.choose(["Logo"])
     shop.answers.append(lambda dialog: (dialog.line.setText("Drop"), dialog.name.setText("落ちる")))

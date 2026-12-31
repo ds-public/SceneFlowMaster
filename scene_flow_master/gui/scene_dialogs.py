@@ -86,7 +86,7 @@ class SceneDialog(Asking):
     """新しいシーンの、種類、ID、名前、説明。"""
 
     def __init__(self, parent, project, kind, fixed=False):
-        super().__init__(parent, "シーンを加える", "加える")
+        super().__init__(parent, "シーンを追加", "追加")
         self.project = project
         self.kinds = QComboBox(toolTip="画面の種類です。後から変えられません")
         for value, label in LABELS.items():
@@ -124,7 +124,7 @@ class PartDialog(Asking):
     """動作の起点になる部品の、種類と ID と文。"""
 
     def __init__(self, parent, project, scene):
-        super().__init__(parent, "部品を加える", "加える")
+        super().__init__(parent, "部品を追加", "追加")
         self.project = project
         self.used = [element["id"] for _, element in flowing.elements(project.model.scenes[scene])]
         self.kinds = QComboBox(toolTip="部品の種類です。動作を持つ種類だけを選べます")

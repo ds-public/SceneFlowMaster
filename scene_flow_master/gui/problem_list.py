@@ -27,15 +27,17 @@ class ProblemList(QWidget):
     # 押した問題
     located = Signal(object)
 
-    def __init__(self, host):
+    def __init__(self, host, foldable=True):
         super().__init__(objectName="panel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.host = host
+        # foldable でなければ、見出しを示さず、常に開いておく
+        self.host, self.foldable = host, foldable
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 4, 8, 6)
         line = QHBoxLayout()
-        self.title = Fold("検証", settings.flow_problems(), "押すと、検証の一覧を折り畳むか、開きます")
+        self.title = Fold("検証", settings.flow_problems() or not foldable, "押すと、検証の一覧を折り畳むか、開きます")
         self.title.switched.connect(self.show_opened)
+        self.title.setVisible(foldable)
         self.errors_box = QCheckBox("エラー", checked=True, toolTip="エラーを示します。残っていると、指示書を出力できません")
         self.warnings_box = QCheckBox("警告", checked=True, toolTip="警告を示します。残っていても、指示書を出力できます")
         self.hidden_box = QCheckBox("抑制中", checked=False, toolTip="理由を書いて抑制した警告を示します")
@@ -64,7 +66,7 @@ class ProblemList(QWidget):
 
     def show_opened(self, on):
         """折り畳んだら、件数を示す見出しだけを残す。"""
-        if on != settings.flow_problems():
+        if self.foldable and on != settings.flow_problems():
             settings.save(flowProblems=on)
         for widget in (self.errors_box, self.warnings_box, self.hidden_box, self.suppress_button, self.list):
             widget.setVisible(on)

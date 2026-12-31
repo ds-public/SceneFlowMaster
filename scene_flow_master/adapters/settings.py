@@ -135,7 +135,7 @@ def flow_problems():
 
 
 def scene_shelf(name):
-    """シーン編集の左の、「UI」（Parts）と「ヒエラルキー」（Tree）を開いておくか。"""
+    """シーン編集の、「UI」（Parts）、「ヒエラルキー」（Tree）、右側（Side）、下側（Below）を開いておくか。"""
     return load().get(f"scene{name}") is not False
 
 

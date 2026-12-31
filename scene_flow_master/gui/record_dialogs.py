@@ -102,7 +102,7 @@ class AutosaveDialog(_Records):
         self.table.itemSelectionChanged.connect(self.show_buttons)
         self.column.addWidget(self.table, 1)
         self.restore_button = button("復旧する", "選んだデータを、保存していない変更として開きます。保存するまで、ファイルは変わりません", self.restore)
-        self.discard_button = button("捨てる", "選んだデータを消します。元に戻せません", self.discard)
+        self.discard_button = button("捨てる", "選んだデータを削除します。元に戻せません", self.discard)
         self.close_with(self.restore_button, self.discard_button)
         self.load()
 

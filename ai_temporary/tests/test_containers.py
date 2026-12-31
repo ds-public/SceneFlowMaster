@@ -286,8 +286,8 @@ def test_add_empty_by_menu(grouped, hand, monkeypatch):
     point = view.mapFromScene(QPointF(-600, 600))
     place = view.mapToScene(point)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, point)
-    assert entries().index("コンテナを加える") == entries().index("ダイアログを加える…") + 1
-    next(item for item in shown[-1].actions() if item.text() == "コンテナを加える").trigger()
+    assert entries().index("コンテナを追加") == entries().index("ダイアログを追加…") + 1
+    next(item for item in shown[-1].actions() if item.text() == "コンテナを追加").trigger()
     assert boxes(window)[1] == ("コンテナ", []) and view.chosen_container == 1
     x, y = window.project.model.view.data["containers"][1]["position"]
     assert abs(x - place.x()) <= 10 and abs(-y - place.y()) <= 10 and x % 20 == y % 20 == 0
@@ -303,7 +303,7 @@ def test_add_empty_by_menu(grouped, hand, monkeypatch):
     assert boxes(window)[1] == ("コンテナ", ["Confirm"]) and view.container_items[1].size[0] >= 280
     # 開いたコンテナの中では、加えられない
     QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, NONE, spot(window, view.container_items[0], 270, 100))
-    assert not next(item for item in shown[-1].actions() if item.text() == "コンテナを加える").isEnabled()
+    assert not next(item for item in shown[-1].actions() if item.text() == "コンテナを追加").isEnabled()
 
 
 def test_dragging_scenes_only_takes_them_out(grouped, hand):

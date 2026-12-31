@@ -81,16 +81,16 @@ class ActionEditor(QWidget):
         self.tree.currentItemChanged.connect(lambda *_: self.picked())
         layout.addWidget(self.tree, 1)
         line = QHBoxLayout()
-        self.add_button = QPushButton("動作を加える", toolTip="選んだ動作の後に加えます。分岐の行き先か結果を選んでいれば、その中に加えます")
+        self.add_button = QPushButton("動作を追加", toolTip="選んだ動作の後に追加します。分岐の行き先か結果を選んでいれば、その中に追加します")
         self.menu = QMenu(self)
         self.menu.setToolTipsVisible(False)
         self.menu.aboutToShow.connect(self.fill_menu)
         self.add_button.setMenu(self.menu)
-        self.case_button = QPushButton("行き先を加える", toolTip="選んだ分岐に、行き先を加えます")
+        self.case_button = QPushButton("行き先を追加", toolTip="選んだ分岐に、行き先を追加します")
         self.case_button.clicked.connect(self.add_case)
         self.up_button = QPushButton("上へ", toolTip="選んだ動作を、1 つ前にします")
         self.down_button = QPushButton("下へ", toolTip="選んだ動作を、1 つ後にします")
-        self.delete_button = QPushButton("消す", toolTip="選んだ動作か、分岐の行き先を消します。中の動作も消えます")
+        self.delete_button = QPushButton("削除", toolTip="選んだ動作か、分岐の行き先を削除します。中の動作も削除されます")
         self.up_button.clicked.connect(lambda: self.shift(-1))
         self.down_button.clicked.connect(lambda: self.shift(1))
         self.delete_button.clicked.connect(self.remove)
@@ -215,7 +215,7 @@ class ActionEditor(QWidget):
                 tip = SLOTLESS
                 entry.setEnabled(False)
             elif name in FINAL and items and items[-1]["action"] in FINAL:
-                tip = f"最後の動作「{NAMES[items[-1]['action']]}」があるため、加えられません。先に消してください"
+                tip = f"最後の動作「{NAMES[items[-1]['action']]}」があるため、追加できません。先に削除してください"
                 entry.setEnabled(False)
             entry.setToolTip(tip)
             entry.triggered.connect(lambda _, name=name: self.add(name))
@@ -263,7 +263,7 @@ class ActionEditor(QWidget):
         most = len(target) - 1 if target and target[-1]["action"] in FINAL else len(target)
         index = len(target) if name in FINAL else most if index is None else min(index, most)
         target.insert(index, item | values)
-        return self.commit(items, f"動作を加える（{NAMES[name]}）", (*path, index))
+        return self.commit(items, f"動作を追加する（{NAMES[name]}）", (*path, index))
 
     def neighbours(self, step):
         """step だけ動かした位置。動かせなければ None。"""
@@ -291,7 +291,7 @@ class ActionEditor(QWidget):
             return False
         items = copy.deepcopy(self.items)
         del flowing.inner(items, self.path[:-1])[self.path[-1]]
-        return self.commit(items, "行き先を消す" if self.group else "動作を消す", ())
+        return self.commit(items, "行き先を削除する" if self.group else "動作を削除する", ())
 
     def can_remove(self):
         if self.path is None:
@@ -461,7 +461,7 @@ class ActionEditor(QWidget):
         for index in range(many):
             words = Line("", lambda value, index=index: self.set_button(index, "text", value), f"押すと、{index} を返すボタンのラベルです", "ラベル", 200)
             key = Line("", lambda value, index=index: self.set_button(index, "key", value or None), KEY_TIP, "文を決める情報", 64)
-            drop = QPushButton("消す", toolTip="このボタンを消します。続くボタンの番号と、番号ごとの動作は、前へ詰めます" if many > 1 else "ボタンは、1 つ以上必要です", enabled=many > 1)
+            drop = QPushButton("削除", toolTip="このボタンを削除します。続くボタンの番号と、番号ごとの動作は、前へ詰めます" if many > 1 else "ボタンは、1 つ以上必要です", enabled=many > 1)
             drop.clicked.connect(lambda _, index=index: self.drop_button(index))
             drop.setFixedWidth(48)
             row = QWidget(objectName="group")
@@ -471,7 +471,7 @@ class ActionEditor(QWidget):
                 line.addWidget(widget, share)
             form.lines.addRow(f"ボタン {index}", row)
             form.fields |= {f"button.{index}": words, f"button.{index}.key": key}
-        more = QPushButton("ボタンを加える", toolTip="ボタンを、右の端に加えます")
+        more = QPushButton("ボタンを追加", toolTip="ボタンを、右の端に追加します")
         more.clicked.connect(self.add_button_item)
         form.lines.addRow(more)
         form.add("buttonAlign", "ボタンの揃え", Choice(ALIGNS, "Center", lambda value: self.change("buttonAlign", value, default="Center"), "ボタンの列を寄せる位置です"))
@@ -507,7 +507,7 @@ class ActionEditor(QWidget):
     def add_button_item(self):
         items = copy.deepcopy(self.items)
         flowing.inner(items, self.path)["buttons"].append(dict(text="ボタン"))
-        return self.commit(items, "ボタンを加える")
+        return self.commit(items, "ボタンを追加する")
 
     def drop_button(self, index):
         """ボタンを消し、番号で示す項目を、残ったボタンに合わせる。"""
@@ -522,7 +522,7 @@ class ActionEditor(QWidget):
         moved = {name: int(name) - (int(name) > index) for name in item.get("results", {}) if name != str(index)}
         if "results" in item:
             item["results"] = {str(to): item["results"][name] for name, to in moved.items()}
-        return self.commit(items, "ボタンを消す")
+        return self.commit(items, "ボタンを削除する")
 
     def set_outside(self, on):
         """外側を押して閉じられるか。閉じられなければ、そのときの動作も消す。"""
@@ -550,7 +550,7 @@ class ActionEditor(QWidget):
         while f"行き先 {number}" in names:
             number += 1
         cases.append(dict(name=f"行き先 {number}"))
-        return self.commit(items, "行き先を加える", (*path, "cases", len(cases) - 1))
+        return self.commit(items, "行き先を追加する", (*path, "cases", len(cases) - 1))
 
 
 BACKDROP = "#80000000"

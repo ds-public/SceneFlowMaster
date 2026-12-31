@@ -24,11 +24,11 @@ EVENT_TIPS = dict(Shown="シーンの登場が終わったときに実行しま�
 # 再利用する部品が公開した操作
 OWN_EVENT = "再利用する部品が公開している操作が、行われたときに実行します"
 HINT = "ノードか端子を選ぶと、ここで内容を編集できます。"
-HELP = ("・端子の右端の丸から、ノードへドラッグ: 遷移を加える\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
-        "・線を選んで Delete: 遷移を消す\n・レイアウトを、スクリーンに重ねて放す: 使うレイアウトに加える\n"
+HELP = ("・端子の右端の丸から、ノードへドラッグ: 遷移を追加\n・端子の右端の丸から、何もない所へドラッグ: 新しいシーンを作ってつなぐ\n"
+        "・線を選んで Delete: 遷移を削除\n・レイアウトを、スクリーンに重ねて放す: 使うレイアウトに追加\n"
         "・シーンを選んで Ctrl + G: コンテナにまとめる\n・コンテナの枠の中へドラッグ: 入れる　・外へドラッグ: 出す\n"
         "・ノードをダブルクリック: シーンを開く\n・ホイール: 拡大と縮小\n・右ボタンか中ボタンのドラッグ: 図を移動\n"
-        "・Alt を押しながらドラッグ: グリッドに揃えない\n・何もない所を右クリック: シーンや注釈を加える")
+        "・Alt を押しながらドラッグ: グリッドに揃えない\n・何もない所を右クリック: シーンや注釈を追加")
 
 
 def button(text, tip, action):
@@ -90,7 +90,7 @@ class ScenePanel(QWidget):
         column.addWidget(line(*opening,
                               button("ID を変える", "ID を変え、参照している箇所もすべて直します", lambda: self.desk.rename_scene(self.scene)),
                               button("複製", "同じ内容の、新しいシーンを作ります", lambda: self.desk.duplicate_scene(self.scene)),
-                              button("削除", "確認してから、このシーンを消します。ほかから参照されていると、消せません", lambda: self.desk.delete_scene(self.scene))))
+                              button("削除", "確認してから、このシーンを削除します。ほかから参照されていると、削除できません", lambda: self.desk.delete_scene(self.scene))))
         if self.kind == "Screen":
             self._build_layouts(column)
         if self.kind == "Dialog":
@@ -132,11 +132,11 @@ class ScenePanel(QWidget):
         self.layouts.setFixedHeight(96)
         self.layouts.itemChanged.connect(self.initial_changed)
         column.addWidget(self.layouts)
-        self.add_layout_button = QPushButton("加える", toolTip="このスクリーンで使うレイアウトを加えます")
+        self.add_layout_button = QPushButton("追加", toolTip="このスクリーンで使うレイアウトを追加します")
         self.add_layout_button.setMenu(self.layout_menu)
         column.addWidget(line(self.add_layout_button, button("上へ", "一覧の中の順を、1 つ前にします", lambda: self.move_layout(-1)),
                               button("下へ", "一覧の中の順を、1 つ後にします", lambda: self.move_layout(1)),
-                              button("外す", "選んだレイアウトを、このスクリーンで使わないようにします。上書きした動作も消えます", self.remove_layout)))
+                              button("外す", "選んだレイアウトを、このスクリーンで使わないようにします。上書きした動作も削除されます", self.remove_layout)))
 
     def _load_layouts(self, data):
         row = self.layouts.currentRow()
@@ -155,7 +155,7 @@ class ScenePanel(QWidget):
         """まだ使っていないものを、シーンの一覧と同じ順に示す。"""
         used = {item["layout"] for item in self.document.data["layouts"]}
         found = [item for item in scene_groups.arranged(self.desk.project.model, "Layout") if item.id not in used]
-        self.layout_menu.fill([(scene_name(item), scene_tip(item), item.id, kind_icon(item.kind)) for item in found], "加えられるレイアウトがありません")
+        self.layout_menu.fill([(scene_name(item), scene_tip(item), item.id, kind_icon(item.kind)) for item in found], "追加できるレイアウトがありません")
         attach(self.layout_menu)
 
     def initial_changed(self, item):
@@ -184,7 +184,7 @@ class ScenePanel(QWidget):
         self.results.setFixedHeight(110)
         self.results.cellChanged.connect(self.result_changed)
         column.addWidget(self.results)
-        column.addWidget(line(button("加える", "結果を加えます", self.add_result), button("消す", "選んだ結果を消します。使っている動作があると、消せません", self.remove_result)))
+        column.addWidget(line(button("追加", "結果を追加します", self.add_result), button("削除", "選んだ結果を削除します。使っている動作があると、削除できません", self.remove_result)))
         self.cancel = Choice([], None, self.set_cancel, "キャンセルの入力で閉じるときの結果です")
         form = Form()
         form.add("cancel", "キャンセル", self.cancel)
@@ -225,7 +225,7 @@ class ScenePanel(QWidget):
 
     def add_result(self, id=None, name=""):
         items = [*self.saved_results(), dict(id=id or flowing.counted("Result", [item["id"] for item in self.document.data["results"]])) | (dict(name=name) if name else {})]
-        return self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を加える")
+        return self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を追加する")
 
     def remove_result(self):
         row = self.results.currentRow()
@@ -234,10 +234,10 @@ class ScenePanel(QWidget):
         items = self.saved_results()
         used = flowing.result_used(self.desk.project, self.scene, items[row]["id"])
         if used:
-            self.desk.tell(f"結果 {items[row]['id']} は、{used} か所の動作で使われているため、消せません。")
+            self.desk.tell(f"結果 {items[row]['id']} は、{used} か所の動作で使われているため、削除できません。")
             return
         del items[row]
-        self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を消す")
+        self.desk.apply(flowing.set_results(self.desk.project, self.scene, items), "結果を削除する")
 
     def set_cancel(self, value):
         return self.desk.apply(flowing.set_results(self.desk.project, self.scene, self.saved_results(), cancel=value), "キャンセルの結果を変える")
@@ -251,11 +251,11 @@ class ScenePanel(QWidget):
         self.starts.itemClicked.connect(self.pick_start)
         self.starts.itemActivated.connect(self.pick_start)
         column.addWidget(self.starts, 1)
-        self.start_button = QPushButton("きっかけを加える", toolTip="部品の操作か、シーンの出来事に、動作の並びを加えます")
+        self.start_button = QPushButton("きっかけを追加", toolTip="部品の操作か、シーンの出来事に、動作の並びを追加します")
         self.start_menu = QMenu(self)
         self.start_menu.aboutToShow.connect(self.fill_starts)
         self.start_button.setMenu(self.start_menu)
-        adding = [] if self.inside else [button("部品を加える", "ボタンなど、動作の起点になる部品を、仮の位置に加えます", lambda: self.desk.add_part(self.scene))]
+        adding = [] if self.inside else [button("部品を追加", "ボタンなど、動作の起点になる部品を、仮の位置に追加します", lambda: self.desk.add_part(self.scene))]
         column.addWidget(line(self.start_button, *adding))
 
     def _load_starts(self):
@@ -311,7 +311,7 @@ class StartPanel(QWidget):
         column.addWidget(self.actions_title)
         self.editor = ActionEditor(self.store)
         column.addWidget(self.editor, 1)
-        self.delete_button = button("このきっかけを消す", "きっかけと、その動作の並びを消します", self.delete)
+        self.delete_button = button("このきっかけを削除", "きっかけと、その動作の並びを削除します", self.delete)
         column.addWidget(self.delete_button)
 
     @property
@@ -330,7 +330,7 @@ class StartPanel(QWidget):
         self._show_form(found, used, changed)
         fixed = port.fixed == "cancel"
         self.note.setText("キャンセルの入力で閉じるときの動作です。結果は、ダイアログの設定で変えられます。" if fixed else
-                          "タブを選ぶと、対応するレイアウトを開きます。ほかの動作は、きっかけに加えられます。" if port.fixed == "tab" else
+                          "タブを選ぶと、対応するレイアウトを開きます。ほかの動作は、きっかけに追加できます。" if port.fixed == "tab" else
                           f"スクリーン {screen} だけで使う動作です。" if screen else "")
         self.note.setVisible(bool(self.note.text()))
         for widget in (self.editor, self.actions_title):
@@ -429,7 +429,7 @@ class StartPanel(QWidget):
         self.desk.apply([dict(op="SetScreenLayout", screen=self.screen, layout=self.scene, overrides={self.port.start: None})], "上書きをやめる")
 
     def delete(self):
-        self.desk.apply(flowing.delete_start(self.place), "きっかけを消す")
+        self.desk.apply(flowing.delete_start(self.place), "きっかけを削除する")
 
 
 class ContainerPanel(QWidget):
@@ -446,7 +446,7 @@ class ContainerPanel(QWidget):
         self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "コンテナの説明を変える"), "まとめた目的などのメモです。マウスを重ねると示します"))
         column.addWidget(self.form)
         self.fold_button = button("", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.desk.toggle_container(self.index))
-        column.addWidget(line(self.fold_button, button("コンテナを解く", "枠だけを消します。中のシーンは残ります", lambda: self.desk.delete_container(self.index))))
+        column.addWidget(line(self.fold_button, button("コンテナを解く", "枠だけを削除します。中のシーンは残ります", lambda: self.desk.delete_container(self.index))))
         column.addWidget(head("中のシーン"))
         self.list = QListWidget(toolTip="ダブルクリックすると、そのシーンを選びます")
         self.list.setFixedHeight(150)

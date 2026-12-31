@@ -352,7 +352,7 @@ def test_editor_keeps_last_action_last(window, hand):
     assert [item["action"] for item in actions(window, "Title", None, "Wait", "Timer")] == ["PlaySe", "GoToScreen"]
     editor.fill_menu()
     entries = {item.text(): item for item in editor.menu.actions()}
-    assert not entries["前のスクリーンに戻る"].isEnabled() and "先に消して" in entries["前のスクリーンに戻る"].toolTip() and entries["分岐"].isEnabled()
+    assert not entries["前のスクリーンに戻る"].isEnabled() and "先に削除して" in entries["前のスクリーンに戻る"].toolTip() and entries["分岐"].isEnabled()
     assert not editor.down_button.isEnabled()
     hand.choose(editor.menu, "ランタイムの処理を呼ぶ")
     QTest.mouseClick(editor.up_button, LEFT)

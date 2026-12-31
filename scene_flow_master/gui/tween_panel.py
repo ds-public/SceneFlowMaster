@@ -26,6 +26,9 @@ WHOLE = "シーン全体"
 EDGE = 6
 ADDING = dict(position="配置した位置からの差で動かします", rotation="配置した角度からの差で回します", scale="大きさの倍率を変えます", opacity="不透明度を変えます",
               color="部品に掛ける色を変えます")
+PLAY = "▶ 再生"
+# 再生した後に、終わりの姿を見せておくミリ秒
+HOLD = 500
 
 
 class PresetDialog(Asking):
@@ -191,7 +194,7 @@ class Timeline(QWidget):
             painter.drawText(bar, Qt.AlignmentFlag.AlignCenter, f"{(self.drag['value'][1] if self.drag and self.drag.get('row') == row else float(tween['duration'])):g}" if bar.width() > 34 else "")
         if not self.rows:
             painter.setPen(weak)
-            painter.drawText(QRectF(0, TOP, self.width(), ROW * 2), Qt.AlignmentFlag.AlignCenter, "まだありません。「加える」で、選んだ部品かシーン全体に加えられます")
+            painter.drawText(QRectF(0, TOP, self.width(), ROW * 2), Qt.AlignmentFlag.AlignCenter, "まだありません。「追加」で、選んだ部品かシーン全体に追加できます")
         if self.now is not None:
             x = self.x(self.now / 1000)
             painter.setPen(QPen(QColor("#E5484D"), 1.5))
@@ -214,15 +217,17 @@ class TweenPanel(QWidget):
             made.clicked.connect(lambda _, phase=phase: self.show_phase(phase))
             self.phases[phase] = made
             tools.addWidget(made)
-        self.play_button = button("再生", "ここで、Tween だけを再生します", self.play)
+        self.play_button = button(PLAY, "動きを、最初から 1 回再生します", self.play)
+        self.play_button.setObjectName("primary")
+        self.play_button.setMinimumWidth(96)
         self.stop_button = button("配置に戻す", "再生と、時刻の表示をやめ、配置した姿に戻します", self.stop)
         self.time_label = QLabel("")
         self.time_label.setMinimumWidth(80)
-        self.add_button = QPushButton("加える", toolTip="選んだ部品に、動かす項目を加えます。何も選んでいなければ、シーン全体に加えます")
+        self.add_button = QPushButton("追加", toolTip="選んだ部品に、動かす項目を追加します。何も選んでいなければ、シーン全体に追加します")
         self.add_menu = QMenu(self)
         self.add_menu.aboutToShow.connect(self.fill_add)
         self.add_button.setMenu(self.add_menu)
-        self.delete_button = button("消す", "選んだ帯を消します", self.delete)
+        self.delete_button = button("削除", "選んだ帯を削除します", self.delete)
         self.preset_button = QPushButton("登録した Tween", toolTip="登録した組み合わせを当てはめるか、今の内容を登録します")
         self.preset_menu = QMenu(self)
         self.preset_menu.aboutToShow.connect(self.fill_presets)
@@ -285,14 +290,14 @@ class TweenPanel(QWidget):
         self.desk.canvas.choose([] if id is None else [id])
 
     def target_of_add(self):
-        """(加える部品, 示す名前か、加えられない理由, 加えられるか)。"""
+        """(追加する部品, 示す名前か、追加できない理由, 追加できるか)。"""
         chosen = self.desk.canvas.chosen
         if len(chosen) > 1:
             return None, "部品を 1 つだけ選んでください", False
         id = chosen[0] if chosen else None
         if id is None and self.document.kind == "Component":
             return None, "部品を選んでください", False
-        return id, f"{id or WHOLE} に加える", True
+        return id, f"{id or WHOLE} に追加", True
 
     def refresh(self):
         titles, rows = self.titles(), self.rows()
@@ -303,6 +308,7 @@ class TweenPanel(QWidget):
         self.timeline.chosen = self.chosen
         self.delete_button.setEnabled(self.chosen is not None)
         self.play_button.setEnabled(bool(rows))
+        self.play_button.setToolTip(f"{PHASES[self.phase]}の動きを、最初から 1 回再生します" if rows else f"{PHASES[self.phase]}の Tween が、まだありません")
         self.stop_button.setEnabled(self.timeline.now is not None)
         self.show_form()
 
@@ -381,7 +387,7 @@ class TweenPanel(QWidget):
         else:
             self.time_label.setText(f"待ち {delay:g}　長さ {duration:g}")
 
-    # ---- 加える、消す
+    # ---- 追加、削除
 
     def fill_add(self):
         self.add_menu.clear()
@@ -395,7 +401,7 @@ class TweenPanel(QWidget):
         for name, label in TWEENS.items():
             entry = self.add_menu.addAction(label)
             entry.setEnabled(name not in used)
-            entry.setToolTip(ADDING[name] if entry.isEnabled() else "すでに加えています")
+            entry.setToolTip(ADDING[name] if entry.isEnabled() else "すでに追加しています")
             entry.triggered.connect(lambda _, name=name: self.add(id, name))
         attach(self.add_menu)
 
@@ -403,7 +409,7 @@ class TweenPanel(QWidget):
         items = self.items(id)
         items.append(composing.new_tween(name))
         self.chosen = id, len(items) - 1
-        return self.store(id, items, f"Tween を加える（{TWEENS[name]}）")
+        return self.store(id, items, f"Tween を追加する（{TWEENS[name]}）")
 
     def delete(self):
         if self.chosen:
@@ -411,7 +417,7 @@ class TweenPanel(QWidget):
             items = self.items(id)
             del items[number]
             self.chosen = None
-            self.store(id, items, "Tween を消す")
+            self.store(id, items, "Tween を削除する")
 
     # ---- 登録した Tween
 
@@ -459,7 +465,7 @@ class TweenPanel(QWidget):
         self.timeline.update()
         self.time_label.setText("" if now is None else f"{now / 1000:.2f} 秒")
         self.stop_button.setEnabled(now is not None)
-        self.play_button.setText("一時停止" if self.timer.isActive() else "再生")
+        self.play_button.setText("一時停止" if self.timer.isActive() else PLAY)
         self.desk.show_moment(None if now is None else (self.phase, now))
 
     def play(self):
@@ -476,10 +482,10 @@ class TweenPanel(QWidget):
 
     def tick(self):
         now = round((self.clock() - self.started) * 1000)
-        if now >= self.timeline.length:
-            now = self.timeline.length
-            self.timer.stop()
-        self.show_time(now)
+        if now >= self.timeline.length + HOLD:
+            self.stop()
+        else:
+            self.show_time(min(now, self.timeline.length))
 
     def stop(self):
         self.timer.stop()
@@ -501,7 +507,7 @@ class AlonePanel(TweenPanel):
     def __init__(self, desk):
         super().__init__(desk)
         self.preset_button.hide()
-        self.add_button.setToolTip("動かす項目を加えます")
+        self.add_button.setToolTip("動かす項目を追加します")
 
     def rows(self):
         return [(None, index, tween) for index, tween in enumerate(self.tweens[self.phase])]

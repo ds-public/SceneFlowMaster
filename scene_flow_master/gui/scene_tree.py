@@ -1,17 +1,17 @@
 """シーン編集の左側。加える UI の種類の一覧と、置いた UI のヒエラルキー。"""
 
-from PySide6.QtCore import QLineF, QMimeData, QPoint, Qt, Signal
+from PySide6.QtCore import QLineF, QMimeData, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QDrag, QPen
-from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem
 
 from ..application import composing
 from ..core.model import elements
 from . import theme
 from .scene_canvas import MIME, palette_data
-from .part_icons import part_icon
+from .part_icons import SIZE, WIDE, part_icon, row_icon
 from .scene_list import draw_fold
 from .scene_names import PART_TIPS, PARTS, value_name
-from .tips import PICTURE
+from .tips import PICTURE, Tips
 from .widgets import scene_name
 
 ROLE = Qt.ItemDataRole.UserRole
@@ -62,7 +62,7 @@ class Palette(QListWidget):
     wanted = Signal(str)
 
     def __init__(self):
-        super().__init__(toolTip="キャンバスへドラッグすると、部品を加えます。ダブルクリックでも加えられます")
+        super().__init__(toolTip="キャンバスへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
         self.setAlternatingRowColors(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
@@ -95,11 +95,14 @@ class SceneTree(QTreeWidget):
     # (動かす部品の ID の一覧, 新しい親か None, 兄弟の中の番号か None)
     moved = Signal(object, object, object)
     menu_wanted = Signal(object)
+    # (部品の ID, 編集の間だけ隠すか)
+    veil_wanted = Signal(str, bool)
 
     def __init__(self):
         super().__init__(headerHidden=True, toolTip="置いた UI の親子です。下にあるものほど、手前に描きます。ドラッグで、順と親を変えられます")
         self.setAlternatingRowColors(True)
         self.setIndentation(16)
+        self.setIconSize(QSize(WIDE, SIZE))
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
@@ -109,8 +112,10 @@ class SceneTree(QTreeWidget):
         self.itemCollapsed.connect(lambda item: self.shut.add(item.data(0, ROLE)))
         self.itemExpanded.connect(lambda item: self.shut.discard(item.data(0, ROLE)))
         self.rows, self.shut, self.quiet, self.document = {}, set(), False, None
+        # 隠した部品、目の印を押している途中か、マウスのある目の印の部品
+        self.veiled, self.pressing, self.eye = frozenset(), False, None
 
-    def show_document(self, document, chosen, marked, model):
+    def show_document(self, document, chosen, marked, model, veiled=()):
         self.quiet = True
         try:
             self.document = document
@@ -122,7 +127,6 @@ class SceneTree(QTreeWidget):
             for path, element in elements(document):
                 parent = paths.get(path[:-2])
                 row = QTreeWidgetItem(parent or self.invisibleRootItem(), [part_words(element, model)])
-                row.setIcon(0, part_icon(element["type"]))
                 row.setData(0, PICTURE, part_icon(element["type"]))
                 row.setData(0, ROLE, element["id"])
                 flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsDragEnabled
@@ -133,6 +137,7 @@ class SceneTree(QTreeWidget):
             for id, row in self.rows.items():
                 row.setExpanded(id not in shut)
             self.shut = shut & self.rows.keys()
+            self.show_veiled(veiled)
             self.mark(marked)
             self.verticalScrollBar().setValue(place)
         finally:
@@ -162,6 +167,80 @@ class SceneTree(QTreeWidget):
     def _picked(self):
         if not self.quiet:
             self.chosen_changed.emit([row.data(0, ROLE) for row in self.selectedItems()])
+
+    # ---- 目の印
+
+    def show_veiled(self, veiled):
+        """目の印を、隠した部品に合わせる。"""
+        self.veiled, under = frozenset(veiled), set()
+        for path, element in elements(self.document):
+            covered = path[:-2] in under
+            off = element["id"] in self.veiled
+            if covered or off:
+                under.add(path)
+            self.rows[element["id"]].setIcon(0, row_icon(element["type"], "off" if off else "under" if covered else "on"))
+
+    def eye_at(self, spot):
+        """押したところに目の印がある行。なければ None。"""
+        row = self.itemAt(spot)
+        return row if row is not None and self.eye_rect(row).contains(spot) else None
+
+    def eye_rect(self, row):
+        """目の印の範囲。押しやすいように、行の高さ全体とする。"""
+        index, option = self.indexFromItem(row), QStyleOptionViewItem()
+        self.initViewItemOption(option)
+        option.rect = self.visualItemRect(row)
+        option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration | QStyleOptionViewItem.ViewItemFeature.HasDisplay
+        option.index, option.icon, option.decorationSize, option.text = index, row.icon(0), QSize(WIDE, SIZE), row.text(0)
+        left = self.style().subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, option, self).left()
+        return QRect(left - 2, option.rect.top(), SIZE + 5, option.rect.height())
+
+    def mousePressEvent(self, event):
+        row = self.eye_at(event.position().toPoint()) if event.button() == Qt.MouseButton.LeftButton else None
+        if row is None:
+            super().mousePressEvent(event)
+            return
+        # 選択は変えず、ドラッグも始めない
+        self.pressing = True
+        id = row.data(0, ROLE)
+        self.veil_wanted.emit(id, id not in self.veiled)
+        self.tell_eye(row)
+
+    def mouseDoubleClickEvent(self, event):
+        if self.eye_at(event.position().toPoint()):
+            self.mousePressEvent(event)
+        else:
+            super().mouseDoubleClickEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.pressing:
+            self.pressing = False
+        else:
+            super().mouseReleaseEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.pressing:
+            return
+        super().mouseMoveEvent(event)
+        row = None if event.buttons() else self.eye_at(event.position().toPoint())
+        if (id := row and row.data(0, ROLE)) == self.eye:
+            return
+        self.eye = id
+        if row:
+            self.tell_eye(row)
+        elif row := self.itemAt(event.position().toPoint()):
+            # 目の印から外れたら、行の説明に戻す
+            self.entered.emit(self.indexFromItem(row))
+
+    def leaveEvent(self, event):
+        self.eye = None
+        super().leaveEvent(event)
+
+    def tell_eye(self, row):
+        port, rect = self.viewport(), self.eye_rect(row)
+        off = row.data(0, ROLE) in self.veiled
+        text = "隠しています。押すと、編集画面に表示します" if off else "押すと、編集画面で、子とともに隠します。データとプレビューは変わりません"
+        Tips.shared().show(port, text, QRect(port.mapToGlobal(rect.topLeft()), rect.size()))
 
     # ---- 描画
 

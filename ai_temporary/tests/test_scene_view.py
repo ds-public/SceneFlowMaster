@@ -7,7 +7,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -162,3 +162,73 @@ def test_lines_are_drawn(shop):
         box = tree.visualItemRect(tree.rows[id])
         x = level * tree.indentation() + tree.indentation() // 2
         assert any(image.pixelColor(round((x + shift) * ratio), round((box.bottom() - 3 if id == "Back" else box.top() + 3) * ratio)) == line for shift in (0, 1)), id
+
+
+# ---- 右側と下側の折り畳み
+
+def test_side_and_below_fold(shop, qtbot):
+    page = shop.open("Title")
+    QApplication.processEvents()
+    width, height, side, below = page.canvas.width(), page.canvas.height(), page.side_box.width(), page.below.height()
+    page.side_box.button.click()
+    page.below.button.click()
+    QApplication.processEvents()
+    assert not page.inspector.isVisible() and page.side_box.width() == 16 and page.canvas.width() > width + 250
+    assert not page.tween_panel.isVisible() and page.below.height() < 50 and page.canvas.height() > height + 80
+    assert not settings.scene_shelf("Side") and not settings.scene_shelf("Below")
+    # 選んでも開かず、ほかのタブも同じ状態で開く
+    page.canvas.choose(["Logo"])
+    assert not page.inspector.isVisible()
+    other = shop.open("Shop")
+    QApplication.processEvents()
+    assert other.side_box.width() == 16 and other.below.height() < 50 and not other.inspector.isVisible()
+    # 見出しを押すと、その内容を開く
+    bar = other.below.tabBar()
+    QTest.mouseClick(bar, Qt.MouseButton.LeftButton, NOTHING, bar.tabRect(1).center())
+    other.side_box.button.click()
+    QApplication.processEvents()
+    assert other.problems.isVisible() and other.problems.list.isVisible() and abs(other.below.height() - below) < 12 and other.inspector.isVisible()
+    page = shop.open("Title")
+    QApplication.processEvents()
+    assert page.tween_panel.isVisible() and abs(page.side_box.width() - side) < 3 and abs(page.below.height() - below) < 12
+
+
+# ---- 目の印
+
+NOTHING = Qt.KeyboardModifier.NoModifier
+
+
+def look_at(page, id):
+    tree = page.tree
+    QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, NOTHING, tree.eye_rect(tree.rows[id]).center())
+
+
+def test_eye_hides_while_editing(shop):
+    page = shop.open("Title")
+    QApplication.processEvents()
+    canvas, tree = page.canvas, page.tree
+    before, places = canvas.front.frame.copy(), {node.key: node.matrix for node in canvas.easel.stage.walk()}
+    middle = canvas.to_view(canvas.node("Start").matrix[4:])
+    inside = QPointF(middle.x() + 8, middle.y() - 8)
+    assert canvas.at(inside).element["id"] == "Start"
+    data = shop.window.project.model.scenes["Title"].data
+    look_at(page, "Menu")
+    # 選択とデータは変わらず、子も隠れ、配置は変わらない
+    assert page.veiled == {"Menu"} and canvas.chosen == [] and shop.window.project.model.scenes["Title"].data is data
+    assert canvas.front.frame != before and places == {node.key: node.matrix for node in canvas.easel.stage.walk()}
+    assert all(node.element["id"] not in ("Menu", "Start") for node in canvas.all_at(inside))
+    page.choose_all()
+    assert "Menu" not in canvas.chosen and "Logo" in canvas.chosen
+    # 編集しても、ID を変えても保つ
+    assert page.rename("Menu", "Buttons") and page.veiled == {"Buttons"}
+    # 並んだ兄弟の 1 つだけを隠しても、詰めない
+    look_at(page, "Buttons")
+    assert canvas.front.frame == before
+    look_at(page, "Start")
+    assert places["Quit"] == canvas.node("Quit").matrix and canvas.front.frame != before
+    look_at(page, "Start")
+    assert page.veiled == set() and canvas.front.frame == before
+    # 目の印の右を押すと、選ぶ
+    spot = tree.eye_rect(tree.rows["Quit"])
+    QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, NOTHING, spot.center() + QPoint(24, 0))
+    assert canvas.chosen == ["Quit"] and not page.veiled

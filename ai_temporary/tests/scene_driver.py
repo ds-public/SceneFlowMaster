@@ -171,13 +171,13 @@ class Artist(Hand):
 
     def options(self, items):
         for row, item in enumerate(items):
-            self.click(self.panel, "加える")
+            self.click(self.panel, "追加")
             for column, name in enumerate(("id", "text")):
                 self.panel.fields["options"].item(row, column).setText(item.get(name, ""))
 
     def samples(self, items):
         for row, item in enumerate(items):
-            self.click(self.panel, "加える")
+            self.click(self.panel, "追加")
             for column, name in enumerate((*self.panel.sample_names, None)):
                 self.cell(row, column, item.get("state", "Normal") if name is None else item["values"].get(name))
 

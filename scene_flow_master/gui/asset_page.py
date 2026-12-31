@@ -20,7 +20,7 @@ from .widgets import panel, plain
 
 ROLE = Qt.ItemDataRole.UserRole
 FILTERS = (("Nearest", "画素の形を保つ"), ("Linear", "滑らかにする"))
-HINT = ("素材を選ぶと、ここで確かめられます。\n\n・「取り込む」か、ファイルのドラッグで加えます\n"
+HINT = ("素材を選ぶと、ここで確かめられます。\n\n・「取り込む」か、ファイルのドラッグで追加します\n"
         "・画像は PNG、音は WAV か Ogg、フォントは TTF か OTF を使えます\n・取り込んだ素材は、保存するまで、プロジェクトのフォルダには置きません")
 
 
@@ -53,7 +53,7 @@ class AssetPage(Desk):
 
     def _build_list(self):
         box, column = panel("素材")
-        column.addWidget(button("取り込む…", "画像、音、フォントのファイルを選んで加えます。ファイルのドラッグでも加えられます", self.import_files))
+        column.addWidget(button("取り込む…", "画像、音、フォントのファイルを選んで追加します。ファイルのドラッグでも追加できます", self.import_files))
         self.kind_box = Choice([(None, "すべての種類"), *KINDS.items()], None, self.set_filter, "この種類の素材だけを示します")
         self.search = Line("", lambda _: True, "ID か名前で絞り込みます", "ID か名前で探す")
         self.search.textChanged.connect(lambda _: self.filter())
@@ -231,7 +231,7 @@ class AssetPage(Desk):
             self.form.lines.addRow(head(f"{len(ids)} 個の素材"))
             self.form.lines.addRow(line(button("仮の印を付ける", "選んだすべての素材を、仮の素材とします", lambda: self.mark(True)),
                                         button("仮の印を外す", "選んだすべての素材を、本番で使うものとします", lambda: self.mark(False))))
-            self.form.lines.addRow(button("消す", "選んだ素材を消します。使っているものがあると、消せません", self.delete))
+            self.form.lines.addRow(button("削除", "選んだ素材を削除します。使っているものがあると、削除できません", self.delete))
         self.room.replaceWidget(old, self.form)
         self.form.show()
         old.hide()
@@ -260,7 +260,7 @@ class AssetPage(Desk):
         form.lines.addRow("ファイル", self.path)
         form.lines.addRow(line(button("差し替え…", "ファイルだけを替えます。ID、設定、使っている場所は変わりません", self.replace),
                                button("使っている場所…", "この素材を使っている場所の一覧を示します", lambda: show_places(self.host, "asset", self.chosen[0]))))
-        form.lines.addRow(button("消す", "この素材を消します。使っていると、消せません", self.delete))
+        form.lines.addRow(button("削除", "この素材を削除します。使っていると、削除できません", self.delete))
 
     def load(self, id):
         item, form = self.assets[id], self.form
@@ -298,7 +298,7 @@ class AssetPage(Desk):
 
     def delete(self):
         ids = self.chosen
-        self.apply([dict(op="DeleteAsset", id=id) for id in ids], f"素材 {'、'.join(ids)} を消す")
+        self.apply([dict(op="DeleteAsset", id=id) for id in ids], f"素材 {'、'.join(ids)} を削除する")
 
     def replace(self):
         id = self.chosen[0]

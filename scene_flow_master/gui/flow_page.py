@@ -5,7 +5,7 @@ documents/05-GuiSpecification.md 第 2 章。編集は、すべて操作列に�
 
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QPixmap
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
 
 from ..adapters import settings
 from ..application import flowing, library
@@ -14,6 +14,7 @@ from ..core import graph, scene_groups
 from ..core.problem import Problem, Problems
 from .compositor import converted
 from .desk import show_places
+from .folding import SideBox
 from .flow_inspector import Guide, Inspector, button
 from .flow_view import ContainerItem, EdgeItem, FlowView, NodeItem, NoteItem, port_key
 from .problem_list import ProblemList
@@ -25,9 +26,8 @@ from .widgets import LABELS, panel, scene_label
 ROLE = Qt.ItemDataRole.UserRole
 NOTE_SIZE = 240, 80
 # 右側を折り畳む帯の幅
-SIDE = 16
-SCENE_TIPS = dict(Screen="単独で存在する画面を加えます", Layout="スクリーンに重ねて表示する画面を加えます。複数のスクリーンで共有できます",
-                  Dialog="ほかの操作を止めて答えを求める画面を加えます")
+SCENE_TIPS = dict(Screen="単独で存在する画面を追加します", Layout="スクリーンに重ねて表示する画面を追加します。複数のスクリーンで共有できます",
+                  Dialog="ほかの操作を止めて答えを求める画面を追加します")
 
 
 class FlowPage(QWidget):
@@ -55,16 +55,9 @@ class FlowPage(QWidget):
         side.addWidget(self.inspector, 1)
         side.addWidget(self.guide)
         # 帯を押すと、右側の領域を、右へ折り畳む
-        self.side_box, self.side = QWidget(), right
-        frame = QHBoxLayout(self.side_box)
-        frame.setContentsMargins(0, 0, 0, 0)
-        frame.setSpacing(2)
-        self.side_button = QPushButton(objectName="side", focusPolicy=Qt.FocusPolicy.NoFocus)
-        self.side_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-        self.side_button.setFixedWidth(SIDE)
-        self.side_button.clicked.connect(lambda: self.open_side(not self.side.isVisibleTo(self.side_box)))
-        frame.addWidget(self.side_button)
-        frame.addWidget(right, 1)
+        self.side_box, self.side = SideBox(right, 360, "右側を折り畳み、図を広く示します", "右側の、選んだものの編集と、操作の説明を開きます"), right
+        self.side_box.switched.connect(lambda on: settings.save(flowSide=on))
+        self.side_button, self.open_side = self.side_box.button, self.side_box.open
         self.problems = ProblemList(self.host)
         self.problems.located.connect(self.locate_problem)
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
@@ -82,9 +75,9 @@ class FlowPage(QWidget):
         whole.addWidget(middle)
         whole.addWidget(self.side_box)
         whole.setStretchFactor(1, 1)
-        self.whole_split, self.side_room = whole, 360
-        self.show_side(settings.flow_side())
-        whole.setSizes([220, 700, 360 if settings.flow_side() else SIDE])
+        self.whole_split = whole
+        whole.setSizes([220, 700, 360])
+        self.side_box.show_opened(settings.flow_side())
         column.addWidget(whole, 1)
         view = self.view
         for signal, action in ((view.chosen, self.show_chosen), (view.moved, self.move_nodes), (view.container_toggled, self.toggle_container), (view.container_resized, self.resize_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
@@ -94,22 +87,6 @@ class FlowPage(QWidget):
         # 縮小した画面は、見えているものから 1 つずつ描く
         self.painter = QTimer(self, interval=0)
         self.painter.timeout.connect(self.draw_next)
-
-    def show_side(self, on):
-        self.side.setVisible(on)
-        self.side_button.setText("▶" if on else "◀")
-        self.side_button.setToolTip("右側を折り畳み、図を広く示します" if on else "右側の、選んだものの編集と、操作の説明を開きます")
-        self.side_box.setMaximumWidth(16777215 if on else SIDE)
-
-    def open_side(self, on):
-        """右側の領域を開くか、折り畳む。開いたときは、前の幅に戻す。"""
-        left, middle, right = self.whole_split.sizes()
-        if not on:
-            self.side_room = right
-        self.show_side(on)
-        room = self.side_room if on else SIDE
-        self.whole_split.setSizes([left, middle + right - room, room])
-        settings.save(flowSide=on)
 
     def keep_problem_room(self):
         if self.problems.title.opened:
@@ -124,7 +101,7 @@ class FlowPage(QWidget):
 
     def _build_tools(self):
         line = QHBoxLayout()
-        self.add_button = QPushButton("シーンを加える", toolTip="新しいシーンを、表示の中央に加えます")
+        self.add_button = QPushButton("シーンを追加", toolTip="新しいシーンを、表示の中央に追加します")
         menu = QMenu(self)
         for kind, label in LABELS.items():
             entry = menu.addAction(label)
@@ -133,7 +110,7 @@ class FlowPage(QWidget):
         attach(menu)
         self.add_button.setMenu(menu)
         line.addWidget(self.add_button)
-        line.addWidget(button("注釈を加える", "フロー編集にだけ示すメモを、表示の中央に加えます", self.new_note))
+        line.addWidget(button("注釈を追加", "フロー編集にだけ示すメモを、表示の中央に追加します", self.new_note))
         self.group_button = button("コンテナにまとめる", "選んだシーンを 1 つの枠にまとめ、一緒に動かしたり、折り畳んだりできるようにします  Ctrl+G", self.group)
         line.addWidget(self.group_button)
         line.addWidget(button("トースト…", "一定の時間で消える知らせの、場所、見た目、動きを決めます", lambda: self.host.guard(self.host.open_toast)))
@@ -337,12 +314,12 @@ class FlowPage(QWidget):
             menu.addSeparator()
             self._group_menu(menu, id, kind)
             menu.addSeparator()
-            add("削除…", "確認してから、このシーンを消します。ほかから参照されていると、消せません  Delete", lambda: self.delete_scene(id))
+            add("削除…", "確認してから、このシーンを削除します。ほかから参照されていると、削除できません  Delete", lambda: self.delete_scene(id))
         elif group := item.data(0, GROUP):
             kind = self.list.kind_of(item)
             row = lambda: self.list.folders[group]
-            add(f"{LABELS[kind]}を追加…", f"新しい{LABELS[kind]}を、このグループに加えます", lambda: self.new_scene(kind, group=group))
-            add("グループを追加", "このグループの中に、新しいグループを加えます", lambda: self.new_group(kind, group))
+            add(f"{LABELS[kind]}を追加…", f"新しい{LABELS[kind]}を、このグループに追加します", lambda: self.new_scene(kind, group=group))
+            add("グループを追加", "このグループの中に、新しいグループを追加します", lambda: self.new_group(kind, group))
             menu.addSeparator()
             add("名前を変更", "グループの名前を、一覧の中で書き換えます  F2", lambda: self.list.rename(row()))
             add("名前と説明を設定…", "グループの名前と説明を変えます", lambda: self.describe_group(group))
@@ -350,11 +327,11 @@ class FlowPage(QWidget):
             add("展開", "グループの中を示します", lambda: row().setExpanded(True), not item.isExpanded())
             add("折畳", "グループの中を隠します", lambda: row().setExpanded(False), item.isExpanded())
             menu.addSeparator()
-            add("グループを解く", "グループだけを消します。中のグループとシーンは、1 つ外側に出します  Delete", lambda: self.ungroup(group))
+            add("グループを解く", "グループだけを削除します。中のグループとシーンは、1 つ外側に出します  Delete", lambda: self.ungroup(group))
         else:
             kind = self.list.kind_of(item)
             add(f"{LABELS[kind]}を追加…", SCENE_TIPS[kind], lambda: self.new_scene(kind))
-            add("グループを追加", f"{LABELS[kind]}を分けて入れる、新しいグループを加えます", lambda: self.new_group(kind))
+            add("グループを追加", f"{LABELS[kind]}を分けて入れる、新しいグループを追加します", lambda: self.new_group(kind))
             menu.addSeparator()
             add("展開", "この種類のシーンを、一覧に示します", lambda: self.list.groups[kind].setExpanded(True), not item.isExpanded())
             add("折畳", "この種類のシーンを、一覧で隠します", lambda: self.list.groups[kind].setExpanded(False), item.isExpanded())
@@ -389,7 +366,7 @@ class FlowPage(QWidget):
         items = [dict(op="CreateSceneGroup", id=id, kind=kind, parent=parent, name="グループ")]
         if scene:
             items.append(dict(op="MoveScene", id=scene, group=id))
-        if self.apply(items, "グループを加える"):
+        if self.apply(items, "グループを追加する"):
             self.list.rename(self.list.folders[id])
 
     def describe_group(self, id):
@@ -529,7 +506,7 @@ class FlowPage(QWidget):
         first = [dict(op="SetProject", values=dict(startScreen=id))] if kind == "Screen" and self.project.model.project.data["startScreen"] is None else []
         items = [*flowing.settle_places(self.project), flowing.create_scene(kind, id, name, memo), flowing.move_node(id, flowing.free_place(self.project, self.settled(place), inside)), *first,
                  *(() if inside is None else [flowing.regroup(self.project, [id], inside)]), *(more(id, kind) if more else ())]
-        if not self.apply(items, f"{LABELS[kind]} {id} を加える"):
+        if not self.apply(items, f"{LABELS[kind]} {id} を追加する"):
             return None
         self.pick_node(id)
         return id
@@ -607,7 +584,7 @@ class FlowPage(QWidget):
         """空のコンテナを、place を左上の角として加える。名前と説明は、後から変える。"""
         found = flowing.containers(self.project)
         found.append(dict(name="コンテナ", position=[round(value) for value in self.settled(place)], size=list(graph.EMPTY), scenes=[]))
-        if self.apply([dict(op="SetContainers", containers=found)], "コンテナを加える"):
+        if self.apply([dict(op="SetContainers", containers=found)], "コンテナを追加する"):
             self.view.choose(container=len(found) - 1)
 
     def resize_container(self, index, place, size):
@@ -647,7 +624,7 @@ class FlowPage(QWidget):
         for text, tip, action in (("開く", "部品の内容を、タブで開きます", self.component_opened.emit),
                                   ("使っている場所…", "この部品を置いている場所の一覧を示します", lambda id: show_places(self.host, "component", id)),
                                   ("ID を変える…", "使っている箇所も、すべて直します", self.rename_component),
-                                  ("複製…", "同じ内容の、新しい部品を作ります", self.duplicate_component), ("消す", "この部品を消します。使われていると、消せません", self.delete_component)):
+                                  ("複製…", "同じ内容の、新しい部品を作ります", self.duplicate_component), ("削除", "この部品を削除します。使われていると、削除できません", self.delete_component)):
             entry = menu.addAction(text)
             entry.setToolTip(tip)
             entry.triggered.connect(lambda _, action=action: action(id))
@@ -676,7 +653,7 @@ class FlowPage(QWidget):
             self.apply([dict(op="DuplicateComponent", id=id, to=dialog.result_id)], f"{id} を複製する")
 
     def delete_component(self, id):
-        self.apply([dict(op="DeleteComponent", id=id)], f"{id} を消す", confirm=True)
+        self.apply([dict(op="DeleteComponent", id=id)], f"{id} を削除する", confirm=True)
 
     def delete_chosen(self):
         """Delete キー。線、注釈、ノードの順に、選んでいるものを消す。"""
@@ -698,7 +675,7 @@ class FlowPage(QWidget):
         else:
             port = self.view.port(link.scene, link.port)
             items = flowing.disconnect(self.project, flowing.place_of(link.scene, port, link.screen), link.spot)
-        self.apply(items, f"{link.scene} から {link.target} への遷移を消す")
+        self.apply(items, f"{link.scene} から {link.target} への遷移を削除する")
 
     def _way(self, scene, port, screen):
         """すでに移る動作があるときに、置き換えるか分岐にするかを尋ねる。(進めるか, 方法)。"""
@@ -716,7 +693,7 @@ class FlowPage(QWidget):
         going, how = self._way(scene, port, screen)
         if not going:
             return False
-        label = f"{scene} から {target} への遷移を加える"
+        label = f"{scene} から {target} への遷移を追加する"
         if port.fixed == "tab":
             if kind == "Layout":
                 return self.apply(flowing.set_tab(self.project, scene, port.element, target), label)
@@ -743,17 +720,17 @@ class FlowPage(QWidget):
         return self.create(wanted, (spot.x(), -spot.y() + 22), more, self.container_at((spot.x(), -spot.y())))
 
     def add_layout(self, screen, layout):
-        self.apply([dict(op="SetScreenLayout", screen=screen, layout=layout)], f"{screen} に {layout} を加える")
+        self.apply([dict(op="SetScreenLayout", screen=screen, layout=layout)], f"{screen} に {layout} を追加する")
 
     def add_part(self, scene):
         dialog = PartDialog(self, self.project, scene)
         if self.run(dialog):
             kind, id, text, component = dialog.answer
-            self.apply(flowing.add_part(self.project, scene, kind, id, text, component), f"部品 {id} を加える")
+            self.apply(flowing.add_part(self.project, scene, kind, id, text, component), f"部品 {id} を追加する")
 
     def add_start(self, scene, element, event):
         items, place = flowing.add_start(self.project, scene, element, event)
-        if self.apply(items, "きっかけを加える"):
+        if self.apply(items, "きっかけを追加する"):
             self.pick_start(scene, place.start)
 
     # ---- 注釈
@@ -769,7 +746,7 @@ class FlowPage(QWidget):
         dialog = NoteDialog(self)
         if self.run(dialog):
             x, y = self.settled(place or self.middle())
-            if self.set_notes([*self.notes, dict(text=dialog.answer, position=[round(x), round(y)], size=list(NOTE_SIZE))], "注釈を加える"):
+            if self.set_notes([*self.notes, dict(text=dialog.answer, position=[round(x), round(y)], size=list(NOTE_SIZE))], "注釈を追加する"):
                 self.view.choose(note=len(self.notes) - 1)
 
     def edit_note(self, index):
@@ -788,7 +765,7 @@ class FlowPage(QWidget):
     def delete_note(self, index):
         notes = self.notes
         del notes[index]
-        self.set_notes(notes, "注釈を消す")
+        self.set_notes(notes, "注釈を削除する")
 
     # ---- 右クリックのメニュー
 
@@ -809,7 +786,7 @@ class FlowPage(QWidget):
             if kind == "Screen":
                 add("開始スクリーンに設定する", "起動したときに、最初に表示するスクリーンにします", lambda: self.set_first(id), not item.first)
             add("名前と説明を設定…", "一覧とノードに示す名前と、AI に伝える説明を変えます", lambda: self.describe_scene(id))
-            add("部品を加える…", "動作の起点になる部品を、仮の位置に加えます", lambda: self.add_part(id))
+            add("部品を追加…", "動作の起点になる部品を、仮の位置に追加します", lambda: self.add_part(id))
             add("使っている場所…", "このシーンへ移るか、開く場所の一覧を示します", lambda: show_places(self.host, kind.lower(), id))
             add("ID を変える…", "参照している箇所も、すべて直します", lambda: self.rename_scene(id))
             add("複製…", "同じ内容の、新しいシーンを作ります", lambda: self.duplicate_scene(id))
@@ -822,25 +799,25 @@ class FlowPage(QWidget):
             if own is not None:
                 add("コンテナから出す", "選んでいるシーンを、コンテナから出します。位置は変わりません", lambda: self.regroup(chosen))
             menu.addSeparator()
-            add("削除…", "確認してから、選んでいるシーンを消します。ほかから参照されていると、消せません", self.delete_chosen)
+            add("削除…", "確認してから、選んでいるシーンを削除します。ほかから参照されていると、削除できません", self.delete_chosen)
         elif isinstance(item, ContainerItem):
             index = item.index
             add("開く" if item.closed else "折り畳む", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.toggle_container(index))
             add("名前と説明を変える…", "コンテナの名前と説明を変えます", lambda: self.edit_container(index))
             add("大きさを中身に合わせる", "枠を、中のシーンがちょうど収まる大きさに戻し、シーンに合わせて変わるようにします",
                 lambda: self.set_container(index, dict(size=None), "コンテナの大きさを中身に合わせる"), item.data["size"] is not None and bool(item.members))
-            add("コンテナを解く", "枠だけを消します。中のシーンは残ります", lambda: self.delete_container(index))
+            add("コンテナを解く", "枠だけを削除します。中のシーンは残ります", lambda: self.delete_container(index))
         elif isinstance(item, EdgeItem):
-            add("この遷移を消す", "線の示す動作を消します", self.delete_chosen)
+            add("この遷移を削除", "線の示す動作を削除します", self.delete_chosen)
         elif isinstance(item, NoteItem):
             add("文を変える…", "注釈の文を変えます", lambda: self.edit_note(item.index))
-            add("消す", "注釈を消します", self.delete_chosen)
+            add("削除", "注釈を削除します", self.delete_chosen)
         elif item is None:
             for kind, label in LABELS.items():
-                add(f"{label}を加える…", f"新しい{label}を、ここに加えます", lambda kind=kind: self.new_scene(kind, place))
-            add("コンテナを加える", "シーンをまとめる空のコンテナを、ここに加えます。シーンをドラッグして入れます", lambda: self.new_container(place), self.view.container_at(spot) is None)
+                add(f"{label}を追加…", f"新しい{label}を、ここに追加します", lambda kind=kind: self.new_scene(kind, place))
+            add("コンテナを追加", "シーンをまとめる空のコンテナを、ここに追加します。シーンをドラッグして入れます", lambda: self.new_container(place), self.view.container_at(spot) is None)
             menu.addSeparator()
-            add("注釈を加える…", "フロー編集にだけ示すメモを、ここに加えます", lambda: self.new_note(place))
+            add("注釈を追加…", "フロー編集にだけ示すメモを、ここに追加します", lambda: self.new_note(place))
             add("並べ直す", "すべてのノードを並べ直します", self.arrange)
         else:
             return

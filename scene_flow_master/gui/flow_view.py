@@ -938,7 +938,7 @@ class FlowView(QGraphicsView):
                 else:
                     text = "\n".join(filter(None, (LABELS[document.kind], f"ID: {item.id}", document.data["memo"])))
         elif isinstance(item, EdgeItem):
-            text = f"{item.link.scene} → {item.link.target}" + (f"\n{item.link.screen} での上書き" if item.link.screen else "") + "\nDelete で消せます"
+            text = f"{item.link.scene} → {item.link.target}" + (f"\n{item.link.screen} での上書き" if item.link.screen else "") + "\nDelete で削除できます"
         elif isinstance(item, ContainerItem):
             text, side = item.text(), item.rim_at(spot)
             if (badge := item.badge()) and badge.contains(spot):

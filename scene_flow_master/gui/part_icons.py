@@ -3,11 +3,13 @@
 from functools import cache
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
-from PySide6.QtGui import QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
 from . import theme
 
 SIZE = 16
+# 目の印を添えたときの幅
+WIDE = SIZE * 2 + 6
 
 
 def _shape(p, *pairs):
@@ -118,18 +120,47 @@ def part_icon(kind):
     return _made(kind, theme.current)
 
 
+def row_icon(kind, eye):
+    """ヒエラルキーの行の印。左に目を、右に種類を示す。eye は on、off か、親が隠れている under。"""
+    return _made(kind, theme.current, eye)
+
+
+def _eye(p, eye):
+    if eye == "under":
+        p.setOpacity(0.35)
+    rim = QPainterPath(QPointF(1.5, 8))
+    rim.quadTo(8, 1.5, 14.5, 8)
+    if eye == "off":
+        # 閉じた目
+        rim = QPainterPath(QPointF(1.5, 7))
+        rim.quadTo(8, 13, 14.5, 7)
+        p.drawPath(rim)
+        for place in ((3.4, 9, 2, 11.2), (8, 10, 8, 12.8), (12.6, 9, 14, 11.2)):
+            _line(p, *place)
+        return
+    rim.quadTo(8, 14.5, 1.5, 8)
+    p.drawPath(rim)
+    p.setBrush(p.pen().color())
+    p.drawEllipse(QRectF(5.8, 5.8, 4.4, 4.4))
+
+
 @cache
-def _made(kind, _):
-    icon = QIcon()
+def _made(kind, _, eye=None):
+    icon, wide = QIcon(), WIDE if eye else SIZE
     for mode, name in ((QIcon.Mode.Normal, "part"), (QIcon.Mode.Selected, "selected_text")):
         for ratio in (1, 1.25, 1.5, 2, 3):
             side = round(SIZE * ratio)
-            image = QPixmap(side, side)
+            image = QPixmap(round(wide * ratio), side)
             image.fill(Qt.GlobalColor.transparent)
             image.setDevicePixelRatio(side / SIZE)
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(QPen(theme.color(name), 1.2))
+            if eye:
+                painter.save()
+                _eye(painter, eye)
+                painter.restore()
+                painter.translate(wide - SIZE, 0)
             DRAW[kind](painter)
             painter.end()
             icon.addPixmap(image, mode)

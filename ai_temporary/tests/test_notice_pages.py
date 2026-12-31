@@ -154,7 +154,7 @@ def test_edit_common_dialog_action(shop):
     editor.tree.setCurrentItem(editor.rows[(0, "results", "-1")])
     editor.add("GoBack")
     editor.tree.setCurrentItem(editor.rows[(0,)])
-    press(shop, editor.form, "ボタンを加える")
+    press(shop, editor.form, "ボタンを追加")
     assert editor.value((0,))["buttons"][2] == dict(text="ボタン")
     # 前のボタンを消すと、番号で示すものが、前へ詰まる
     editor.drop_button(0)

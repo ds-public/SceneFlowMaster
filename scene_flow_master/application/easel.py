@@ -12,11 +12,12 @@ class Easel:
 
     screen は、背後に表示するスクリーン（スクリーンのほかで使う）。layouts は、一緒に表示するレイアウトの ID。
     states は、部品の名前をキーとする、確かめる状態。moment は、Tween の (enter か exit, ミリ秒)。
+    veiled は、編集の間だけ隠す部品の ID。配置は変えず、子とともに見えなくする。
     """
 
-    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None):
+    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=()):
         self.model, self.painter, self.document = project.model, images.painter(project), document
-        self.moment, self.states = moment, states or {}
+        self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
         if document.kind == "Component":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
@@ -36,7 +37,10 @@ class Easel:
         return Stage(self.model, document, self.area, live)
 
     def _live(self):
-        return {key: dict(states=set(states)) for key, states in self.states.items() if states}
+        live = {key: dict(states=set(states)) for key, states in self.states.items() if states}
+        for key in self.veiled:
+            live.setdefault(key, {})["veiled"] = True
+        return live
 
     def shown(self):
         """描く内容の配置。隠した部品は含めず、確かめる状態と、Tween の途中の姿を当てはめる。"""

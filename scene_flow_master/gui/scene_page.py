@@ -8,7 +8,7 @@ import json
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction, QCursor
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTabWidget, QVBoxLayout,
+    QAbstractSpinBox, QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QVBoxLayout,
     QWidget)
 
 from ..adapters import settings
@@ -20,6 +20,7 @@ from ..core.problem import Problem
 from .canvas_bar import CanvasBar
 from .element_panel import ElementPanel
 from .flow_inspector import StartPanel, button
+from .folding import FoldTabs, SideBox
 from .part_icons import part_icon
 from .problem_list import ProblemList
 from .scene_canvas import SceneCanvas
@@ -49,6 +50,8 @@ class ScenePage(QWidget):
         self.moment = self.start = None
         self.errors, self.warnings, self.hidden = [], [], []
         self.pastes = 0
+        # ヒエラルキーの目の印で、編集の間だけ隠した部品の ID。データには残さない
+        self.veiled = set()
         self.canvas = SceneCanvas(self.make_easel)
         self.build()
         canvas = self.canvas
@@ -66,14 +69,16 @@ class ScenePage(QWidget):
         self.tree.chosen_changed.connect(self.canvas.choose)
         self.tree.moved.connect(self.move_into)
         self.tree.menu_wanted.connect(lambda spot: self.show_menu(None, spot))
+        self.tree.veil_wanted.connect(self.veil)
         self.palette_list.wanted.connect(self.add_part)
         self.shelves = left = Shelves((
-            ("Parts", "UI", "加えられる UI の一覧を、開くか折り畳みます", self.palette_list, 230),
+            ("Parts", "UI", "追加できる UI の一覧を、開くか折り畳みます", self.palette_list, 230),
             ("Tree", "ヒエラルキー", "このシーンに置いた UI の一覧を、開くか折り畳みます", self.tree, 400)))
         left.switched.connect(lambda name, on: settings.save(**{f"scene{name}": on}))
-        self.tween_panel, self.problems = TweenPanel(self), ProblemList(self.host)
+        self.tween_panel, self.problems = TweenPanel(self), ProblemList(self.host, False)
         self.problems.located.connect(self.locate_problem)
-        self.below = QTabWidget()
+        self.below = FoldTabs(190, "Tween と検証を、折り畳むか、開きます")
+        self.below.switched.connect(lambda on: settings.save(sceneBelow=on))
         self.below.addTab(self.tween_panel, "Tween")
         self.below.addTab(self.problems, "検証")
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
@@ -90,10 +95,13 @@ class ScenePage(QWidget):
         middle.setStretchFactor(0, 1)
         middle.setSizes([520, 190])
         whole = QSplitter(childrenCollapsible=False)
-        for widget in (left, middle, self._build_inspector()):
+        self.side_box = SideBox(self._build_inspector(), 360, "右側を折り畳み、画面を広く示します", "右側の、選んだものの編集を開きます")
+        self.side_box.switched.connect(lambda on: settings.save(sceneSide=on))
+        for widget in (left, middle, self.side_box):
             whole.addWidget(widget)
         whole.setStretchFactor(1, 1)
         whole.setSizes([210, 700, 360])
+        self.show_folds()
         column.addWidget(whole, 1)
 
     def _build_tools(self):
@@ -140,7 +148,7 @@ class ScenePage(QWidget):
         self.inspector = QScrollArea(widgetResizable=True)
         self.inspector.setFrameShape(QScrollArea.Shape.NoFrame)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.inspector.setMinimumWidth(350)
+        self.inspector.setMinimumWidth(342)
         self.inspector.setWidget(body)
         return self.inspector
 
@@ -170,7 +178,7 @@ class ScenePage(QWidget):
         states = {}
         if self.element_panel.state != "Normal" and len(self.canvas.chosen) == 1:
             states = {self.canvas.chosen[0]: {self.element_panel.state}}
-        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment)
+        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled)
 
     def refresh(self):
         """今の内容に合わせる。"""
@@ -193,14 +201,29 @@ class ScenePage(QWidget):
         self.moment = None
         self.tween_panel.stop()
         self.canvas.still = False
+        self.veiled &= set(composing.names(document))
         self._load_tools(resolution)
         self.canvas.show_document(document)
         self.filter_problems()
-        self.tree.show_document(document, self.canvas.chosen, self.canvas.marked, model)
-        # ほかのタブで変えた開閉に合わせる
+        self.show_tree()
+        self.show_folds()
+        self.show_chosen(True)
+
+    def show_tree(self):
+        self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked, self.project.model, self.veiled)
+
+    def veil(self, id, on):
+        """編集の間だけ、部品とその子を隠す。on なら隠す。"""
+        self.veiled = self.veiled | {id} if on else self.veiled - {id}
+        self.tree.show_veiled(self.veiled)
+        self.canvas.redraw()
+
+    def show_folds(self):
+        """ほかのタブで変えた開閉に合わせる。"""
         for name in self.shelves.folds:
             self.shelves.show_opened(name, settings.scene_shelf(name))
-        self.show_chosen(True)
+        self.side_box.show_opened(settings.scene_shelf("Side"))
+        self.below.show_opened(settings.scene_shelf("Below"))
 
     def _load_tools(self, resolution):
         kind, model = self.document.kind, self.project.model
@@ -439,7 +462,7 @@ class ScenePage(QWidget):
 
     def drop_part(self, kind, source, point):
         """一覧からドラッグした部品を、放した位置に加える。"""
-        parent = composing.holder_at(self.canvas.easel.stage, point)
+        parent = composing.holder_at(self.canvas.easel.stage, point, self.veiled)
         self._add(kind, source or None, parent, point)
 
     def add_part(self, kind):
@@ -467,16 +490,18 @@ class ScenePage(QWidget):
         except Problem as exc:
             self.tell(exc.message)
             return
-        if self.apply([composing.add_element(self.document, element, parent and parent.key)], f"{element['id']} を加える"):
+        if self.apply([composing.add_element(self.document, element, parent and parent.key)], f"{element['id']} を追加する"):
             self.canvas.choose([element["id"]])
             self.canvas.setFocus()
 
     def rename(self, id, to):
         chosen, self.canvas.chosen = self.canvas.chosen, [to]
         self.element_panel.id = to
+        veiled = self.veiled
+        self.veiled = {to if name == id else name for name in veiled}
         if self.apply([dict(op="RenameElement", **composing.key_of(self.document), id=id, to=to)], f"{id} の ID を変える"):
             return True
-        self.canvas.chosen, self.element_panel.id = chosen, id
+        self.canvas.chosen, self.element_panel.id, self.veiled = chosen, id, veiled
         return False
 
     def lock(self, ids, on):
@@ -563,7 +588,7 @@ class ScenePage(QWidget):
             if self.apply(items, "複製"):
                 self.canvas.choose(made)
 
-    def delete(self, word="消す"):
+    def delete(self, word="削除する"):
         ids = self.usable()
         if ids:
             self.apply(composing.delete(self.document, ids), f"{'、'.join(ids)} を{word}")
@@ -571,7 +596,7 @@ class ScenePage(QWidget):
     def move_into(self, ids, parent, index):
         items = composing.move_into(self.document, ids, parent, index)
         if not items or not self.apply(items, "ヒエラルキーを変える"):
-            self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked, self.project.model)
+            self.show_tree()
 
     def reorder(self, step):
         """重なりの順を変える。step は 1（手前）、-1（奥）か、大きな数（端まで）とする。"""
@@ -653,7 +678,7 @@ class ScenePage(QWidget):
 
     def add_start(self, scene, element, event):
         items, place = flowing.add_start(self.project, scene, element, event)
-        if self.apply(items, "きっかけを加える"):
+        if self.apply(items, "きっかけを追加する"):
             self.show_start(element, place.start, event)
 
     def pick_port(self, scene, key):
@@ -706,11 +731,11 @@ class ScenePage(QWidget):
                     entry.triggered.connect(lambda _, id=element["id"]: self.canvas.choose([id]))
                 menu.addSeparator()
         some = bool(self.usable())
-        add("切り取り\tCtrl+X", "選んだ部品を、写してから消します", self.cut, some)
+        add("切り取り\tCtrl+X", "選んだ部品を、写してから削除します", self.cut, some)
         add("コピー\tCtrl+C", "選んだ部品を写します", self.copy, some)
-        add("貼り付け\tCtrl+V", "写した部品を加えます", self.paste, self.clip() is not None)
+        add("貼り付け\tCtrl+V", "写した部品を追加します", self.paste, self.clip() is not None)
         add("複製\tCtrl+D", "選んだ部品を、少しずらして複製します", self.duplicate, some)
-        add("消す\tDelete", "選んだ部品を消します", self.delete, some)
+        add("削除\tDelete", "選んだ部品を削除します", self.delete, some)
         menu.addSeparator()
         one = len(chosen) == 1 and some
         add("最も手前へ", "同じ親の中で、最も手前に描きます", lambda: self.reorder(10 ** 6), one)
@@ -742,7 +767,7 @@ class ScenePage(QWidget):
             event.ignore()
 
     def choose_all(self):
-        self.canvas.choose([node.element["id"] for node in self.canvas.easel.stage.nodes if not node.element["locked"]])
+        self.canvas.choose([node.element["id"] for node in self.canvas.easel.stage.nodes if not node.element["locked"] and not composing.veiled(node, self.veiled)])
 
     def escape(self):
         """親の部品を選ぶ。親がなければ、選択を外す。"""

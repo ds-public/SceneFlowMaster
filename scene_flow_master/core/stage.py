@@ -4,6 +4,7 @@
 - states: 加える状態。values: 置き換える項目。scroll: 動かした量（右と下が正）
 - was: 変わる前の状態と、変わってからの時間（ミリ秒）。スタイルの stateDuration の間、見た目を混ぜる
 - tween: position、rotation、scale、opacity、color
+- veiled: 場所を空けたまま、子とともに見えなくする（シーン編集で使う）
 部品の名前は、シーンの部品では ID、再利用する部品の中では 親/ID、リストの項目では 親#番号/ID とする。
 """
 
@@ -159,7 +160,7 @@ class Stage:
         origin = [o + t for o, t in zip(origin, tween.get("position", (0, 0)))]
         rect["rotation"] += tween.get("rotation", 0)
         rect["scale"] = [s * t * float(shape["scale"]) for s, t in zip(rect["scale"], tween.get("scale", (1, 1)))]
-        opacity = float(element["opacity"]) * float(shape["opacity"]) * tween.get("opacity", 1) * (parent.opacity if parent else 1)
+        opacity = float(element["opacity"]) * float(shape["opacity"]) * tween.get("opacity", 1) * (parent.opacity if parent else 1) * (not live.get("veiled"))
         colors = (parent.colors if parent else ()) + ((tween["color"],) if "color" in tween else ())
         clips = parent.clips if parent else ()
         if parent is not None and parent.content is not None:

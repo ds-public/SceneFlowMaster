@@ -89,7 +89,7 @@ class ImportDialog(Asking):
             return "ID が重複しています", f"{id} が重複しています。別の ID にしてください"
         same = next((name for name in self.assets if name.casefold() == id.casefold()), None)
         if same is None:
-            return "加える", ""
+            return "追加", ""
         if same != id or self.assets[same]["kind"] != kind:
             return "ID が使われています", f"{id} は、ほかの素材（{KINDS[self.assets[same]['kind']]} {same}）が使っています"
         return "差し替える", ""

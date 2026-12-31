@@ -325,7 +325,7 @@ class Start(Dialog):
         name, usable = row.data(PATH), bool(row.flags())
         for draw, text, action, enabled, tip in (
                 (menu_icons.folder, f"{filer()}で表示", self.reveal, usable, "プロジェクトのフォルダを開きます"),
-                (menu_icons.trash, "リストからプロジェクトを削除", self.remove, True, "この一覧から除くだけで、フォルダは消しません")):
+                (menu_icons.trash, "リストからプロジェクトを削除", self.remove, True, "この一覧から除くだけで、フォルダは削除しません")):
             entry = menu.addAction(menu_icons.menu_icon(draw, theme.code("text")), text)
             entry.setEnabled(enabled)
             entry.setToolTip(tip)
