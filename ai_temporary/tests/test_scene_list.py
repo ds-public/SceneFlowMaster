@@ -7,9 +7,9 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QMenu
+from PySide6.QtWidgets import QApplication, QMenu, QStyle, QStyleOptionSlider
 
 from sample import build
 from scene_flow_master.adapters import settings
@@ -208,3 +208,37 @@ def test_group_menu(window, menu, monkeypatch, kind, label):
     monkeypatch.setattr(window.flow, "run", lambda dialog: dialog.line.setText("Fresh") or True)
     menu(group)[f"{label}を追加…"].trigger()
     assert window.project.model.scenes["Fresh"].kind == kind
+
+
+@pytest.mark.parametrize("more", [1, 3, 40])
+def test_scroll_bar_follows_drag(window, more):
+    """少しだけあふれているときも、つまみをドラッグすると、端まで動く。"""
+    scenes, bar = window.scenes, window.scenes.verticalScrollBar()
+    window.resize(1300, 800)
+    window.show()
+    window.tabs.setCurrentIndex(0)
+    QTest.qWait(50)
+
+    def add(names):
+        window.edit([dict(op="CreateScene", kind="Screen", id=name, values={}) for name in names], "x")
+        QTest.qWait(10)
+    count = 0
+    while bar.maximum() == 0 and count < 60:
+        add([f"S{count}"])
+        count += 1
+    if more > 1:
+        add([f"M{index}" for index in range(more - 1)])
+    assert bar.isVisible() and bar.maximum() > 0
+    bar.setValue(0)
+    option = QStyleOptionSlider()
+    bar.initStyleOption(option)
+    thumb = bar.style().subControlRect(QStyle.ComplexControl.CC_ScrollBar, option, QStyle.SubControl.SC_ScrollBarSlider, bar)
+    QTest.mousePress(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, thumb.center())
+    left = bar.height() - thumb.height()
+    QTest.mouseMove(bar, thumb.center() + QPoint(0, left // 2))
+    assert 0 < bar.value() < bar.maximum()
+    QTest.mouseMove(bar, thumb.center() + QPoint(0, left))
+    assert bar.value() == bar.maximum()
+    QTest.mouseMove(bar, thumb.center())
+    assert bar.value() == 0
+    QTest.mouseRelease(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, thumb.center())

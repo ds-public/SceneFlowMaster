@@ -10,7 +10,7 @@ from .flow import MOVES, all_transitions
 from .model import elements
 from .structure import starts
 
-WIDTH, HEADER, ROW, PADDING = 240, 44, 22, 8
+WIDTH, HEADER, ROW, PADDING = 240, 28, 22, 8
 # 縮小した画面の、最大の高さ
 PICTURE = 180
 GAP = 100, 40

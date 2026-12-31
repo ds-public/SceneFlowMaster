@@ -157,8 +157,11 @@ def _node(sheet, project, item, place, pictures):
     first = document.id == model.project.data["startScreen"]
     pen.rectangle((x, y, x + width - 1, y + height - 1), fill=BODY, outline=color if first else EDGE, width=2 if first else 1)
     pen.rectangle((x, y, x + width - 1, y + graph.HEADER - 1), fill=color)
-    sheet.words(x + 8, y + 14, document.data["name"] or document.id, "#FFFFFF", 15, width - 16)
-    sheet.words(x + 8, y + 33, f"{LABELS[document.kind]}  {document.id}" + ("  ▶ 開始" if first else ""), "#FFFFFF", 11, width - 16)
+    # 画像にはマウスを重ねられないので、画面と違い、ID も書く
+    name = document.data["name"]
+    note = "  ".join(filter(None, ("▶ 開始" if first else "", document.id if name else "")))
+    used = sheet.words(x + width - 8, y + graph.HEADER / 2, note, "#FFFFFF", 11, width // 2, True) + 8 if note else 0
+    sheet.words(x + 8, y + graph.HEADER / 2, name or document.id, "#FFFFFF", 15, width - 16 - used)
     sheet.image.paste(_thumbnail(project, document.id, item.picture, pictures),
                       (x + (width - item.picture[0]) // 2, y + graph.HEADER))
     middle = y + item.rows + graph.ROW / 2

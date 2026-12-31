@@ -43,7 +43,7 @@ COLORS = dict(
 STYLE = Template("""
 QWidget { font-size:13px; color:$text; background:$window; selection-background-color:$selected; selection-color:$selected_text; }
 QSplitter::handle { background:$splitter; }
-QScrollBar { background:$track; }
+QScrollBar { background:$track; margin:0; padding:0; border:none; }
 QScrollBar:vertical { width:12px; }
 QScrollBar:horizontal { height:12px; }
 QScrollBar::handle { background:$handle; border-radius:4px; min-height:18px; min-width:18px; }

@@ -70,6 +70,8 @@ class SceneList(QTreeWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setIndentation(14)
+        # 行の単位で動かすと、あふれが少ないとき、つまみを大きく引くまで動かない
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.groups, self.rows, self.model_ = {}, {}, None
         self.words = []
         # 畳んだ種類。探している間に開いたものは、覚えない

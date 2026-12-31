@@ -54,6 +54,15 @@ def _font(size, bold=False):
     return font
 
 
+def counted(marks, messages):
+    """見出しの右の数値の説明。"""
+    errors, warnings = marks
+    many = "、".join(filter(None, (f"エラー {errors} 件" if errors else "", f"警告 {warnings} 件" if warnings else "")))
+    more = [f"ほか {len(messages) - 6} 件"] if len(messages) > 6 else []
+    return "\n".join([f"検証で見つかった{'エラー' if errors else '警告'}の数です", f"（{many}）", *(f"・{text}" for text in messages[:6]), *more,
+                      "エラーがあると、指示書を出力できません" if errors else "警告は残っていても、指示書を出力できます"])
+
+
 class NodeItem(QGraphicsItem):
     def __init__(self, view, id):
         super().__init__()
@@ -96,6 +105,14 @@ class NodeItem(QGraphicsItem):
             return None
         return row, point.x() >= self.shape_data.size[0] - GRIP
 
+    def badge(self):
+        """検証で見つかった問題の数を示す範囲。問題がなければ None。"""
+        return QRectF(self.shape_data.size[0] - 34, 6, 28, 16) if any(self.marks) else None
+
+    def lock_mark(self):
+        """錠の印の範囲。ロックしていなければ None。"""
+        return QRectF(self.shape_data.size[0] - (52 if any(self.marks) else 18), 6, 12, 15) if self.locked else None
+
     def words(self, painter, key, text, x, middle, width, size=13, bold=False, right=False):
         """収まらない文は、省略記号を付けて縮める。縮めた結果は、内容が変わるまで使い続ける。"""
         font = self.view.fonts[size, bold]
@@ -120,17 +137,22 @@ class NodeItem(QGraphicsItem):
         errors, warnings = self.marks
         if detailed:
             painter.setPen(QColor("#FFFFFF"))
-            note = "開始  " if self.first else ""
-            left = 52 if self.first else 34
             self._icon(painter, document.kind)
-            self.words(painter, "name", document.data["name"] or self.id, left, 14, width - left - 8, 15, True)
+            left = 52 if self.first else 34
+            right = min(rect.left() for rect in (self.badge(), self.lock_mark(), QRectF(width, 0, 0, 0)) if rect is not None)
+            self.words(painter, "name", document.data["name"] or self.id, left, 14, right - left - 6, 15, True)
             if self.first:
                 painter.save()
-                painter.translate(32, 5.5)
+                painter.translate(32, 6)
                 draw_start(painter)
                 painter.restore()
                 painter.setPen(QColor("#FFFFFF"))
-            self.words(painter, "id", f"{note}{LABELS[document.kind]}  {self.id}{'  （ロック中）' if self.locked else ''}", 8, 33, width - 60, 11)
+            if self.locked:
+                box = self.lock_mark()
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor("#FFFFFF"), 1.6))
+                painter.drawArc(QRectF(box.x() + 2.5, box.y() + 0.8, 7, 9), 0, 180 * 16)
+                painter.fillRect(QRectF(box.x() + 0.5, box.y() + 6, 11, 8), QColor("#FFFFFF"))
         picture = QRectF((width - shape.picture[0]) / 2, graph.HEADER, *shape.picture)
         painter.fillRect(picture, QColor("#14161A"))
         if self.picture is not None:
@@ -138,7 +160,7 @@ class NodeItem(QGraphicsItem):
         if errors or warnings:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#E5484D" if errors else "#E0A100"))
-            badge = QRectF(width - 34, 24, 28, 16)
+            badge = self.badge()
             painter.drawRoundedRect(badge, 8, 8)
             if detailed:
                 painter.setPen(QColor("#FFFFFF"))
@@ -317,6 +339,15 @@ class ContainerItem(QGraphicsItem):
     def exit(self):
         return QPointF(self.size[0], graph.TITLE / 2)
 
+    @property
+    def marks(self):
+        """中のシーンの、エラーと警告の数。"""
+        return tuple(sum(self.view.node_items[id].marks[side] for id in self.members) for side in (0, 1))
+
+    def badge(self):
+        """折り畳んだ箱の、問題の数を示す範囲。なければ None。"""
+        return QRectF(self.size[0] - 34, graph.TITLE + 2, 28, 16) if self.closed and any(self.marks) else None
+
     def grip_at(self, point):
         """つかめる所か。開いた枠では、見出しだけとする。"""
         return self.frame().contains(point) and (self.closed or point.y() < graph.TITLE)
@@ -372,7 +403,7 @@ class ContainerItem(QGraphicsItem):
         painter.drawRect(box)
         painter.setBrush(color.darker(170) if theme.current == theme.DARK else color)
         painter.drawRect(QRectF(0, 0, box.width(), graph.TITLE))
-        errors, warnings = (sum(view.node_items[id].marks[side] for id in self.members) for side in (0, 1))
+        errors, warnings = self.marks
         if painter.worldTransform().m11() >= SMALL:
             painter.setPen(QColor("#FFFFFF"))
             way = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -390,7 +421,7 @@ class ContainerItem(QGraphicsItem):
                 painter.setFont(view.fonts[13, False])
                 painter.drawText(QRectF(0, graph.TITLE, box.width(), box.height() - graph.TITLE), Qt.AlignmentFlag.AlignCenter, "ここにシーンを入れます")
         if self.closed and (errors or warnings):
-            badge = QRectF(box.width() - 34, graph.TITLE + 2, 28, 16)
+            badge = self.badge()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#E5484D" if errors else "#E0A100"))
             painter.drawRoundedRect(badge, 8, 8)
@@ -899,12 +930,19 @@ class FlowView(QGraphicsView):
                 text = port.text + ("\n右端の丸からノードへドラッグすると、線を引けます" if port.fixed != "cancel" else "")
                 shape = Qt.CursorShape.CrossCursor if found[1] and port.fixed != "cancel" else None
             else:
-                text = "\n".join(filter(None, (f"{LABELS[item.shape_data.document.kind]} {item.id}", item.shape_data.document.data["memo"],
-                                               *self.messages.get(item.id, ())[:6])))
+                document = item.shape_data.document
+                if (badge := item.badge()) and badge.contains(spot):
+                    text = counted(item.marks, self.messages.get(item.id, ()))
+                elif (mark := item.lock_mark()) and mark.contains(spot):
+                    text = "ロックしています。右側の「ロックする」を外すまで、変更と削除ができません"
+                else:
+                    text = "\n".join(filter(None, (LABELS[document.kind], f"ID: {item.id}", document.data["memo"])))
         elif isinstance(item, EdgeItem):
             text = f"{item.link.scene} → {item.link.target}" + (f"\n{item.link.screen} での上書き" if item.link.screen else "") + "\nDelete で消せます"
         elif isinstance(item, ContainerItem):
             text, side = item.text(), item.rim_at(spot)
+            if (badge := item.badge()) and badge.contains(spot):
+                text = counted(item.marks, [found for id in item.members for found in self.messages.get(id, ())])
             if side:
                 shape = (Qt.CursorShape.SizeVerCursor if not side[0] else Qt.CursorShape.SizeHorCursor if not side[1]
                          else Qt.CursorShape.SizeFDiagCursor if side[0] == side[1] else Qt.CursorShape.SizeBDiagCursor)

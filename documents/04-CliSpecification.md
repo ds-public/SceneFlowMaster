@@ -91,7 +91,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 `render-toast --slot N --text 文 --output FILE` は、トーストの PNG を、`render-common-dialog --input FILE --output FILE` は、汎用ダイアログの PNG を出力する。どちらも、仮想画面の大きさで、背後は透明とする。`--input` には、`OpenCommonDialog` の動作の JSON を渡す（`-` は標準入力）。`--size` と `--zoom` も使える。
 
-`render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。長いほうの辺が 8192 を超えるときは、縮小する。
+`render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。ただし、見出しには ID も示す。長いほうの辺が 8192 を超えるときは、縮小する。
 
 ### 3.5 プレビューの操作
 

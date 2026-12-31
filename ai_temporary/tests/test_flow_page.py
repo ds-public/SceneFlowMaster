@@ -570,3 +570,30 @@ def test_single_write_waits_for_unsaved_changes(window, qtbot, choice):
     assert (names["Title"], names["Shop"]) == (("画面", "AI") if choice == 0 else ("タイトル", ""))
     if choice == 0:
         qtbot.waitUntil(lambda: data(window, "Shop")["name"] == "AI", timeout=5000)
+
+
+def test_header_tips(window, hand):
+    view = window.flow.view
+    window.edit([dict(op="SetScene", id="Shop", values=dict(name="お店", memo="一行目\n二行目"))], "x")
+    window.check_problems()
+    view.show_all()
+    item = view.node_items["Shop"]
+
+    def tip(x, y, item=item):
+        hand.mouse(QEvent.Type.MouseMove, view.mapFromScene(item.pos() + QPointF(x, y)), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton)
+        return view.viewport().toolTip()
+    view.set_marks({}, {})
+    assert tip(225, 14) == tip(80, 14) == "スクリーン\nID: Shop\n一行目\n二行目"
+    view.set_marks({"Shop": (0, 2)}, {"Shop": ["甲", "乙"]})
+    assert tip(80, 14) == "スクリーン\nID: Shop\n一行目\n二行目"
+    assert tip(220, 14).startswith("検証で見つかった警告の数です\n（警告 2 件）\n・甲\n・乙")
+    view.set_marks({"Shop": (1, 7)}, {"Shop": list("一二三四五六七八")})
+    found = tip(220, 14)
+    assert found.startswith("検証で見つかったエラーの数です\n（エラー 1 件、警告 7 件）") and "ほか 2 件" in found
+    window.edit([dict(op="Lock", scene="Shop")], "x")
+    view.set_marks({"Shop": (1, 0)}, {"Shop": ["甲"]})
+    assert tip(194, 14).startswith("ロックしています") and tip(220, 14).startswith("検証で")
+    # 折り畳んだコンテナの数値にも出す
+    window.edit([dict(op="SetContainers", containers=[dict(scenes=["Shop"], closed=True)])], "x")
+    view.set_marks({"Shop": (1, 0)}, {"Shop": ["甲"]})
+    assert tip(220, 50, view.container_items[0]).startswith("検証で見つかったエラーの数です")
