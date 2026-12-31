@@ -686,6 +686,30 @@ def test_blocks_input_setting(shop):
     assert page.document.data["blocksInput"] is False and screens() == before
 
 
+def test_cancel_button_setting(shop):
+    """シーンの設定欄で選ぶ。ID を変えると一緒に変わり、部品を消すと外れる。"""
+    page = shop.open("Setting")
+    page.canvas.choose([])
+    choice, _ = page.setting_panel.fields["cancelElement"]
+    assert choice.isVisible() and choice.known is None
+    page = shop.open("Footer")
+    page.canvas.choose([])
+    page.setting_panel.set("外す", cancelElement=None)
+    assert page.document.data["cancelElement"] is None
+    shop.fill(page.setting_panel.form, cancelElement="Back")
+    assert page.document.data["cancelElement"] == "Back"
+    page.apply([dict(op="RenameElement", scene="Footer", id="Back", to="Return")], "ID を変える")
+    assert page.document.data["cancelElement"] == "Return"
+    # Return は「お店」の上書きが使っていて消せないため、参照のないボタンで確かめる
+    page = shop.open("Opening")
+    page.canvas.choose([])
+    page.apply([dict(op="SetScene", id="Opening", values=dict(cancelElement="Skip"))], "指定する")
+    assert page.document.data["cancelElement"] == "Skip"
+    page.canvas.choose(["Skip"])
+    page.delete()
+    assert "Skip" not in composing.names(page.document) and page.document.data["cancelElement"] is None
+
+
 def test_problems_in_page(shop):
     page = shop.open("Title")
     shop.window.check_problems()

@@ -270,13 +270,14 @@ def scene(kind, own):
     parts = COMMON | own | dict(tweens=default(ref("Tweens"), {}))
     parts |= dict(
         focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=ON, remember=OFF if kind == "Dialog" else ON)), {}),
+        cancelElement=default(nullable(target("element")), None),
         triggers=default(array(union("event", list(TRIGGERS))), []),
         elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
     return document(kind, parts, elements(ALL, True) | actions(kind) | TRIGGERS)
 
 
 BUTTONS = ["South", "East", "West", "North", "LeftShoulder", "RightShoulder", "LeftTrigger", "RightTrigger", "Start", "Select",
-           *(part + side for part in ("DPad", "LeftStick") for side in ("Up", "Down", "Left", "Right"))]
+           *(part + side for part in ("DPad",) for side in ("Up", "Down", "Left", "Right"))]
 KEYS = [*(chr(c) for c in range(65, 91)), *map(str, range(10)), *(f"F{n}" for n in range(1, 13)), "Up", "Down", "Left", "Right",
         "Enter", "Space", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Shift",
         "Control", "Alt"]
@@ -290,9 +291,9 @@ def assigned(name, keys, buttons):
 
 INPUTS = dict(
     Submit=assigned("決定", ["Enter", "Space"], ["South"]), Cancel=assigned("キャンセル", ["Escape"], ["East"]),
-    Up=assigned("上", ["Up", "W"], ["DPadUp", "LeftStickUp"]), Down=assigned("下", ["Down", "S"], ["DPadDown", "LeftStickDown"]),
-    Left=assigned("左", ["Left", "A"], ["DPadLeft", "LeftStickLeft"]),
-    Right=assigned("右", ["Right", "D"], ["DPadRight", "LeftStickRight"]),
+    Up=assigned("上", ["Up", "W"], ["DPadUp"]), Down=assigned("下", ["Down", "S"], ["DPadDown"]),
+    Left=assigned("左", ["Left", "A"], ["DPadLeft"]),
+    Right=assigned("右", ["Right", "D"], ["DPadRight"]),
     TabPrevious=assigned("前のタブ", ["Q"], ["LeftShoulder"]), TabNext=assigned("次のタブ", ["E"], ["RightShoulder"]),
     ScrollUp=assigned("文を上へ送る", ["PageUp"], ["LeftShoulder"]), ScrollDown=assigned("文を下へ送る", ["PageDown"], ["RightShoulder"]),
     Menu=assigned("メニュー", ["Tab"], ["Start"]))
@@ -392,12 +393,14 @@ STEP = dict(choose=optional(array(KEY)))
 AIM = dict(element=optional(text(200, 1)), item=optional(number(0, kind="integer")), position=optional(vector()), touch=optional(BOOL))
 STEPS = dict(
     Wait=dict(seconds=optional(SECONDS), until=optional(enum("Idle"))), Click=AIM | dict(button=optional(number(0, kind="integer"))), LongPress=AIM, Hover=AIM,
-    Drag=AIM | dict(by=vector()), Input=dict(input=target("input"), seconds=optional(SECONDS)),
+    Drag=AIM | dict(by=vector()), Input=dict(input=target("input"), seconds=optional(SECONDS), device=optional(enum("Keyboard", "Gamepad", "Mouse"))),
+    Stick=dict(left=optional(vector(number(-1, 1))), right=optional(vector(number(-1, 1))), seconds=SECONDS),
     SetValue=dict(element=text(200, 1), value=dict(type=["string", "number", "boolean"])),
     RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
     Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), commonDialog=optional(BOOL),
                 toasts=optional(array(obj(dict(slot=number(0, SLOTS - 1, "integer"), text=text())))),
-                focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL)))
+                focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL),
+                mode=optional(enum("MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"))))
 
 
 def script():
@@ -420,6 +423,8 @@ def build():
         cursor=default(obj(dict(
             hover=default(enum("Pointer", "Focus"), "Pointer"),
             pointer=default(obj(dict(image=default(IMAGE, None), hotspot=default(vector(RATIO), [0, 1]))), {}),
+            stick=default(obj(dict(image=default(IMAGE, None), speed=default(number(0.1, 10), 1), slow=default(number(0.1, 1), 0.6),
+                                   scroll=default(number(0.1, 10), 1))), {}),
             focus=default(obj(dict(image=default(IMAGE, None), fit=default(enum("Point", "Frame"), "Point"),
                                    anchor=default(vector(), [0, 0.5]), pivot=default(vector(), [1, 0.5]),
                                    offset=default(vector(), [-2, 0]), padding=default(EDGES, [0, 0, 0, 0]))), {}))), {}),

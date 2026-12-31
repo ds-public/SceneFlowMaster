@@ -65,6 +65,15 @@
 				"remember"
 			]
 		},
+		"cancelElement": {
+			"type": [
+				"string",
+				"null"
+			],
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true,
+			"x-ref": "element"
+		},
 		"triggers": {
 			"type": "array",
 			"items": {
@@ -110,6 +119,7 @@
 		"blocksInput",
 		"tweens",
 		"focus",
+		"cancelElement",
 		"triggers",
 		"elements"
 	],

@@ -25,6 +25,13 @@ REPEAT_FIRST, REPEAT_NEXT = 400, 100
 ENDLESS = 10000
 # 押したまま、これより大きく動かすと、ドラッグとみなす
 DRAG = 4
+# 入力モード。ポインター操作は、マウス、ゲームパッドの左スティック、タッチ。コンソール操作は、キーボードとゲームパッド
+MOUSE, KEYBOARD, GAMEPAD, STICK, TOUCH = MODES = "MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"
+CONSOLES = {KEYBOARD, GAMEPAD}
+# スティックの遊び。これより深く倒すと、使われたとみなす
+DEAD = 0.25
+# スティックの動きを計算する間隔
+STRIDE = 20
 # カーソルの濃さが 1 周する時間
 BEAT = 1000
 
@@ -119,7 +126,9 @@ class Player:
         self.screen, self.layouts, self.dialogs, self.toasts, self.waiting_toasts = None, [], [], [], []
         self.history, self.memory, self.focus = [], {}, None
         self.bgm, self.sounds, self.log = None, [], []
-        self.device, self.mouse, self.pressed, self.held = "Mouse", None, None, None
+        self.mode, self.mouse, self.pressed, self.held = MOUSE, None, None, None
+        # スティックの傾きと、ポインターが反応する部品に重なっているか
+        self.sticks, self._over = ((0.0, 0.0), (0.0, 0.0)), None
         self.editing = self.popup = self.question = None
         self.calls, self.queue, self.processes = [], [], []
         self.choices = []
@@ -147,7 +156,17 @@ class Player:
         heapq.heappush(self._heap, (self.now + delay, next(self._serial), call, args))
 
     def advance(self, amount):
-        """amount ミリ秒だけ進める。"""
+        """amount ミリ秒だけ進める。スティックを倒している間は、細かく分けて動かす。"""
+        while amount > 0 and not self.ended and any(map(self._tilt, self.sticks)):
+            part = min(amount, STRIDE)
+            self._steer(part / 1000)
+            self._advance(part)
+            amount -= part
+            if not amount:
+                return
+        self._advance(amount)
+
+    def _advance(self, amount):
         self._steps = 0
         target = self.now + amount
         while self._heap and self._heap[0][0] <= target and not self.ended:
@@ -870,9 +889,9 @@ class Player:
         """コンソール操作用のカーソルを表示する (シーン, 部品の名前)。なければ None。"""
         if self.ended:
             return None
-        if self.device == "Console":
+        if self.mode in CONSOLES:
             return self.position
-        if self.device == "Mouse" and self.project["cursor"]["hover"] == "Focus":
+        if self.mode != TOUCH and self.project["cursor"]["hover"] == "Focus":
             return self.hover()
         return None
 
@@ -905,12 +924,12 @@ class Player:
             return True
         return any(item and self._actions(shown, item) for item in (self._interaction(node, "Click"), self._interaction(node, "LongPress")))
 
-    def _decide(self, actions):
-        """決定の音。動作に PlaySe があれば鳴らさない。"""
+    def _decide(self, actions, cancels=False):
+        """決定の音。キャンセルのボタンなら、キャンセルの音。動作に PlaySe があれば鳴らさない。"""
         def has(items):
             return any(item["action"] == "PlaySe" or item["action"] == "Branch" and any(has(case["actions"]) for case in item["cases"]) for item in items)
         if not has(actions):
-            self.play(self.project["se"]["submit"])
+            self.play(self.project["se"]["cancel" if cancels else "submit"])
 
     def _activate(self, shown, node, key):
         """部品を決定する。"""
@@ -928,7 +947,7 @@ class Player:
         actions = self._actions(shown, found) if found else ()
         if kind == "Slider" or kind == "Button" and not actions or element.get("selected") is True and kind in ("TabButton", "RadioButton"):
             return "Accepted"
-        self._decide(actions)
+        self._decide(actions, self.cancel_button(shown) is not None and self.cancel_button(shown).key == node.key)
         if kind == "TextInput":
             self.editing = shown, node.key
         elif kind == "DropDown":
@@ -1031,7 +1050,7 @@ class Player:
 
     def hover(self):
         """マウスを重ねている、反応する部品。(シーン, 名前)。"""
-        if self.device != "Mouse" or self.mouse is None or not self.operable:
+        if self.mode not in (MOUSE, STICK) or self.mouse is None or not self.operable:
             return None
         found = self._catch(self.mouse)
         if not found or not self._reacts(*found[:2]) or found[1].element["type"] == "ListView" and "#" not in found[2]:
@@ -1050,22 +1069,109 @@ class Player:
     def pointer_move(self, point):
         """マウスを動かす。point が None なら、画面の外へ出す。"""
         self._steps = 0
-        if self.device != "Touch" or not self.pressed:
+        touching = self.mode == TOUCH and self.pressed
+        if not touching:
+            if point is None and self.mode not in (MOUSE, TOUCH):
+                return  # 隠しているマウスが外へ出ても、モードを変えない
+            self._change_mode(MOUSE)
             self.mouse = point
+        self._point(point)
+        self._pump()
+
+    def _point(self, point):
+        """指す点が動いた。反応する部品に重なっていれば、その場所を返す。"""
         if self.pressed:
             self._drag(point)
-        else:
-            self.device = "Mouse"
-            if hover := self.hover():
-                found = self._catch(point)
-                if (found[0].id, found[2]) == hover:
-                    self._follow(found)
+        elif hover := self.hover():
+            found = self._catch(point)
+            if (found[0].id, found[2]) == hover:
+                self._follow(found)
+            return hover
+        return None
+
+    # ---- 入力モード
+
+    def _change_mode(self, mode):
+        """入力モードを変える。変わったら True。押している途中のものは、取りやめる。"""
+        if mode == self.mode:
+            return False
+        if mode == STICK:
+            # コンソール操作からは、カーソルのある部品に、ポインターを出す
+            if self.mode in CONSOLES or self.mouse is None:
+                self.mouse = self._center()
+            self.mouse = tuple(min(max(0.0, value), size - 0.001) for value, size in zip(self.mouse, self.area))
+        self.mode, self.pressed, self.held = mode, None, None
+        return True
+
+    def _center(self):
+        """カーソルのある部品の中央。なければ、画面の中央。"""
+        node = self.position and self._target(self.stage(self._scene(self.position[0])), self.position[1])
+        return layout.apply(node.matrix, [size / 2 for size in node.size]) if node else tuple(size / 2 for size in self.area)
+
+    @staticmethod
+    def _tilt(stick):
+        """倒した深さ。遊びの範囲は 0、最大を 1 とする。"""
+        return max(0.0, min(1.0, math.hypot(*stick)) - DEAD) / (1 - DEAD)
+
+    def tilt(self, left=(0, 0), right=(0, 0)):
+        """スティックを倒す。戻すまで、advance で進めた時間だけ働く。右と上を正とする。"""
+        self.sticks = tuple(map(float, left)), tuple(map(float, right))
+        if self.ended:
+            return "Blocked"
+        moving, scrolling = map(self._tilt, self.sticks)
+        if moving:
+            self._change_mode(STICK)
+            self._over = self.hover()
+        elif scrolling and self.mode != STICK:
+            self._change_mode(GAMEPAD)
         self._pump()
+        return "Accepted" if moving or scrolling else "Unused"
+
+    def _steer(self, seconds):
+        """スティックで、ポインターと、動かせる領域を動かす。"""
+        left, right = self.sticks
+        setting = self.project["cursor"]["stick"]
+        if self.ended:
+            return
+        if (depth := self._tilt(left)) and self.mode == STICK:
+            step = depth ** 2 / math.hypot(*left) * float(setting["speed"]) * self.area[1] * seconds
+            if self._over and not self.pressed:
+                step *= float(setting["slow"])
+            self.mouse = tuple(min(max(0.0, now + way * step), size - 0.001) for now, way, size in zip(self.mouse, left, self.area))
+            self._over = self._point(self.mouse)
+        if (depth := self._tilt(right)) and self.operable and self.mode in (GAMEPAD, STICK):
+            step = depth ** 2 / math.hypot(*right) * float(setting["scroll"]) * self.area[1] * seconds
+            if found := self._scrollable():
+                self._scroll_by(*found, right[0] * step, -right[1] * step)
+
+    def _scrollable(self):
+        """右スティックで動かす (シーン, 部品)。"""
+        if self.mode == STICK:
+            found = self._catch(self.mouse)
+            area = found and self._scroller(found[0], found[1].key)
+            return area and (found[0], area)
+        if self.position:
+            shown = self._scene(self.position[0])
+            node = self._target(self.stage(shown), self.position[1])
+            while node and node.parent and focusing.in_list(node):
+                node = node.parent
+            if node and (area := self._scroller(shown, node.key)):
+                return shown, area
+        for shown in self.scope()[::-1]:
+            for node in list(self.stage(shown).walk())[::-1]:
+                if node.content is not None and self._scroller(shown, node.key) and any(whole > size for whole, size in zip(node.content, node.size)):
+                    return shown, node
+        return None
 
     def pointer_down(self, point, touch=False):
         """押す。結果は Accepted、Blocked、Disabled、Missed。"""
         self._steps = 0
-        self.device, self.mouse = "Touch" if touch else "Mouse", None if touch else point
+        self._change_mode(TOUCH if touch else MOUSE)
+        self.mouse = None if touch else point
+        return self._push(point)
+
+    def _push(self, point):
+        """指す点を押す。"""
         self.pressed = self.held = None
         if not self.operable:
             return "Blocked"
@@ -1171,11 +1277,35 @@ class Player:
 
     def wheel(self, point, x, y):
         """右と下へ進む向きを正として、内容を動かす。"""
+        self._change_mode(MOUSE)
+        self.mouse = point
         found = self._catch(point) if self.operable else None
         area = found and self._scroller(found[0], found[1].key)
         moved = bool(area) and self._scroll_by(found[0], area, x, y)
         self._pump()
         return "Accepted" if moved else "Unused"
+
+    def cancel_button(self, shown):
+        """キャンセルの入力で使うボタン。指定がないか、表示していなければ None。"""
+        name = shown.document.data.get("cancelElement")
+        return name and next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and not focusing.in_list(node)
+                              and focusing.holder(node).element["id"] == name), None)
+
+    def _use_cancel(self, shown, node, switched):
+        """キャンセルのボタンへカーソルを移すか、実行する。"""
+        if not node.enabled:
+            self.play(self.project["se"]["disabled"])
+            return "Disabled"
+        place = shown.id, node.key
+        if self.mode in CONSOLES and self._spot(self._spots(), place):
+            if self.position != place:
+                self.play(self.project["se"]["cancel"])
+                self._set_position(place, False)
+                self._reveal(place)
+                return "Accepted"
+            if switched:
+                return "Switched"
+        return self._activate(shown, node, node.key)
 
     def _cancel(self, dialog):
         """cancelResult でダイアログを閉じる。汎用ダイアログでは、外側を押したときだけ使う。"""
@@ -1204,7 +1334,9 @@ class Player:
         elif name in ("Left", "Right") and many > 1:
             return self._set_position((dialog.id, f"Button{(now + (1 if name == 'Right' else -1)) % many}"))
         elif name == "Cancel" and (wanted := dialog.action["cancelButton"]) is not None:
-            if wanted != now:
+            if self.mode not in CONSOLES:
+                self._press_common(dialog, wanted)
+            elif wanted != now:
                 self.play(self.project["se"]["cancel"])
                 self._set_position((dialog.id, f"Button{wanted}"), False)
             elif not switched:
@@ -1221,15 +1353,35 @@ class Player:
 
     # ---- コンソール操作
 
-    def press(self, name):
-        """論理的な入力を押す。結果は Accepted、Switched、Blocked、Disabled、Unused。"""
+    def _mode_after(self, name, device):
+        """論理的な入力で変わる入力モード。"""
+        if device == "Mouse":
+            return MOUSE
+        if name in DIRECTIONS:
+            return KEYBOARD if device == "Keyboard" else GAMEPAD
+        if device == "Gamepad":
+            return STICK if self.mode == STICK else GAMEPAD
+        return KEYBOARD if name == "Submit" or self.mode in (GAMEPAD, STICK) else self.mode
+
+    def press(self, name, device="Keyboard"):
+        """論理的な入力を押す。device は Keyboard、Gamepad か、Cancel に使う Mouse（右ボタン）。
+
+        結果は Accepted、Switched、Blocked、Disabled、Missed、Unused。
+        """
         self._steps = 0
         if name not in self.project["inputs"]:
             raise Problem("UNKNOWN_ID", f"入力 {name} は存在しません。", value=name)
         if self.editing and name not in ("Submit", "Cancel"):
             return "Unused"
         self.pressed = None
-        switched, self.device = self.device != "Console", "Console"
+        pointing = self.mode not in CONSOLES
+        self._change_mode(self._mode_after(name, device))
+        switched = pointing and self.mode in CONSOLES
+        if self.mode == STICK and name == "Submit" and not self.editing:
+            result = self._push(self.mouse)
+            if self.pressed:
+                self.held = dict(name=name, done=False, pointer=True)
+            return result
         if switched and name in POSITIONAL and not self.editing:
             self._pump()
             return "Switched"
@@ -1254,6 +1406,9 @@ class Player:
         mark = self.held
         if mark and mark["name"] == name:
             self.held = None
+            if mark.get("pointer"):
+                self.pointer_up(self.mouse)
+                return
             if mark.get("button") and not mark["done"] and self.operable:
                 self._activate(*mark["button"])
         self._pump()
@@ -1276,6 +1431,8 @@ class Player:
         if name in ("TabPrevious", "TabNext") and self._next_tab(1 if name == "TabNext" else -1):
             return "Accepted"
         for shown in self.scope()[::-1]:
+            if name == "Cancel" and (node := self.cancel_button(shown)):
+                return self._use_cancel(shown, node, switched)
             for trigger in shown.document.data["triggers"]:
                 if trigger["event"] == "Input" and trigger["input"] == name:
                     actions = self._actions(shown, trigger)
@@ -1436,6 +1593,9 @@ class Player:
             view = next((view for view in views[::-1] if view.stage.document.id == cursor[0]), None)
             node = view and self._target(view.stage, cursor[1])
         point = self.mouse if self.project["cursor"]["hover"] == "Pointer" and self.hover() else None
+        plain = None
+        if self.mode == STICK and not self.ended and (point is None or self.project["cursor"]["pointer"]["image"] is None):
+            point, plain = None, self.mouse
         # 目立つように、濃さを 1、0.5、1 と繰り返す。描き直しを減らすため、段階に分ける
         beat = round((0.75 + 0.25 * math.cos(2 * math.pi * (self.now % BEAT) / BEAT)) * 40) / 40
-        return showing.items(painter, self.area, views, node, point, self.fade(), beat)
+        return showing.items(painter, self.area, views, node, point, self.fade(), beat, plain)

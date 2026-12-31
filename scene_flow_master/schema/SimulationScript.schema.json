@@ -54,6 +54,9 @@
 						"$ref": "#/$defs/Step_Input"
 					},
 					{
+						"$ref": "#/$defs/Step_Stick"
+					},
+					{
 						"$ref": "#/$defs/Step_SetValue"
 					},
 					{
@@ -77,6 +80,7 @@
 					"Hover",
 					"Drag",
 					"Input",
+					"Stick",
 					"SetValue",
 					"RuntimeEvent",
 					"Resize",
@@ -320,6 +324,14 @@
 					"minimum": 0,
 					"x-decimals": 3
 				},
+				"device": {
+					"type": "string",
+					"enum": [
+						"Keyboard",
+						"Gamepad",
+						"Mouse"
+					]
+				},
 				"choose": {
 					"type": "array",
 					"items": {
@@ -332,6 +344,53 @@
 			"required": [
 				"do",
 				"input"
+			],
+			"additionalProperties": false
+		},
+		"Step_Stick": {
+			"type": "object",
+			"properties": {
+				"do": {
+					"type": "string",
+					"const": "Stick"
+				},
+				"left": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": -1,
+						"maximum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"right": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": -1,
+						"maximum": 1
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"seconds": {
+					"type": "number",
+					"minimum": 0,
+					"x-decimals": 3
+				},
+				"choose": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					}
+				}
+			},
+			"required": [
+				"do",
+				"seconds"
 			],
 			"additionalProperties": false
 		},
@@ -529,6 +588,16 @@
 				},
 				"ended": {
 					"type": "boolean"
+				},
+				"mode": {
+					"type": "string",
+					"enum": [
+						"MousePointer",
+						"KeyboardConsole",
+						"GamepadConsole",
+						"GamepadPointer",
+						"Touch"
+					]
 				},
 				"choose": {
 					"type": "array",

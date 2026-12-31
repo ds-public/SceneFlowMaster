@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 
 from ..adapters import settings, sounds
 from ..application import rendering, simulating, viewing
-from ..core.player import SCROLLS
+from ..core.player import MOUSE, SCROLLS, TOUCH
 from ..core.problem import Problem
 from . import theme
 from .gamepad import Gamepad
@@ -21,6 +21,7 @@ from .widgets import LABELS, Number, panel, plain, scene_label
 
 ROLE = Qt.ItemDataRole.UserRole
 ZOOMS = {0: "全体", 1: "1 倍", 2: "2 倍", 3: "3 倍", 4: "4 倍"}
+MODE_NAMES = dict(MousePointer="マウス", KeyboardConsole="キーボード", GamepadConsole="ゲームパッド", GamepadPointer="ゲームパッド（ポインター）", Touch="タッチ")
 NARROW = "表示領域に収まりません。ウィンドウを広げると選べます"
 # 1 回に進める時間の上限（秒）。ウィンドウの移動などで止まった間の分を、まとめて進めない
 LEAP = 0.1
@@ -69,7 +70,7 @@ class PreviewWindow(QWidget):
         self.warning.hide()
         layout.addWidget(self.warning)
         canvas = self.canvas
-        for signal, action in ((canvas.moved, self._moved), (canvas.pressed, self._pressed), (canvas.released, self._released),
+        for signal, action in ((canvas.moved, self._moved), (canvas.pressed, self._pressed), (canvas.released, self._released), (canvas.canceled, self._canceled),
                                (canvas.wheeled, self._wheeled), (canvas.key_pressed, lambda name: self._device("keys", name, True)),
                                (canvas.key_released, lambda name: self._device("keys", name, False)), (canvas.resized, self._fit),
                                (canvas.typed, self._typed), (canvas.decided, self._decided)):
@@ -180,7 +181,7 @@ class PreviewWindow(QWidget):
         column.addWidget(self.runtime_box)
         shown, box = panel("今の状態")
         self.fields = {}
-        for name in ("スクリーン", "レイアウト", "ダイアログ", "トースト", "履歴", "カーソル", "BGM", "時間"):
+        for name in ("スクリーン", "レイアウト", "ダイアログ", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
             line = QHBoxLayout()
             title, value = QLabel(name, objectName="weak"), plain()
             title.setFixedWidth(76)
@@ -347,6 +348,12 @@ class PreviewWindow(QWidget):
         if self.usable:
             self._run(self.playback.player.pointer_up, point)
 
+    def _canceled(self):
+        """マウスの右ボタン。"""
+        if not self.touch.isChecked():
+            self._run(self.playback.player.press, "Cancel", "Mouse") if self.usable else None
+            self._run(self.playback.player.release, "Cancel") if self.usable else None
+
     def _wheeled(self, point, x, y):
         if self.usable and self.playback.run(self.playback.player.wheel, point, x, y) == "Unused" and y and not x:
             # 横にだけ動く部品は、縦のホイールで動かす
@@ -363,7 +370,10 @@ class PreviewWindow(QWidget):
             asking = bool(player.top and player.top.common)
             names = [input for input in names if (input in SCROLLS) == asking] or names
         for input in names:
-            self._run(player.press if down else player.release, input)
+            if down:
+                self._run(player.press, input, "Keyboard" if kind == "keys" else "Gamepad")
+            else:
+                self._run(player.release, input)
 
     def _read_pad(self):
         """操作の対象のウィンドウである間だけ、ゲームパッドを読む。"""
@@ -373,6 +383,9 @@ class PreviewWindow(QWidget):
             self._device("buttons", name, False)
         for name in sorted(now - before):
             self._device("buttons", name, True)
+        sticks = self.pad.sticks if self.isActiveWindow() else ((0.0, 0.0), (0.0, 0.0))
+        if self.usable and sticks != self.playback.player.sticks:
+            self._run(self.playback.player.tilt, *sticks)
 
     def _typed(self, text):
         if self.usable and self.playback.player.editing:
@@ -512,6 +525,9 @@ class PreviewWindow(QWidget):
         # 専用のカーソルの画像を示す間は、OS のカーソルを隠す
         cursor = player and player.project["cursor"]
         hidden = bool(cursor and cursor["hover"] == "Pointer" and cursor["pointer"]["image"] and self.usable and player.hover())
+        # コンソール操作とゲームパッドのポインターでは、マウスカーソルを示さない
+        self.canvas.still = bool(player and self.usable and player.mode not in (MOUSE, TOUCH))
+        hidden = hidden or self.canvas.still
         shape = Qt.CursorShape.BlankCursor if hidden else Qt.CursorShape.ArrowCursor
         if self.canvas.cursor().shape() != shape:
             self.canvas.setCursor(shape)
@@ -541,7 +557,7 @@ class PreviewWindow(QWidget):
                                     else "最初から再生します")
         for name, value in dict(スクリーン=now["screen"], レイアウト="、".join(now["layouts"]), ダイアログ=" → ".join([*now["dialogs"], *(["汎用ダイアログ"] if now["commonDialog"] else [])]),
                                 トースト="、".join(f"{item['slot']}「{item['text']}」".replace("\n", " ") for item in now["toasts"]), 履歴=" → ".join(now["history"]),
-                                カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), BGM=now["bgm"]).items():
+                                カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), 入力モード=MODE_NAMES[now["mode"]], BGM=now["bgm"]).items():
             self.fields[name].setText(value or "なし")
         self._show_question(player)
         waiting = [item[0] for item in player.calls]

@@ -208,7 +208,7 @@ class Artist(Hand):
         panel = self.sheet.setting_panel
         fields = SimpleNamespace(fields={name: widget for name, (widget, _) in panel.fields.items()})
         self.fill(panel.common.form, **{name: data[name] for name in ("memo",) if name in data})
-        values = {name: data[name] for name in ("background", "order", "group", "focusable", "backdrop", "closeOnBackdrop", "duration") if name in data}
+        values = {name: data[name] for name in ("background", "order", "group", "focusable", "backdrop", "closeOnBackdrop", "duration", "cancelElement") if name in data}
         bgm = data.get("bgm", {})
         values |= {name: bgm[name] for name in ("asset", "mode", "fade", "volume", "restart") if name in bgm} | data.get("focus", {}) | data.get("rect", {})
         for name, value in values.items():

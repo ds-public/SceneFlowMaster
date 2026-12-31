@@ -18,10 +18,10 @@ class View:
     popup: tuple | None = None
 
 
-def items(painter, area, views, focus=None, pointer=None, fade=None, beat=1.0):
+def items(painter, area, views, focus=None, pointer=None, fade=None, beat=1.0, plain=None):
     """描く順の一覧。Painter.items と同じ形。
 
-    focus はカーソルを合わせる部品、pointer は専用のカーソルを置く点、fade は (色, 濃さ)、beat はカーソルの濃さ。
+    focus はカーソルを合わせる部品、pointer は専用のカーソルを置く点、fade は (色, 濃さ)、beat はカーソルの濃さ、plain はソフトウェアポインターを置く点。
     """
     for view in views:
         data = view.stage.document.data
@@ -41,6 +41,8 @@ def items(painter, area, views, focus=None, pointer=None, fade=None, beat=1.0):
         yield painter.fill(area, *fade)
     for image, matrix, opacity, *rest in (*(painter.cursor(focus) if focus else ()), *(painter.pointer(pointer) if pointer else ())):
         yield image, matrix, opacity * beat, *rest
+    if plain:
+        yield from painter.plain_pointer(plain, area)
 
 
 def popup_box(node, area):

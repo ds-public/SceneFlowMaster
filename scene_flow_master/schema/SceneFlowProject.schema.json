@@ -1484,6 +1484,42 @@
 					"additionalProperties": false,
 					"default": {}
 				},
+				"stick": {
+					"type": "object",
+					"properties": {
+						"image": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Image",
+							"default": null
+						},
+						"speed": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 10,
+							"default": 1
+						},
+						"slow": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 1,
+							"default": 0.6
+						},
+						"scroll": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 10,
+							"default": 1
+						}
+					},
+					"required": [],
+					"additionalProperties": false,
+					"default": {}
+				},
 				"focus": {
 					"type": "object",
 					"properties": {
@@ -1671,11 +1707,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -1797,11 +1829,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -1922,11 +1950,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -1942,8 +1966,7 @@
 							"W"
 						],
 						"buttons": [
-							"DPadUp",
-							"LeftStickUp"
+							"DPadUp"
 						]
 					}
 				},
@@ -2049,11 +2072,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2069,8 +2088,7 @@
 							"S"
 						],
 						"buttons": [
-							"DPadDown",
-							"LeftStickDown"
+							"DPadDown"
 						]
 					}
 				},
@@ -2176,11 +2194,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2196,8 +2210,7 @@
 							"A"
 						],
 						"buttons": [
-							"DPadLeft",
-							"LeftStickLeft"
+							"DPadLeft"
 						]
 					}
 				},
@@ -2303,11 +2316,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2323,8 +2332,7 @@
 							"D"
 						],
 						"buttons": [
-							"DPadRight",
-							"LeftStickRight"
+							"DPadRight"
 						]
 					}
 				},
@@ -2430,11 +2438,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2555,11 +2559,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2680,11 +2680,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2805,11 +2801,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -2930,11 +2922,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true,
@@ -3057,11 +3045,7 @@
 								"DPadUp",
 								"DPadDown",
 								"DPadLeft",
-								"DPadRight",
-								"LeftStickUp",
-								"LeftStickDown",
-								"LeftStickLeft",
-								"LeftStickRight"
+								"DPadRight"
 							]
 						},
 						"uniqueItems": true,

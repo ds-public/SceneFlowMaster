@@ -42,10 +42,11 @@
 | 4.4 | `test_operations.py::test_components`、`test_player.py::test_component_events` | |
 | 4.5 | `test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
 | 4.6 | `test_golden.py::test_gallery`、`test_drawing.py::test_nine_slice_keeps_corners`、`test_drawing.py::test_wrap_keeps_words_and_brackets` | M4 の開始前に、見本の画像を承認 |
-| 5.1 | `test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |
-| 5.2 | `test_player.py::test_hover_then_direction_then_move`、`test_player.py::test_hover_focus_shows_cursor_only_on_parts` | |
-| 5.3 | `test_player.py::test_auto_prefers_straight_line`、`test_player.py::test_wrap_and_explicit_navigation`、`test_player.py::test_initial_and_remember`、`test_player.py::test_list_edge` | |
-| 5.4 | `test_desk.py::test_inputs`、`test_preview.py::test_keys_repeat_and_are_released`、`test_preview.py::test_gamepad_names` | |
+| 5.1 | `test_player.py::test_every_mode_switch`、`test_player.py::test_stick_pointer`、`test_player.py::test_stick_drags_and_scrolls`、`test_preview.py::test_modes_hide_the_mouse_cursor`、`test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |
+| 5.2 | `test_player.py::test_cancel_button`、`test_player.py::test_cancel_button_that_cannot_be_used`、`test_preview.py::test_right_button_is_cancel` | |
+| 5.3 | `test_player.py::test_hover_then_direction_then_move`、`test_player.py::test_hover_focus_shows_cursor_only_on_parts` | |
+| 5.4 | `test_player.py::test_auto_prefers_straight_line`、`test_player.py::test_wrap_and_explicit_navigation`、`test_player.py::test_initial_and_remember`、`test_player.py::test_list_edge` | |
+| 5.5 | `test_desk.py::test_inputs`、`test_preview.py::test_keys_repeat_and_are_released`、`test_preview.py::test_gamepad_names` | |
 | 6.1 | `test_player.py::test_input_trigger`、`test_player.py::test_runtime_event`、`test_player.py::test_timer_stops_behind_dialog` | |
 | 6.2 | `test_player.py::test_result_runs_following_actions`、`test_player.py::test_branch_and_call_wait_for_human`、`test_player.py::test_close_all_and_leaving_drop_following_actions`、`test_player.py::test_quit` | |
 | 6.3 | `test_player.py::test_history`、`test_player.py::test_go_back_restores_layouts_and_position` | |

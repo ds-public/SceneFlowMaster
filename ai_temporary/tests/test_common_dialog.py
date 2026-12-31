@@ -97,9 +97,11 @@ def test_cancel_moves_then_presses(tmp_path):
     assert found["focus"] == "@CommonDialog/Button1" and heard(found) == ["Back"]
     found = play(root, *OPEN, key("Left"), key("Cancel"), key("Cancel"))
     assert heard(found) == ["Back"] and play(root, *OPEN, key("Left"), key("Cancel"), key("Cancel"), IDLE)["screen"] == "B"
-    # ポインター操作から切り替えた 1 回目は、同じ位置でも押さない
+    # マウスでは直接押す。コンソール操作へ切り替えた 1 回目は、同じ位置でも押さない
     root = asking(tmp_path / "2", ask(cancelButton=1, initialButton=1))
-    assert play(root, *OPEN, key("Cancel"), IDLE)["commonDialog"] and not play(root, *OPEN, key("Cancel"), key("Cancel"), IDLE)["commonDialog"]
+    pad = key("Cancel", device="Gamepad")
+    assert not play(root, *OPEN, key("Cancel"), IDLE)["commonDialog"] and not play(root, *OPEN, key("Cancel", device="Mouse"), IDLE)["commonDialog"]
+    assert play(root, *OPEN, pad, IDLE)["commonDialog"] and not play(root, *OPEN, pad, pad, IDLE)["commonDialog"]
     assert play(asking(tmp_path / "3", ask()), *OPEN, key("Left"), key("Cancel"))["result"] == "Unused"
 
 

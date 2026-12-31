@@ -25,6 +25,10 @@ def read(raw):
             wrong = "element か position の、どちらか 1 つを指定してください。"
         elif step["do"] == "Hover" and "element" in step and "position" in step:
             wrong = "element と position は、同時に指定できません。"
+        elif step["do"] == "Input" and step.get("device") == "Mouse" and step["input"] != "Cancel":
+            wrong = "device の Mouse は、右ボタンを表します。Cancel だけで使えます。"
+        elif step["do"] == "Stick" and "left" not in step and "right" not in step:
+            wrong = "left か right を指定してください。"
         if wrong:
             found.append(Problem("INVALID_VALUE", wrong, operation=number))
     if found:
@@ -78,7 +82,7 @@ def state(player):
                 dialogs=[shown.id for shown in player.dialogs if not shown.common], commonDialog=any(shown.common for shown in player.dialogs),
                 toasts=[dict(slot=shown.action["slot"], text=shown.action["text"]) for shown in player.scenes() if shown in player.toasts],
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
-                bgm=player.bgm, idle=player.idle, ended=player.ended)
+                bgm=player.bgm, mode=player.mode, idle=player.idle, ended=player.ended)
 
 
 def _find(player, name):
@@ -142,10 +146,15 @@ def _perform(project, player, step, output):
                 player.pointer_move(point)
             return dict(result=player.pointer_up(point))
         case "Input":
-            result = player.press(step["input"])
+            result = player.press(step["input"], step.get("device", "Keyboard"))
             if "seconds" in step:
                 player.advance(milliseconds(step["seconds"]))
             player.release(step["input"])
+            return dict(result=result)
+        case "Stick":
+            result = player.tilt(step.get("left", (0, 0)), step.get("right", (0, 0)))
+            player.advance(milliseconds(step["seconds"]))
+            player.tilt()
             return dict(result=result)
         case "SetValue":
             shown, node, key = _find(player, step["element"])
@@ -169,7 +178,7 @@ def _perform(project, player, step, output):
 
 def _expect(player, step):
     now, wrong = state(player), []
-    for key in ("screen", "layouts", "dialogs", "commonDialog", "toasts", "focus", "bgm", "ended"):
+    for key in ("screen", "layouts", "dialogs", "commonDialog", "toasts", "focus", "bgm", "mode", "ended"):
         if key not in step:
             continue
         wanted, found = step[key], now[key]

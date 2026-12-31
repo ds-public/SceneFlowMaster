@@ -8,6 +8,7 @@
 	"layouts": [],
 	"tweens": { "enter": [], "exit": [] },
 	"focus": { "initial": "Start", "wrap": true, "remember": true },
+	"cancelElement": null,
 	"triggers": [],
 	"elements": [
 		{

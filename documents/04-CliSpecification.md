@@ -119,15 +119,16 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `Wait` | 秒数か、`until` の `Idle`（動作と Tween がすべて終わるまで）を待つ |
 | `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。汎用ダイアログのボタンは、`button` に番号を書く。`Hover` で両方を省くと、マウスを画面の外へ出す |
 | `Drag` | 部品か座標から、`by` の `[X, Y]` だけドラッグする |
-| `Input` | 論理的な入力を送る。`seconds` があれば、その間、押し続ける |
+| `Input` | 論理的な入力を送る。`seconds` があれば、その間、押し続ける。`device` は、`Keyboard`（既定）、`Gamepad`、`Mouse`（右ボタン。`Cancel` だけで使える）とする |
+| `Stick` | スティックを `seconds` の間、倒し続けて戻す。`left` と `right` に、`[X, Y]` を -1〜1 で書く。右と上が正 |
 | `SetValue` | スライダーや入力欄の値を変える |
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`ended`（終了したか）が一致しなければ、エラーとする |
+| `Expect` | `screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
-- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
+- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、入力モード、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
 - `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さとする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
 
@@ -141,7 +142,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `Switched` | コンソール操作に切り替え、カーソルを表示しただけで、移動も決定もしていない |
 | `Unused` | 対応する動作や移動先がない |
 
-- 始めたときは、マウスが有効である。最初の方向か決定の入力は、`Switched` になる。
+- 始めたときの入力モードは、`MousePointer` である。最初の方向か決定の入力は、`Switched` になる。
 - `Expect` が一致しなくても、残りの手順を続け、一致しなかったものをすべて示す。ほかのエラーでは、そこで止める。
 - 時間が進まない繰り返しと、10 分進めても終わらない `Idle` は、エラーとする。
 - 時間は計算で進めるため、同じ手順からは、常に同じ結果になる。

@@ -445,6 +445,8 @@ def delete(document, ids):
             order.append(element["id"])
     if document.data.get("focus", {}).get("initial") in gone:
         result.append(set_document(document, focus=dict(initial=None)))
+    if document.data.get("cancelElement") in gone:
+        result.append(set_document(document, cancelElement=None))
     for _, element in elements(document):
         back = {side: None for side, move in element.get("navigation", {}).items() if isinstance(move, str) and move in gone}
         if back and element["id"] not in gone:

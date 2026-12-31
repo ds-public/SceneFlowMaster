@@ -79,6 +79,7 @@ MyGame/
 	"cursor": {
 		"hover": "Focus",
 		"pointer": { "image": null, "hotspot": [0, 1] },
+		"stick": { "image": null, "speed": 1, "slow": 0.6, "scroll": 1 },
 		"focus": { "image": "HandCursor", "fit": "Point", "anchor": [0, 0.5], "pivot": [1, 0.5], "offset": [-2, 0] }
 	},
 	"inputs": {
@@ -102,13 +103,17 @@ MyGame/
 | `cursor.hover` | `Pointer`、`Focus` | `Pointer` | マウスを重ねたときに使うカーソル |
 | `cursor.pointer.image` | 画像の ID | `null` | ポインター専用のカーソル。`null` なら、OS の、指の形のカーソル |
 | `cursor.pointer.hotspot` | 座標 | `[0, 1]` | 指す点。画像の左下を (0, 0)、右上を (1, 1) とする |
+| `cursor.stick.image` | 画像の ID | `null` | ソフトウェアポインター。`null` なら、矢印の形。指す点は、`cursor.pointer.hotspot` を使う |
+| `cursor.stick.speed` | 0.1〜10 | 1 | ソフトウェアポインターが、最大で 1 秒に動く量。仮想画面の高さに対する割合 |
+| `cursor.stick.slow` | 0.1〜1 | 0.6 | 反応する部品に重ねている間に、速さに掛ける値 |
+| `cursor.stick.scroll` | 0.1〜10 | 1 | 右スティックで、最大で 1 秒に動かす量。仮想画面の高さに対する割合 |
 | `cursor.focus.image` | 画像の ID | `null` | コンソール操作用のカーソル。`null` なら、部品の `Focused` の見た目だけで示す |
 | `cursor.focus.fit` | `Point`、`Frame` | `Point` | 部品の決まった位置に置くか、部品を囲む枠にするか |
 | `cursor.focus.anchor`、`pivot`、`offset` | 座標 | 上の例の値 | `Point` での、部品の基準点、画像の中心点、ずらす量 |
 | `cursor.focus.padding` | 四辺 | `[0, 0, 0, 0]` | `Frame` での、部品の外側への広がり |
-| `inputs` | - | [仕様書 第 5.4 節](02-Specification.md#54-入力の割り当て) | 論理的な入力の ID をキーとする割り当て |
+| `inputs` | - | [仕様書 第 5.5 節](02-Specification.md#55-入力の割り当て) | 論理的な入力の ID をキーとする割り当て |
 
-`buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight`、`LeftStickUp`、`LeftStickDown`、`LeftStickLeft`、`LeftStickRight` とする。
+`buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight` とする。スティックは割り当てられない。
 
 ### 3.1 トースト
 
@@ -173,6 +178,7 @@ MyGame/
 | `focus.initial` | `null` | 最初にカーソルを置く部品 |
 | `focus.wrap` | `true` | 端で反対側に移るか |
 | `focus.remember` | `true`。ダイアログは `false` | 前の位置を復元するか |
+| `cancelElement` | `null` | キャンセルの入力で使うボタン。[仕様書 第 5.2 節](02-Specification.md#52-キャンセルの入力) |
 | `elements` | `[]` | UI 部品。親はシーンの範囲とする |
 | `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
 

@@ -4,13 +4,13 @@
 """
 
 import ctypes
+import math
 import sys
 import time
 
 BITS = dict(DPadUp=0x1, DPadDown=0x2, DPadLeft=0x4, DPadRight=0x8, Start=0x10, Select=0x20, LeftShoulder=0x100, RightShoulder=0x200,
             South=0x1000, East=0x2000, West=0x4000, North=0x8000)
-# スティックとトリガーを、押したとみなす深さと、離したとみなす深さ。境目で細かく切り替わらないよう、差を付ける
-STICK, STICK_OFF = 0.5, 0.35
+# トリガーを、押したとみなす深さと、離したとみなす深さ。境目で細かく切り替わらないよう、差を付ける
 TRIGGER, TRIGGER_OFF = 0.4, 0.25
 # つながっていない番号を調べるのは時間がかかるため、間を空ける（秒）
 LOOK = 2.0
@@ -39,10 +39,6 @@ def _library():
 def pressed(pad, before=frozenset()):
     """押しているボタンの名前。before は、前に押していたもの。"""
     found = {name for name, bit in BITS.items() if pad.buttons & bit}
-    x, y = pad.left_x / 32767, pad.left_y / 32767
-    # 斜めに倒したときに 2 方向へ動かないよう、大きく倒した向きだけを使う
-    values = dict(LeftStickUp=y, LeftStickDown=-y) if abs(y) >= abs(x) else dict(LeftStickRight=x, LeftStickLeft=-x)
-    found |= {name for name, value in values.items() if value >= (STICK_OFF if name in before else STICK)}
     triggers = dict(LeftTrigger=pad.left_trigger / 255, RightTrigger=pad.right_trigger / 255)
     return found | {name for name, value in triggers.items() if value >= (TRIGGER_OFF if name in before else TRIGGER)}
 
@@ -53,6 +49,8 @@ class Gamepad:
     def __init__(self, library=None, clock=time.monotonic):
         self.library, self.clock = library or _library(), clock
         self.states, self.absent = {}, {}
+        # 左右のスティックの傾き。右と上が正。read で読み直す
+        self.sticks = (0.0, 0.0), (0.0, 0.0)
 
     @property
     def connected(self):
@@ -62,7 +60,7 @@ class Gamepad:
         """押しているボタンの名前の集まり。"""
         if self.library is None:
             return set()
-        now, found = self.clock(), set()
+        now, found, sticks = self.clock(), set(), []
         for index in range(4):
             if self.absent.get(index, now) > now:
                 continue
@@ -74,4 +72,8 @@ class Gamepad:
             self.absent.pop(index, None)
             self.states[index] = pressed(state.pad, self.states.get(index, frozenset()))
             found |= self.states[index]
+            pad = state.pad
+            sticks.append(((pad.left_x / 32767, pad.left_y / 32767), (pad.right_x / 32767, pad.right_y / 32767)))
+        # 複数あれば、側ごとに、最も深く倒したものを使う
+        self.sticks = tuple(max((pair[side] for pair in sticks), key=lambda way: math.hypot(*way), default=(0.0, 0.0)) for side in (0, 1))
         return found

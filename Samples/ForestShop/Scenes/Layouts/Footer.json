@@ -8,7 +8,7 @@
 		"enter": [ { "property": "position", "offset": [0, -24], "ease": "OutCubic" } ],
 		"exit": [ { "property": "position", "offset": [0, -24], "ease": "OutCubic" } ]
 	},
-	"triggers": [ { "id": "Footer_Cancel", "event": "Input", "input": "Cancel", "actions": [ { "action": "GoBack" } ] } ],
+	"cancelElement": "Back",
 	"elements": [
 		{
 			"id": "Bar",
@@ -19,12 +19,11 @@
 				{
 					"id": "Back",
 					"type": "Button",
-					"memo": "キャンセルの入力でも同じ動作をする。カーソルは合わせない",
+					"memo": "キャンセルのボタン。マウスの右ボタンでも同じ動作をする",
 					"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "sizeDelta": [80, 24] },
 					"style": "Button",
 					"text": { "value": "もどる" },
-					"interactions": [ { "id": "Back_Click", "event": "Click", "actions": [ { "action": "GoBack" } ] } ],
-					"focusable": false
+					"interactions": [ { "id": "Back_Click", "event": "Click", "actions": [ { "action": "GoBack" } ] } ]
 				},
 				{
 					"id": "Help",

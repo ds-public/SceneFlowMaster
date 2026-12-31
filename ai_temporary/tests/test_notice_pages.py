@@ -197,7 +197,7 @@ def test_shoulder_buttons_in_preview(shop):
     player.settle()
     asked = []
     keep = player.press
-    player.press = lambda name: (asked.append(name), keep(name))[1]
+    player.press = lambda name, *more: (asked.append(name), keep(name, *more))[1]
     preview._device("buttons", "RightShoulder", True)
     preview._device("buttons", "RightShoulder", False)
     assert asked == ["TabNext"]

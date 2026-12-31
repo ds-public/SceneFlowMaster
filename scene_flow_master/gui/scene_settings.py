@@ -137,6 +137,10 @@ class SettingPanel(QWidget):
         found = [(None, "最も上の部品"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in focusing.OPERABLE | {"Component"})]
         self.add("initial", "最初のカーソル", Choice(found, None, lambda value: self.set("最初のカーソルを変える", focus=dict(initial=value)), "表示したときに、カーソルを置く部品です"),
                  lambda data: data["focus"]["initial"])
+        buttons = [(None, "なし"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in ("Button", "Component"))]
+        self.add("cancelElement", "キャンセルのボタン", Choice(buttons, None, lambda value: self.set("キャンセルのボタンを変える", cancelElement=value),
+                 "キャンセルの入力と、マウスの右ボタンで使うボタンです。マウスではすぐに実行し、キーボードとゲームパッドでは、カーソルを移してから、もう一度の入力で実行します"),
+                 lambda data: data["cancelElement"])
         self.add("wrap", "", Check("端で反対側へ移る", True, lambda on: self.set("カーソルの設定を変える", focus=dict(wrap=on)), "移る先がないときに、反対の端の部品へ移ります"), lambda data: data["focus"]["wrap"])
         self.add("remember", "", Check("前の位置を覚える", False, lambda on: self.set("カーソルの設定を変える", focus=dict(remember=on)), "次に表示したときに、前のカーソルの位置に戻します"), lambda data: data["focus"]["remember"])
 

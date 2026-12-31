@@ -12,15 +12,8 @@
 		"exit": [ { "property": "position", "offset": [0, -24], "delay": 0, "duration": 0.15, "ease": "OutCubic" } ]
 	},
 	"focus": { "initial": null, "wrap": true, "remember": true },
-	"triggers": [
-		{
-			"id": "Footer_Cancel",
-			"event": "Input",
-			"input": "Cancel",
-			"memo": "",
-			"actions": [ { "action": "GoBack" } ]
-		}
-	],
+	"cancelElement": "Back",
+	"triggers": [],
 	"elements": [
 		{
 			"id": "Bar",
@@ -53,7 +46,7 @@
 					"id": "Back",
 					"type": "Button",
 					"name": "",
-					"memo": "キャンセルの入力でも同じ動作をする。カーソルは合わせない",
+					"memo": "キャンセルのボタン。マウスの右ボタンでも同じ動作をする",
 					"visible": true,
 					"enabled": true,
 					"opacity": 1,
@@ -85,7 +78,7 @@
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [ { "id": "Back_Click", "event": "Click", "memo": "", "actions": [ { "action": "GoBack" } ] } ],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
-					"focusable": false
+					"focusable": true
 				},
 				{
 					"id": "Help",

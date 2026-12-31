@@ -93,6 +93,17 @@ def fitted(image, size, fit, border, method):
     return result
 
 
+def _arrow(high):
+    """左上を指す矢印。4 倍の大きさで描いて縮め、縁を滑らかにする。"""
+    unit = high * 4 / 20
+    points = [(x * unit, y * unit) for x, y in ((1, 1), (1, 17), (5, 13.5), (7.5, 19), (10, 18), (7.5, 12.5), (13, 12.5))]
+    image = Image.new("RGBA", (round(14 * unit), high * 4), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.polygon(points, fill=(255, 255, 255, 255))
+    draw.line([*points, points[0]], fill=(16, 16, 16, 255), width=max(4, round(unit * 1.5)), joint="curve")
+    return image.resize((max(1, image.width // 4), high), Image.Resampling.LANCZOS)
+
+
 class Painter:
     """read は素材の ID から内容を、open_image は素材の ID から RGBA の画像を返す関数。
 
@@ -359,6 +370,17 @@ class Painter:
             image = self.open_image(shape["image"])
             at = [value - float(share) * size for value, share, size in zip(point, shape["hotspot"], image.size)]
             yield image, (1.0, 0.0, 0.0, 1.0, *at), 1.0, (), ()
+
+    def plain_pointer(self, point, area):
+        """左スティックで動かす、ソフトウェアポインター。画像がなければ、矢印を描く。"""
+        cursor = self.model.project.data["cursor"]
+        if cursor["stick"]["image"] is not None:
+            image, spot = self.open_image(cursor["stick"]["image"]), cursor["pointer"]["hotspot"]
+        else:
+            high = max(12, round(area[1] / 24))
+            image, spot = self._once(("arrow", high), lambda: _arrow(high)), (0, 1)
+        at = [value - float(share) * size for value, share, size in zip(point, spot, image.size)]
+        yield image, (1.0, 0.0, 0.0, 1.0, *at), 1.0, (), ()
 
     # ---- 重ねる
 

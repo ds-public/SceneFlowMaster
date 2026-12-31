@@ -51,7 +51,7 @@ class Pad:
     connected = True
 
     def __init__(self):
-        self.down = set()
+        self.down, self.sticks = set(), ((0.0, 0.0), (0.0, 0.0))
 
     def read(self):
         return set(self.down)
@@ -94,11 +94,11 @@ FOREST = {
     "Console": [
         WAIT, *press("Down"), *press("Down", "Down", "Submit"), *expect(screen="Setting", layouts=["Footer", "SettingSound"]),
         *press("TabNext"), *expect(layouts=["Footer", "SettingGame"]), *press("Down", "Down", "Submit"), *press("TabPrevious"),
-        *press("Down", "Left", "Left"), *press("Cancel"), *expect(screen="Title", focus="Setting"),
+        *press("Down", "Left", "Left"), *press("Cancel", "Cancel"), *expect(screen="Title", focus="Setting"),
         *press("Up", "Submit", choose=["セーブデータなし"]), *expect(screen="Title", toasts=said("セーブデータがありません")), WAIT, WAIT,
         *press("Up", "Submit"), *expect(screen="Opening"), *MOVIE, *expect(screen="Shop", focus="Goods#0", bgm="ForestTheme"),
         *press("Down", "Submit", choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *press("Submit"), *expect(dialogs=[], toasts=said("お買い上げ ありがとう！")),
-        *press("Cancel"), *expect(screen="Title"), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
+        *press("Cancel", "Cancel"), *expect(screen="Title"), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
     "Mouse": [
         WAIT, *click("Setting"), *click("TabGame"), *click("Vibration"), *click("Fast"), *click("TabSound"), *click("BgmVolume"), *click("Back"),
         *expect(screen="Title"), *click("Continue", choose=["セーブデータなし"]), *expect(toasts=said("セーブデータがありません")), *click("Start"), *click("Skip"),

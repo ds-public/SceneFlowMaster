@@ -26,7 +26,9 @@ def validate(model, more=()):
         errors.append(Problem("START_SCREEN_NOT_SET", "開始スクリーンが決まっていません。", **model.project.place, path="startScreen"))
     flows = {name: screen_transitions(model, name) for name, item in model.scenes.items() if item.kind == "Screen"}
     errors += _dialogs(model)
+    errors += _cancels(model)
     errors += _font_sizes(model)
+    warnings += _overlaps(model)
     warnings += _buttons(model)
     warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
@@ -153,6 +155,29 @@ def _dialogs(model):
     for name, document in model.scenes.items():
         if document.kind == "Dialog" and name not in leaving and all(move.action != "CloseDialog" for move in moves[name]):
             yield Problem("DIALOG_CANNOT_CLOSE", "閉じる方法がありません。", **document.place)
+
+
+def _cancels(model):
+    """キャンセルのボタンに、押せないものを指定している。ない部品は、_references で示す。"""
+    for document in model.scenes.values():
+        name = document.data["cancelElement"]
+        found = next((element for _, element in elements(document) if element["id"] == name), None)
+        component = found and model.components.get(found.get("component"))
+        inside = [element for _, element in elements(component)] if component else [found]
+        if found and all(element["type"] != "Button" for element in inside):
+            yield Problem("INVALID_VALUE", "キャンセルのボタンには、ボタンを指定してください。", **document.place, element=name, path="cancelElement", value=name)
+
+
+def _overlaps(model):
+    """キャンセルのボタンがあるために、使われないキャンセルの動作。"""
+    for document in model.scenes.values():
+        data = document.data
+        if data["cancelElement"] is None:
+            continue
+        if any(item["event"] == "Input" and item["input"] == "Cancel" for item in data["triggers"]):
+            yield Problem("CANCEL_OVERLAP", "キャンセルのボタンを優先するため、キャンセルの入力のきっかけは使われません。", **document.place, path="cancelElement")
+        elif data.get("cancelResult") is not None and not data["closeOnBackdrop"]:
+            yield Problem("CANCEL_OVERLAP", "キャンセルのボタンを優先するため、キャンセルの入力で付ける結果は使われません。", **document.place, path="cancelElement")
 
 
 def _blockers(model, flows):

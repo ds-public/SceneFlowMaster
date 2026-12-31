@@ -58,6 +58,8 @@ def without_time(items):
 def test_samples_to_the_end(preview, name, steps, device):
     """見本を最後まで操作し、手順ごとのシーン、履歴、位置、動作、音が、simulate と一致する。"""
     steps, project = steps["Mouse" if device == "mouse" else "Console"], saving.load(SAMPLES / name)
+    if device == "buttons":
+        steps = [step | dict(device="Gamepad") if step["do"] == "Input" else step for step in steps]
     expected = simulating.run(project, json.loads(json.dumps(dict(steps=steps))))["steps"]
     preview.start(project)
     preview.driver.device = device if device != "mouse" else "keys"
@@ -192,7 +194,7 @@ def test_touch_does_not_hover(preview):
     assert player.hover() is None and player.position[1] == "Start"
     QTest.mouseClick(preview.canvas, LEFT, NONE, point)
     preview.driver.wait(2)
-    assert player.screen.id == "Setting" and player.device == "Touch"
+    assert player.screen.id == "Setting" and player.mode == "Touch"
 
 
 def test_keys_repeat_and_are_released(preview):
@@ -206,6 +208,47 @@ def test_keys_repeat_and_are_released(preview):
     assert player.position[1] == "Setting"
     preview.starts.setFocus()
     assert player.held is None and not preview.canvas.keys
+
+
+def test_modes_hide_the_mouse_cursor(preview):
+    """マウスカーソルは、コンソール操作と左スティックで隠し、マウスを動かすと戻す。わずかな揺れでは戻さない。"""
+    player, canvas = preview.start(SAMPLES / "ForestShop"), preview.canvas
+    preview.driver.wait(1)
+    shown = lambda: canvas.cursor().shape() != Qt.CursorShape.BlankCursor
+    point = preview.driver.place((10, 200))
+    QTest.mouseMove(canvas, point)
+    preview.tick()
+    assert player.mode == "MousePointer" and shown()
+    QTest.keyClick(canvas, Qt.Key.Key_Down)
+    assert player.mode == "KeyboardConsole" and not shown()
+    preview.pad.down.add("DPadDown")
+    preview.driver.wait(0.05)
+    assert player.mode == "GamepadConsole" and not shown() and preview.fields["入力モード"].text() == "ゲームパッド"
+    preview.pad.down.clear()
+    preview.pad.sticks = (1.0, 0.0), (0.0, 0.0)
+    preview.driver.wait(0.05)
+    before = player.mouse
+    preview.driver.wait(0.1)
+    assert player.mode == "GamepadPointer" and not shown() and player.mouse[0] > before[0]
+    preview.pad.sticks = (0.0, 0.0), (0.0, 0.0)
+    preview.driver.wait(0.05)
+    QTest.mouseMove(canvas, point + QPoint(1, 1))
+    preview.tick()
+    assert player.mode == "GamepadPointer"
+    QTest.mouseMove(canvas, point + QPoint(20, 0))
+    preview.tick()
+    assert player.mode == "MousePointer" and shown()
+
+
+def test_right_button_is_cancel(preview):
+    player = preview.start(SAMPLES / "ForestShop")
+    preview.driver.wait(1)
+    preview.driver.perform(dict(do="Click", element="Setting"))
+    preview.driver.wait(2)
+    assert player.screen.id == "Setting"
+    QTest.mouseClick(preview.canvas, Qt.MouseButton.RightButton, NONE, preview.driver.place((200, 200)))
+    preview.driver.wait(2)
+    assert player.screen.id == "Title" and player.mode == "MousePointer"
 
 
 def test_wheel(preview):
@@ -242,11 +285,11 @@ def test_gamepad_names():
     assert pad.read() == set() and library.asked == [0, 1, 2, 3]  # 間を空けて調べ直す
     clock.now += 3
     assert pad.read() == {"South", "DPadUp", "LeftShoulder"} and pad.connected
-    library.pads[1] = dict(left_x=-20000, left_y=9000, right_trigger=120)
-    assert pad.read() == {"LeftStickLeft", "RightTrigger"}
-    library.pads[1] = dict(left_x=-13000)
-    assert pad.read() == {"LeftStickLeft"}  # 離したとみなすのは、もっと戻したとき
-    library.pads[1] = dict(left_x=-9000)
+    library.pads[1] = dict(left_x=-32767, right_y=16384, right_trigger=120)
+    assert pad.read() == {"RightTrigger"} and pad.sticks[0] == (-1, 0) and pad.sticks[1] == (0, pytest.approx(0.5, abs=0.001))
+    library.pads[1] = dict(right_trigger=80)
+    assert pad.read() == {"RightTrigger"} and pad.sticks == ((0, 0), (0, 0))  # 離したとみなすのは、もっと戻したとき
+    library.pads[1] = dict(right_trigger=50)
     assert pad.read() == set()
     del library.pads[1]
     assert pad.read() == set() and not pad.connected
@@ -255,7 +298,7 @@ def test_gamepad_names():
 def test_gamepad_names_are_in_the_format():
     inputs = json.loads((SAMPLES.parent / "scene_flow_master/schema/SceneFlowProject.schema.json").read_text("utf-8"))
     text = json.dumps(inputs)
-    names = {*gamepad.BITS, "LeftTrigger", "RightTrigger", "LeftStickUp", "LeftStickDown", "LeftStickLeft", "LeftStickRight"}
+    names = {*gamepad.BITS, "LeftTrigger", "RightTrigger"}
     assert all(f'"{name}"' in text for name in names)
 
 
@@ -269,7 +312,7 @@ def test_pause_and_speed(preview):
     before = player.now
     preview.driver.wait(1)
     preview.driver.perform(press("Down")[0])
-    assert player.now == before and player.device == "Mouse"
+    assert player.now == before and player.mode == "MousePointer"
     preview.toggle()
     preview.speed = 0.25
     preview.driver.wait(1)

@@ -716,6 +716,139 @@ def test_blocking_warnings(tmp_path):
     assert blocked(overlay(tmp_path / "8", whole | dict(styleOverrides={}), blocksInput=False)) == []
 
 
+# ---- 入力モードと、キャンセルのボタン
+
+def pad(name, **more):
+    return key(name, device="Gamepad", **more)
+
+
+def stick(seconds, left=(0, 0), right=(0, 0)):
+    return dict(do="Stick", left=list(left), right=list(right), seconds=seconds)
+
+
+RIGHT = dict(do="Input", input="Cancel", device="Mouse")
+START = dict(MousePointer=[hover("Mid")], KeyboardConsole=[key("Down")], GamepadConsole=[pad("Down")], GamepadPointer=[stick(0.02, (1, 0))],
+             Touch=[dict(do="Click", position=[1, 1], touch=True)])
+SWITCHES = [
+    (hover("Low"), ["MousePointer"] * 5), (RIGHT, ["MousePointer"] * 5), (key("Down"), ["KeyboardConsole"] * 5), (key("Submit"), ["KeyboardConsole"] * 5),
+    (key("TabNext"), ["MousePointer", "KeyboardConsole", "KeyboardConsole", "KeyboardConsole", "Touch"]), (pad("Down"), ["GamepadConsole"] * 5),
+    (pad("TabNext"), ["GamepadConsole"] * 3 + ["GamepadPointer", "GamepadConsole"]), (pad("Submit"), ["GamepadConsole"] * 3 + ["GamepadPointer", "GamepadConsole"]),
+    (stick(0.02, (0, 1)), ["GamepadPointer"] * 5), (stick(0.02, right=(0, 1)), ["GamepadConsole"] * 3 + ["GamepadPointer", "GamepadConsole"]),
+    (stick(0.02, (0.2, 0.1)), list(START)), (dict(do="Click", position=[1, 1], touch=True), ["Touch"] * 5), (hover(), ["MousePointer", *list(START)[1:4], "MousePointer"])]
+
+
+@pytest.mark.parametrize("step, wanted", SWITCHES)
+def test_every_mode_switch(tmp_path, step, wanted):
+    root = keyed(tmp_path)
+    assert [play(root, IDLE, *start, step)["mode"] for start in START.values()] == wanted
+
+
+def test_consoles_share_the_cursor(tmp_path):
+    """コンソール操作の間で機器を替えた入力は、すぐに実行する。"""
+    root = keyed(tmp_path)
+    assert play(root, key("Down"), pad("Down"))["focus"] == "A/Mid" and play(root, key("Down"), pad("Submit"), IDLE)["screen"] == "B"
+    found = play(root, hover("Mid"), pad("Submit"), IDLE)
+    assert (found["screen"], found["mode"], found["cursor"]) == ("A", "GamepadConsole", True)
+
+
+def test_stick_pointer(tmp_path):
+    """カーソルのある部品から動き、決定で押す。コンソール操作に戻ると、カーソルだけを示す。"""
+    root = keyed(tmp_path)
+    found = play(root, key("Down"), stick(0.02, (0.5, 0)), pad("Submit"), IDLE)
+    assert (found["screen"], found["cursor"]) == ("B", False)
+    player = player_of(saving.load(root))
+    player.press("Down"), player.release("Down"), player.tilt((0, -1))
+    start = player.mouse
+    player.advance(40)
+    # 部品に重ねている間は遅い
+    assert start[1] - player.mouse[1] == pytest.approx(0.04 * 0.6 * player.area[1], rel=0.01)
+    player.advance(60_000)
+    assert player.mouse[1] == 0 and player.mouse[0] == start[0]
+    player.tilt()
+    player.press("Up", "Gamepad")
+    assert player.mode == "GamepadConsole" and player.hover() is None and player.cursor()
+
+
+def test_stick_pointer_is_drawn_only_in_its_mode(tmp_path):
+    project_ = saving.load(keyed(tmp_path))
+    player, painter = player_of(project_), images.painter(project_)
+    count = lambda: len(list(player.items(painter)))
+    player.pointer_move((1, 1))
+    plain = count()
+    player.tilt((1, 0))
+    assert count() == plain + 1
+    player.tilt()
+    player.press("Down")
+    assert count() == plain
+
+
+def test_stick_drags_and_scrolls(tmp_path):
+    root = project(tmp_path / "1", dict(A=screen(dict(id="Level", type="Slider", rect=dict(sizeDelta=[100, 16]), min=0, max=100, value=50))))
+    player = player_of(saving.load(root))
+    player.press("Down"), player.release("Down"), player.tilt((0.3, 0)), player.tilt()
+    player.press("Submit", "Gamepad"), player.tilt((1, 0)), player.advance(200), player.tilt()
+    player.release("Submit")
+    assert player.screen.values["Level"]["value"] > 60 and not player.pressed
+    root = listed(tmp_path / "2", 8)
+    player = player_of(saving.load(root))
+    player.tilt(right=(0, -1)), player.advance(100), player.tilt()
+    assert player.mode == "GamepadConsole" and next(iter(player.screen.scroll.values()))[1] > 0
+
+
+def cancelling(tmp_path, **more):
+    """Back がキャンセルのボタン。きっかけの動作は、優先されないことを確かめるためのもの。"""
+    more = dict(cancelElement="Back") | more
+    back = button("Back", [go("B")], at(0, -40), **more.pop("back", {}))
+    return project(tmp_path, dict(
+        A=screen(button("Top", [go("C")], at(0, 40)), back, triggers=[dict(id="Esc", event="Input", input="Cancel", actions=[go("C")])], **more),
+        B=screen(), C=screen()), se=dict(focus="Decide", cancel="Back", submit="Decide"))
+
+
+def cancel_root(tmp_path, **more):
+    root = cancelling(tmp_path, **more)
+    path = root / "Assets.json"
+    data = json.loads(path.read_bytes())
+    data["assets"]["Back"] = data["assets"]["Decide"]
+    path.write_text(json.dumps(data), "utf-8")
+    return root
+
+
+def test_cancel_button(tmp_path):
+    """ポインター操作では直接実行し、コンソール操作では、カーソルを移してから実行する。"""
+    root = cancel_root(tmp_path)
+    for step in (key("Cancel"), RIGHT):
+        found = play(root, IDLE, hover("Top"), step, IDLE)
+        assert found["screen"] == "B"
+    assert play(root, stick(0.02, (1, 0)), pad("Cancel"), IDLE)["screen"] == "B"
+    assert play(root, dict(do="Click", position=[1, 1], touch=True), key("Cancel"), IDLE)["screen"] == "B"
+    for send in (key, pad):
+        found = play(root, send("Down"), send("Cancel"))
+        assert (found["screen"], found["focus"], [item["asset"] for item in found["sounds"]]) == ("A", "A/Back", ["Back"])
+        assert play(root, send("Down"), send("Cancel"), send("Cancel"), IDLE)["screen"] == "B"
+    # マウスからゲームパッドへ移った 1 回目は、すでにボタンにあっても実行しない
+    assert play(root, hover("Back"), pad("Cancel"))["result"] == "Switched"
+    assert play(root, hover("Back"), pad("Cancel"), pad("Cancel"), IDLE)["screen"] == "B"
+    assert play(root, click("Back"))["sounds"][-1]["asset"] == "Back"
+
+
+def test_cancel_button_that_cannot_be_used(tmp_path):
+    found = play(cancel_root(tmp_path / "1", back=dict(enabled=False)), key("Cancel"))
+    assert (found["result"], found["screen"]) == ("Disabled", "A")
+    assert play(cancel_root(tmp_path / "2", back=dict(visible=False)), key("Cancel"), IDLE)["screen"] == "C"
+    assert play(cancel_root(tmp_path / "3", back=dict(focusable=False)), key("Down"), key("Cancel"), IDLE)["screen"] == "B"
+    assert play(cancel_root(tmp_path / "4", cancelElement=None), key("Down"), key("Cancel"), IDLE)["screen"] == "C"
+
+
+def test_cancel_button_warnings(tmp_path):
+    codes = lambda root: [item.code for item in queries.validate(saving.load(root))[1] if item.code == "CANCEL_OVERLAP"]
+    assert codes(cancelling(tmp_path / "1")) == ["CANCEL_OVERLAP"] and codes(cancelling(tmp_path / "2", cancelElement=None)) == []
+    asking = lambda **more: dict(A=screen(button("Open", [dialog("D")])), D=scene("Dialog", button("No", [close("No")]), results=[dict(id="No")],
+                                                                                 cancelResult="No", cancelElement="No", **more))
+    assert codes(project(tmp_path / "3", asking())) == ["CANCEL_OVERLAP"] and codes(project(tmp_path / "4", asking(closeOnBackdrop=True))) == []
+    root = project(tmp_path / "5", dict(A=screen(dict(id="Text", type="Label", rect=RECT), cancelElement="Text")))
+    assert [(item.code, item.place["path"]) for item in queries.validate(saving.load(root))[0]] == [("INVALID_VALUE", "cancelElement")]
+
+
 # ---- 音
 
 def test_bgm(tmp_path):

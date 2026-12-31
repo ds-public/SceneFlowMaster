@@ -407,6 +407,7 @@ def test_every_setting(shop):
               "font.asset": "DefaultFont", "font.size": 24, "fade.enabled": True, "fade.color": "#FF112233", "fade.out": 0.5, "fade.hold": 0.25, "fade.in": 0.75, "fade.overlapTween": True,
               "se.focus": "Buy", "se.submit": "Buy", "se.cancel": None, "se.disabled": "Buy",
               "cursor.hover": "Pointer", "cursor.pointer.image": "Hand", "cursor.pointer.hotspot": [0.5, 0.5], "cursor.focus.image": "Window",
+              "cursor.stick.image": "Hand", "cursor.stick.speed": 2, "cursor.stick.slow": 0.5, "cursor.stick.scroll": 1.5,
               "cursor.focus.anchor": [1, 1], "cursor.focus.pivot": [0, 0], "cursor.focus.offset": [3, -4], "cursor.focus.fit": "Frame", "cursor.focus.padding": [1, 2, 3, 4]}
     assert wanted - {"resolution.mode"} == set(values)
     for name, value in values.items():

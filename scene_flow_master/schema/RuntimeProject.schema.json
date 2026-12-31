@@ -1344,6 +1344,42 @@
 						"hotspot"
 					]
 				},
+				"stick": {
+					"type": "object",
+					"properties": {
+						"image": {
+							"type": [
+								"string",
+								"null"
+							],
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true,
+							"x-ref": "asset:Image"
+						},
+						"speed": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 10
+						},
+						"slow": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 1
+						},
+						"scroll": {
+							"type": "number",
+							"minimum": 0.1,
+							"maximum": 10
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"image",
+						"speed",
+						"slow",
+						"scroll"
+					]
+				},
 				"focus": {
 					"type": "object",
 					"properties": {
@@ -1412,6 +1448,7 @@
 			"required": [
 				"hover",
 				"pointer",
+				"stick",
 				"focus"
 			]
 		},
@@ -1518,11 +1555,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -1635,11 +1668,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -1752,11 +1781,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -1869,11 +1894,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -1986,11 +2007,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2103,11 +2120,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2220,11 +2233,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2337,11 +2346,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2454,11 +2459,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2571,11 +2572,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2688,11 +2685,7 @@
 									"DPadUp",
 									"DPadDown",
 									"DPadLeft",
-									"DPadRight",
-									"LeftStickUp",
-									"LeftStickDown",
-									"LeftStickLeft",
-									"LeftStickRight"
+									"DPadRight"
 								]
 							},
 							"uniqueItems": true
@@ -2806,11 +2799,7 @@
 								"DPadUp",
 								"DPadDown",
 								"DPadLeft",
-								"DPadRight",
-								"LeftStickUp",
-								"LeftStickDown",
-								"LeftStickLeft",
-								"LeftStickRight"
+								"DPadRight"
 							]
 						},
 						"uniqueItems": true

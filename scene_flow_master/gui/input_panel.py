@@ -16,8 +16,7 @@ from .widgets import plain
 BUTTONS = dict(
     South="下のボタン", East="右のボタン", West="左のボタン", North="上のボタン", LeftShoulder="左の肩ボタン", RightShoulder="右の肩ボタン",
     LeftTrigger="左のトリガー", RightTrigger="右のトリガー", Start="スタート", Select="セレクト", DPadUp="十字キーの上", DPadDown="十字キーの下",
-    DPadLeft="十字キーの左", DPadRight="十字キーの右", LeftStickUp="左スティックの上", LeftStickDown="左スティックの下", LeftStickLeft="左スティックの左",
-    LeftStickRight="左スティックの右")
+    DPadLeft="十字キーの左", DPadRight="十字キーの右")
 ARROWS = dict(Up="↑", Down="↓", Left="←", Right="→")
 GROUPS = (("文字", lambda key: len(key) == 1 and key.isalpha()), ("数字", lambda key: len(key) == 1 and key.isdigit()),
           ("ファンクションキー", lambda key: key[0] == "F" and key[1:].isdigit()), ("そのほか", lambda key: True))

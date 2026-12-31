@@ -1,4 +1,4 @@
-"""コンソール操作の、カーソルの移動先。documents/02-Specification.md 第 5.3 節。"""
+"""コンソール操作の、カーソルの移動先。documents/02-Specification.md 第 5.4 節。"""
 
 from dataclasses import dataclass
 

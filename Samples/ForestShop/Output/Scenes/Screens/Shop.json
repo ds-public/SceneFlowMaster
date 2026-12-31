@@ -9,14 +9,12 @@
 		{
 			"layout": "Footer",
 			"initial": true,
-			"overrides": {
-				"Back_Click": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ],
-				"Footer_Cancel": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ]
-			}
+			"overrides": { "Back_Click": [ { "action": "GoToScreen", "screen": "Title", "history": "Clear" } ] }
 		}
 	],
 	"tweens": { "enter": [], "exit": [] },
 	"focus": { "initial": "Goods", "wrap": true, "remember": true },
+	"cancelElement": null,
 	"triggers": [],
 	"elements": [
 		{

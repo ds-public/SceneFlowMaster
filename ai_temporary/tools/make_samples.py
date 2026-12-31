@@ -305,12 +305,12 @@ def make_game(place, folder):
     operations += [dict(op="SetScene", id="Shop", values=dict(focus=dict(initial="Goods")))]
     operations += add(
         "Footer", dict(id="Bar", type="Panel", rect=across(0, 24, top=False), styleOverrides=dict(Normal=dict(background="#C0101C18")), children=[
-            button("Back", rect(0, 0, 80, 24), "もどる", [dict(action="GoBack")], focusable=False,
-                   memo="キャンセルの入力でも同じ動作をする。カーソルは合わせない"),
+            button("Back", rect(0, 0, 80, 24), "もどる", [dict(action="GoBack")],
+                   memo="キャンセルのボタン。マウスの右ボタンでも同じ動作をする"),
             label("Help", rect(88, 0, 288, 24), "決定：えらぶ　キャンセル：もどる", align="Right", styleOverrides=color("#FFA8C0B4"))]))
-    operations += [dict(op="SetScene", id="Footer", values=dict(triggers=[dict(id="Footer_Cancel", event="Input", input="Cancel", actions=[dict(action="GoBack")])])),
+    operations += [dict(op="SetScene", id="Footer", values=dict(cancelElement="Back")),
                    dict(op="SetScreenLayout", screen="Shop", layout="Footer", overrides={
-                       "Back_Click": [go("Title", history="Clear")], "Footer_Cancel": [go("Title", history="Clear")]})]
+                       "Back_Click": [go("Title", history="Clear")]})]
     tab = lambda id, x, text, layout, **more: dict(id=id, type="TabButton", style="Tab", group="Setting", layout=layout, rect=rect(x, 16, 112, 24),
                                                    text=dict(value=text), **more)
     operations += add("Setting", tab("TabSound", 72, "音", "SettingSound", selected=True), tab("TabGame", 200, "遊び方", "SettingGame"),

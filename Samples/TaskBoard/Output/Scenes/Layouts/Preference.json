@@ -12,6 +12,7 @@
 		"exit": [ { "property": "opacity", "value": 0, "delay": 0, "duration": 0.1, "ease": "Linear" } ]
 	},
 	"focus": { "initial": null, "wrap": true, "remember": true },
+	"cancelElement": null,
 	"triggers": [],
 	"elements": [
 		{

@@ -11,6 +11,7 @@
 	],
 	"tweens": { "enter": [], "exit": [] },
 	"focus": { "initial": "NavTasks", "wrap": true, "remember": true },
+	"cancelElement": null,
 	"triggers": [],
 	"elements": [
 		{

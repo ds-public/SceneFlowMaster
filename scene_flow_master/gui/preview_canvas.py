@@ -20,6 +20,8 @@ KEYS = {getattr(K, f"Key_{name}"): name for name in (
     *map(chr, range(65, 91)), *map(str, range(10)), *(f"F{n}" for n in range(1, 13)), "Up", "Down", "Left", "Right", "Enter", "Space",
     "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Shift", "Control", "Alt")}
 KEYS |= {K.Key_Return: "Enter", K.Key_Backtab: "Tab"}
+# ほかの入力モードから、これだけ動かすと、マウスが使われたとみなす（ピクセル）
+SHAKE = 4
 # ホイールの 1 目盛りで動かす量。仮想画面の高さに対する割合
 WHEEL = 0.1
 
@@ -80,6 +82,7 @@ class PreviewCanvas(QWidget):
     moved = Signal(object)
     pressed = Signal(object)
     released = Signal(object)
+    canceled = Signal()
     wheeled = Signal(object, float, float)
     key_pressed = Signal(str)
     key_released = Signal(str)
@@ -96,6 +99,8 @@ class PreviewCanvas(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.area, self.frame, self.smooth, self.zoom, self.message = (16, 9), None, True, 0, ""
         self.keys, self.pushing, self.place = set(), False, None
+        # still なら、マウスを使っていないモード。わずかな揺れは知らせない
+        self.still, self.anchor = False, None
         self.editor = self.editing = None
         self.families = {}
 
@@ -168,7 +173,12 @@ class PreviewCanvas(QWidget):
         # Qt は、動かしていなくても知らせることがある。コンソール操作が、それでマウスに戻らないようにする
         place = event.globalPosition()
         if place != self.place:
-            self.place = place
+            before, self.place = self.place, place
+            if self.still:
+                self.anchor = self.anchor or before or place
+                if (place - self.anchor).manhattanLength() < SHAKE:
+                    return
+            self.anchor = None
             self.moved.emit(self.point(event.position(), self.pushing))
 
     def mousePressEvent(self, event):
@@ -177,6 +187,8 @@ class PreviewCanvas(QWidget):
         if event.button() == Qt.MouseButton.LeftButton and point:
             self.pushing = True
             self.pressed.emit(point)
+        elif event.button() == Qt.MouseButton.RightButton and point:
+            self.canceled.emit()
 
     mouseDoubleClickEvent = mousePressEvent
 
@@ -187,7 +199,7 @@ class PreviewCanvas(QWidget):
 
     def leaveEvent(self, event):
         if not self.pushing:
-            self.place = None
+            self.place = self.anchor = None
             self.moved.emit(None)
 
     def wheelEvent(self, event):

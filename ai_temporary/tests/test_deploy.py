@@ -213,7 +213,7 @@ def test_guide_explains_every_item():
     left = {name for name in wanted - known if not re.fullmatch(r"(In|Out|InOut)[A-Z]\w+|[A-Z0-9]|F\d+|Runtime\w+", name)}
     left -= {"formatVersion", "LeftShoulder", "RightShoulder", "LeftTrigger", "RightTrigger", "Start", "Select", "Enter", "Escape", "Tab", "Backspace", "Delete",
              "Insert", "Home", "End", "PageUp", "PageDown", "Shift", "Control", "Alt"}
-    left = {name for name in left if not re.fullmatch(r"(DPad|LeftStick)\w+", name)}
+    left = {name for name in left if not re.fullmatch(r"(DPad)\w+", name)}
     assert left == set()
 
 
