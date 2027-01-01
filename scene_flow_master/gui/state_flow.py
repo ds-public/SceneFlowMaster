@@ -333,6 +333,11 @@ class StateFlow(QWidget):
         """ステートを選び、端子と線の選択を外す。"""
         self._choose([state] if state in self.view.node_items else ())
 
+    def reveal(self, state):
+        """ステートが図の外にあれば、見える所まで動かす。"""
+        if self.isVisible() and state in self.view.node_items:
+            self.view.reveal(state)
+
     def _show_backs(self):
         """戻る動作のある端子か、それを持つステートを選ぶと、戻る先を強調する。"""
         view, state = self.view, self._state()

@@ -687,6 +687,19 @@ class FlowView(QGraphicsView):
             self.zoom_to(0.8)
         self.centerOn(self.shown_item(id).sceneBoundingRect().center())
 
+    def reveal(self, id):
+        """ノードの全体が見えるように、足りない分だけ動かす。入りきらないときは、左上を示す。"""
+        box = self.mapFromScene(self.shown_item(id).sceneBoundingRect()).boundingRect()
+        room, moves = self.viewport().size(), []
+        for low, size, whole in ((box.left(), box.width(), room.width()), (box.top(), box.height(), room.height())):
+            # 動かすときは、端に付かないように、余裕があれば少し空ける
+            margin = max(0, min(24, (whole - size) // 2))
+            if size > whole or low < 0:
+                moves.append(low - margin)
+            else:
+                moves.append(low + size - whole + margin if low + size > whole else 0)
+        self.scroll_by(*moves)
+
     # ---- マウス
 
     def wheelEvent(self, event):

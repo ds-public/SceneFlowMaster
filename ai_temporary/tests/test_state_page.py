@@ -485,6 +485,13 @@ def test_properties(hand):
     hand.fill(editor.form, state="ItemList", overlap=True, clearCalls=True)
     hand.choose(editor.menu, "ステートを呼ぶ")
     hand.choose(editor.menu, "前のステートに戻る")
+    # 動作は、移る先の名前で示す。名前がなければ ID とする
+    rows = lambda: [row.text(0) for row in editor.rows.values()]
+    assert rows() == ["ステートへ移る: 品の選択（遷移元の記録を消す）", "ステートを呼ぶ: トップメニュー", "前のステートに戻る"]
+    page.apply(stating.set_state(page.document, "TopMenu", name=""), "x")
+    assert rows()[1] == "ステートを呼ぶ: TopMenu"
+    hand.window.undo()
+    assert rows()[1] == "ステートを呼ぶ: トップメニュー"
     timer = next(item for item in states.find(page.document, "LargeCategory")["triggers"] if item["id"] == timer["id"])
     assert timer["seconds"] == 2 and [dict(item) for item in flat(timer["actions"])] == [
         dict(action="GoToState", state="ItemList", overlap=True, clearCalls=True), dict(action="CallState", state="TopMenu", overlap=False), dict(action="ReturnState", overlap=False)]

@@ -157,6 +157,37 @@ def test_selection_follows_both_ways(hand):
     assert page.stage == "state" and page.canvas.isVisible() and page.below.isVisible() and page.state == "ConfirmBuy" and not flow.isVisible()
 
 
+def test_list_reveals_state(hand):
+    """左の一覧で選んだステートが図の外にあれば、全体が見えるまで動かす。見えていれば動かさない。"""
+    hand.graph()
+    view, page = hand.view, hand.sheet
+    bars = lambda: (view.horizontalScrollBar().value(), view.verticalScrollBar().value())
+
+    def click(id):
+        QTest.mouseClick(page.state_list.list.viewport(), LEFT, NONE, hand._state_row(id))
+        assert page.state == id
+        return view.mapFromScene(view.node_items[id].sceneBoundingRect()).boundingRect()
+    still = bars()
+    for id in ("TopMenu", "ConfirmEquip"):
+        click(id)
+    assert bars() == still
+    view.zoom_to(0.8)
+    zoom = view.zoom
+    for away in ((-3000, -3000), (3000, 3000), (-3000, 3000), (0, 3000)):
+        for id in ("TopMenu", "ConfirmEquip"):
+            view.scroll_by(*away)
+            assert view.viewport().rect().contains(click(id)), (away, id)
+            # 同じものを選び直しても、見えていれば動かさない
+            still = bars()
+            click(id)
+            assert bars() == still and view.zoom == zoom
+    # 入りきらない倍率では、左上の見出しから示す
+    view.zoom_to(3)
+    view.scroll_by(5000, 5000)
+    box = click("ItemList")
+    assert abs(box.top()) <= 1 and box.height() > view.viewport().height()
+
+
 def test_moving_nodes(hand):
     hand.graph()
     before = hand.spots()

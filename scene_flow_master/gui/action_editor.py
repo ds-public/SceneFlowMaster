@@ -38,8 +38,8 @@ ALIGNS = (("Left", "左揃え"), ("Center", "中央揃え"), ("Right", "右揃�
 SLOTLESS = "使うスロットがありません。フロー編集の「トースト…」で、スロットを使う設定にしてください"
 
 
-def describe(model, item):
-    """一覧に示す、動作の短い説明。"""
+def describe(model, item, state_words):
+    """一覧に示す、動作の短い説明。state_words は、ステートの ID から、示す名前を引く。"""
     kind = item["action"]
     text = NAMES[kind]
     if kind in TARGETS:
@@ -51,7 +51,7 @@ def describe(model, item):
     if kind == "CloseDialog" and item.get("result"):
         text += f": 結果 {item['result']}"
     if kind in ("GoToState", "CallState"):
-        text += f": {item['state']}"
+        text += f": {state_words.get(item['state'], item['state'])}"
     if item.get("clearCalls"):
         text += "（遷移元の記録を消す）"
     if kind == "PlaySe":
@@ -143,7 +143,7 @@ class ActionEditor(QWidget):
         model = self.project.model
         for index, item in enumerate(items):
             spot = *path, index
-            row = self._row(parent, describe(model, item), spot)
+            row = self._row(parent, describe(model, item, dict(self.state_names())), spot)
             if item["action"] == "Branch":
                 for number, case in enumerate(item["cases"]):
                     self._fill(self._row(row, f"▷ {case['name']}", (*spot, "cases", number)), case.get("actions", []), (*spot, "cases", number, "actions"))

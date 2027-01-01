@@ -149,10 +149,11 @@ class StateDesk:
         self.show_stage("state", id)
 
     def choose_state(self, state):
-        """グラフのステートを選ぶ。端子と線の選択は外す。"""
+        """グラフのステートを選び、見える所に示す。端子と線の選択は外す。"""
         self.state, self.caller = state, None
         self.flow.pick_state(state)
         self.refresh()
+        self.flow.reveal(state)
 
     def follow_graph(self, state):
         """グラフで選んだものに合わせる。"""
