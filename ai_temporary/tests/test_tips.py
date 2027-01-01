@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from gui_sample import Silent
 from scene_driver import Artist
 from scene_flow_master.application import composing, library
-from scene_flow_master.gui import desk, flow_page, problem_list, scene_page, start, tips
+from scene_flow_master.gui import desk, flow_page, prefab_page, problem_list, scene_page, start, tips
 from scene_flow_master.gui.deploy_dialog import DeployDialog
 from scene_flow_master.gui.guide_view import IconDialog
 from scene_flow_master.gui.help import AboutDialog
@@ -119,6 +119,8 @@ def test_desks(shop):
     for index in range(5):
         page.preset_panel.pick((None, index))
         missing += check(page)
+    window.tabs.setCurrentWidget(window.prefabs)
+    missing += check(window.prefabs)
     window.edit([dict(op="SetInput", id="Map", values={})], "x")
     window.tabs.setCurrentWidget(window.common)
     for id in ("Submit", "Map"):
@@ -166,7 +168,7 @@ def test_context_menus(shop, monkeypatch):
     missing = []
     # 実際には開かず、項目だけを確かめる
     quiet = type("Quiet", (QMenu,), dict(exec=look, popup=look))
-    for module in (flow_page, scene_page, problem_list, start):
+    for module in (flow_page, prefab_page, scene_page, problem_list, start):
         monkeypatch.setattr(module, "QMenu", quiet)
     monkeypatch.setattr(window, "hold", lambda run: run())
     flow = window.flow
@@ -177,7 +179,8 @@ def test_context_menus(shop, monkeypatch):
     window.edit([dict(op="CreateSceneGroup", id="Early", kind="Screen")], "x")
     for item in (*flow.list.groups.values(), flow.list.folders["Early"], flow.list.rows["Title"]):
         flow.show_list_menu(flow.list.visualItemRect(item).center())
-    flow.show_prefab_menu(flow.prefabs.visualItemRect(flow.prefabs.item(0)).center())
+    window.tabs.setCurrentWidget(window.prefabs)
+    window.prefabs.show_menu(window.prefabs.list.visualItemRect(window.prefabs.list.item(0)).center())
     type(flow).pick(flow, "見出し", ["一", "二"])
     window.check_problems()
     flow.problems.list.setCurrentRow(0)

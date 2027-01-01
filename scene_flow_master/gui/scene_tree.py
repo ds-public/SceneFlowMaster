@@ -14,7 +14,7 @@ from .part_icons import SIZE, WIDE, part_icon, row_icon
 from .scene_list import draw_fold
 from .scene_names import PART_TIPS, PARTS, value_name
 from .tips import PICTURE, Tips
-from .widgets import scene_name
+from .widgets import prefab_words, scene_name
 
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -101,52 +101,52 @@ class Palette(QListWidget):
 
 
 class PartTabs(QTabWidget):
-    """追加できる UI。「基本」に種類を、「プレハブ」に登録したプレハブを並べる。"""
+    """追加できる UI。「基本」に種類を、「プレハブ」に登録したプレハブを並べる。with_prefabs を切ると、「基本」の一覧だけを示す。"""
 
     wanted = Signal(str, str)
     # 人がタブを選んだ。値は NAMES の名前
     switched = Signal(str)
     NAMES = "Basic", "Prefab"
 
-    def __init__(self):
+    def __init__(self, with_prefabs=True):
         super().__init__()
         self.basic = Palette("キャンバスかヒエラルキーへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
-        self.prefabs = Palette("キャンバスかヒエラルキーへドラッグすると、プレハブを追加します。ダブルクリックでも追加できます")
-        for palette in (self.basic, self.prefabs):
-            palette.wanted.connect(self.wanted)
-        self.empty = QLabel(wordWrap=True, objectName="weak", alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, margin=8)
-        self.prefab_room = QStackedWidget()
-        self.prefab_room.addWidget(self.prefabs)
-        self.prefab_room.addWidget(self.empty)
+        self.basic.wanted.connect(self.wanted)
         self.addTab(self.basic, "基本")
-        self.addTab(self.prefab_room, "プレハブ")
         self.setTabToolTip(0, "ボタンやラベルなど、UI の種類の一覧です")
-        self.setTabToolTip(1, "このプロジェクトで作ったプレハブの一覧です")
-        self.shown = None
+        # 1 つだけなら、見出しを示さない
+        self.setTabBarAutoHide(True)
+        self.prefabs = self.shown = None
+        if with_prefabs:
+            self.prefabs = Palette("キャンバスかヒエラルキーへドラッグすると、プレハブを追加します。ダブルクリックでも追加できます")
+            self.prefabs.wanted.connect(self.wanted)
+            self.empty = QLabel("プレハブがありません。「プレハブ編集」の「プレハブを作成」か、置いた部品の右クリックのメニューから作れます。",
+                                wordWrap=True, objectName="weak", alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, margin=8)
+            self.prefab_room = QStackedWidget()
+            self.prefab_room.addWidget(self.prefabs)
+            self.prefab_room.addWidget(self.empty)
+            self.addTab(self.prefab_room, "プレハブ")
+            self.setTabToolTip(1, "このプロジェクトで作ったプレハブの一覧です")
         self.currentChanged.connect(lambda index: self.switched.emit(self.NAMES[index]))
 
     def show_parts(self, kinds, model):
         """kinds は、置ける部品の種類。内容が同じなら、並べ直さない。"""
         basic = [(kind, "", PARTS[kind], PART_TIPS[kind]) for kind in kinds if kind != "Prefab"]
-        usable = "Prefab" in kinds
-        words = [scene_name(document) for document in model.prefabs.values()]
-        # 同じ名前が並ぶときは、ID を添えて見分けられるようにする
-        prefabs = [("Prefab", id, f"{name}（{id}）" if words.count(name := scene_name(document)) > 1 else name, "\n".join(filter(None, (f"ID: {id}", document.data["memo"]))))
-                   for id, document in sorted(model.prefabs.items())] if usable else []
-        if (basic, prefabs, usable) == self.shown:
+        prefabs = [("Prefab", *words) for words in prefab_words(model)] if self.prefabs else []
+        if (basic, prefabs) == self.shown:
             return
-        self.shown = basic, prefabs, usable
+        self.shown = basic, prefabs
         self.basic.show_entries(basic)
-        self.prefabs.show_entries(prefabs)
-        self.empty.setText("プレハブがありません。フロー編集の左下の「プレハブを作る」か、置いた部品の右クリックのメニューから作れます。" if usable else
-                           "プレハブの中には、別のプレハブを置けません。")
-        self.prefab_room.setCurrentWidget(self.prefabs if prefabs else self.empty)
+        if self.prefabs:
+            self.prefabs.show_entries(prefabs)
+            self.prefab_room.setCurrentWidget(self.prefabs if prefabs else self.empty)
 
     def show_tab(self, name):
         """知らせずに、タブを選ぶ。"""
-        self.blockSignals(True)
-        self.setCurrentIndex(self.NAMES.index(name))
-        self.blockSignals(False)
+        if self.prefabs:
+            self.blockSignals(True)
+            self.setCurrentIndex(self.NAMES.index(name))
+            self.blockSignals(False)
 
     def forget(self):
         """次に示すときに、印も含めて並べ直す。"""

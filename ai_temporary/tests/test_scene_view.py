@@ -420,14 +420,15 @@ def test_every_page_keeps_rooms(shop):
             window.play("Title")
             QApplication.processEvents()
             return [(window.preview.split, 1, QPoint(-40, 0))]
-        page = dict(flow=window.flow, assets=window.assets, styles=window.styles, common=window.common).get(name)
+        page = dict(flow=window.flow, assets=window.assets, styles=window.styles, prefabs=window.prefabs, common=window.common).get(name)
         if page is None:
             page = (window.open_toast if name == "toast" else window.open_common_dialog)() or window.tabs.currentWidget()
         window.tabs.setCurrentWidget(page)
         if name == "styles":
             page.select(None, "Pop")
         QApplication.processEvents()
-        return dict(flow=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across), (page.middle_split, 1, down), (page.list_split, 1, down)],
+        return dict(flow=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across), (page.middle_split, 1, down)],
+                    prefabs=lambda: [(page.whole_split, 1, across)],
                     assets=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across)],
                     styles=lambda: [(page.whole_split, 1, across), (page.whole_split, 2, -across), (page.list_split, 1, down), (page.motion, 1, down)],
                     common=lambda: [(page.whole_split, 1, across)],
@@ -436,7 +437,7 @@ def test_every_page_keeps_rooms(shop):
     assert window.save() is not False and not window.session.dirty
     window.resize(1600, 1000)
     kept = {}
-    for name in ("flow", "assets", "styles", "common", "toast", "preview"):
+    for name in ("flow", "assets", "styles", "prefabs", "common", "toast", "preview"):
         places = show(window, name)
         before = [split.sizes() for split, *_ in places]
         for split, number, way in places:
@@ -510,13 +511,23 @@ def test_prefab_tab(hand, monkeypatch):
     assert hand.element(page.canvas.chosen[0])["prefab"] == "Another"
 
 
-def test_prefab_tab_is_shared_and_tells_why_empty(hand):
+def test_prefab_tab_is_shared_and_absent_in_prefab(hand):
     page = hand.open("Title")
     page.palette_list.setCurrentIndex(1)
     assert settings.scene_part_tab(("Basic", "Prefab")) == "Prefab"
     assert hand.open("Shop").palette_list.currentIndex() == 1
-    # プレハブの中には、プレハブを置けない
+    # プレハブは入れ子にできないので、タブをなくし、基本の UI だけを並べる
     inner = hand.open("ShopItem", True).palette_list
-    assert inner.currentIndex() == 1 and inner.prefab_room.currentWidget() is inner.empty and "置けません" in inner.empty.text()
-    empty = next(id for id, scene in hand.model.scenes.items() if scene.kind == "Layout")
-    assert hand.open(empty).palette_list.prefab_room.currentWidget() is not None and prefab_rows(hand.sheet)
+    assert inner.count() == 1 and not inner.tabBar().isVisible() and inner.basic.isVisible()
+    assert hand.listed() and all(kind != "Prefab" for kind, _ in hand.listed())
+    # シーンで選んだタブは、変わらない
+    assert settings.scene_part_tab(("Basic", "Prefab")) == "Prefab"
+
+
+def test_no_prefab_tells_how_to_make(shop):
+    page = shop.open("Title")
+    model = shop.model
+    parts = page.palette_list
+    assert parts.prefab_room.currentWidget() is parts.prefabs
+    parts.show_parts(composing.kinds(model, page.document), type("Empty", (), dict(prefabs={}))())
+    assert parts.prefab_room.currentWidget() is parts.empty and "プレハブを作成" in parts.empty.text()

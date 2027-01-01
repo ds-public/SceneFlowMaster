@@ -67,7 +67,7 @@ class ScenePage(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         column.addLayout(self._build_tools())
-        self.tree, self.palette_list = SceneTree(), PartTabs()
+        self.tree, self.palette_list = SceneTree(), PartTabs(not self.prefab)
         self.tree.chosen_changed.connect(self.canvas.choose)
         self.tree.moved.connect(self.move_into)
         self.tree.dropped.connect(self.drop_row)
@@ -470,7 +470,7 @@ class ScenePage(QWidget):
             return True, None
         found = choices(self.project.model, "asset:Image" if kind == "Image" else "prefab")
         if not found:
-            self.tell("画像の素材がありません。先に、素材を取り込んでください。" if kind == "Image" else "プレハブがありません。先に、フロー編集の一覧から作ってください。")
+            self.tell("画像の素材がありません。先に、素材を取り込んでください。" if kind == "Image" else "プレハブがありません。先に、「プレハブ編集」で作ってください。")
             return False, None
         if len(found) == 1:
             return True, found[0][0]
@@ -699,10 +699,10 @@ class ScenePage(QWidget):
                 self.id = id
 
     def duplicate_prefab(self, id):
-        self.host.flow.duplicate_prefab(id)
+        self.host.prefabs.duplicate(id)
 
     def delete_prefab(self, id):
-        self.host.flow.delete_prefab(id)
+        self.host.prefabs.delete(id)
 
     def open_prefab(self, id):
         self.host.open_prefab(id)

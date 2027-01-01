@@ -100,7 +100,7 @@ class SceneCanvas(QWidget):
             easel = self.make(document or self.document)
             if self.easel is None or easel.painter is not self.easel.painter:
                 self.front, self.back = Compositor(easel.painter.smooth), Compositor(easel.painter.smooth)
-            self.front.draw(easel.area, easel.items())
+            self.front.draw(easel.sheet, easel.items())
             self.has_back = bool(easel.behind)
             if self.has_back:
                 self.back.draw(easel.area, easel.behind_items())
@@ -147,7 +147,7 @@ class SceneCanvas(QWidget):
         if self.easel is None:
             return
         self.fitting = True
-        width, height = self.easel.area
+        width, height = self.easel.sheet
         ratio, margin = self.devicePixelRatioF(), MARGIN
         zoom = min((self.width() - margin * 2) * ratio / width, (self.height() - margin * 2) * ratio / height)
         # 1 倍より大きいときは、画素がそのまま見える整数倍にする
@@ -166,16 +166,18 @@ class SceneCanvas(QWidget):
         if self.easel is None:
             return
         whole, ratio = (self.width(), self.height()), self.devicePixelRatioF()
-        needs = [value * self.scale + MARGIN * 2 for value in self.easel.area]
+        needs = [value * self.scale + MARGIN * 2 for value in self.easel.sheet]
+        # 仮想画面の外にも描くときは、その分も含む範囲の左上で決める
+        edges = [value * self.scale for value in self.easel.edge]
         across = needs[0] > whole[0] + 1
         down = needs[1] > whole[1] - BAR * across + 1
         across = needs[0] > whole[0] - BAR * down + 1
         down = needs[1] > whole[1] - BAR * across + 1
         rooms = whole[0] - BAR * down, whole[1] - BAR * across
         found = []
-        for bar, shown, room, need, now in zip(self.bars, (across, down), rooms, needs, (self.corner.x(), self.corner.y())):
-            now = min(MARGIN, max(room - need + MARGIN, now)) if shown else (room - need) / 2 + MARGIN
-            found.append(round(now * ratio) / ratio)
+        for bar, shown, room, need, edge, now in zip(self.bars, (across, down), rooms, needs, edges, (self.corner.x(), self.corner.y())):
+            now = min(MARGIN, max(room - need + MARGIN, now - edge)) if shown else (room - need) / 2 + MARGIN
+            found.append(round((now + edge) * ratio) / ratio)
             bar.blockSignals(True)
             bar.setRange(0, math.ceil(need - room) if shown else 0)
             bar.setPageStep(room)
@@ -194,7 +196,7 @@ class SceneCanvas(QWidget):
     def _scrolled(self, axis, value):
         """スクロールバーで動かした。"""
         place = [self.corner.x(), self.corner.y()]
-        place[axis] = float(MARGIN - value)
+        place[axis] = MARGIN - value + self.easel.edge[axis] * self.scale
         self._go(QPointF(*place))
 
     def _go(self, corner):
@@ -630,7 +632,8 @@ class SceneCanvas(QWidget):
             painter.drawImage(frame, self.back.frame)
             painter.setOpacity(1)
         if self.front.frame:
-            painter.drawImage(frame, self.front.frame)
+            across, down = (value * self.scale for value in self.easel.edge)
+            painter.drawImage(frame.adjusted(-across, -down, across, down), self.front.frame)
         if self.grid > 1:
             self._grid(painter, frame)
         painter.setPen(QPen(theme.color("splitter"), 1))

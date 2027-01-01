@@ -3,8 +3,11 @@
 import math
 
 from ..adapters import images
-from ..core import assembling, focusing, showing, tweening
+from ..core import assembling, focusing, layout, showing, tweening
 from ..core.stage import Stage
+
+# 動きの届く範囲を調べる、1 つの Tween の組の刻みの数
+STEPS = 30
 
 
 class Easel:
@@ -15,12 +18,14 @@ class Easel:
     veiled は、編集の間だけ隠す部品の ID。配置は変えず、子とともに見えなくする。
     only は、moment で動かす Tween の (部品の ID, 番号)。None なら、手前のレイアウトも含めて、すべてを動かす。
     device は、入力ガイドアイコンに使う機器。
+    edge は、area の外にも描く幅。(左右それぞれ, 上下それぞれ) とする。
     """
 
-    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None, device=None):
+    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None, device=None, edge=(0, 0)):
+        self.project = project
         self.model, self.painter, self.document = project.model, images.painter(project), document
         self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
-        self.only, self.device = only, device
+        self.only, self.device, self.edge = only, device, tuple(edge)
         if document.kind == "Prefab":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
@@ -69,11 +74,41 @@ class Easel:
         """すべての Tween が終わるまでの、ミリ秒。"""
         return tweening.length(tweening.parts(self._stage(self.document)), phase)
 
+    @property
+    def sheet(self):
+        """描く画像の広さ。"""
+        return tuple(size + side * 2 for size, side in zip(self.area, self.edge))
+
+    def reach(self):
+        """出現と消失の間も含めて、すべてを描くために要る edge。遠くへ動くものは、仮想画面 1 つ分までとする。"""
+        moments = [None, *((phase, whole * step / STEPS) for phase in ("enter", "exit") if (whole := self.length(phase)) for step in range(STEPS + 1))]
+        found = [0.0, 0.0]
+        for moment in moments:
+            easel = Easel(self.project, self.document, self.area, moment=moment, device=self.device)
+            for image, matrix, opacity, clips, *_ in easel.items():
+                box = layout.bounds(matrix, image.size)
+                for clip, size in clips:
+                    side = layout.bounds(clip, size)
+                    box = max(box[0], side[0]), max(box[1], side[1]), min(box[2], side[2]), min(box[3], side[3])
+                if opacity > 0 and box[0] < box[2] and box[1] < box[3]:
+                    found = [max(far, -box[axis], box[axis + 2] - self.area[axis]) for axis, far in enumerate(found)]
+        return tuple(min(math.ceil(far - 1e-6), size) for far, size in zip(found, self.model.project.data["resolution"]["size"]))
+
     def items(self):
         """編集するものと、その手前のレイアウト、共通のガイド。描く順の一覧とする。"""
         documents = [self.document, *self.above]
         guides = [] if self.document.kind == "Prefab" else assembling.guide_views(self.model, self.painter.fonts, documents, self.area, self.device)
-        return showing.items(self.painter, self.area, [*map(self._view, documents), *guides])
+        found = showing.items(self.painter, self.area, [*map(self._view, documents), *guides])
+        return self._shifted(found) if any(self.edge) else found
+
+    def _shifted(self, items):
+        """左と下に空けた分だけ、ずらす。"""
+        across, up = self.edge
+
+        def moved(matrix):
+            return *matrix[:4], matrix[4] + across, matrix[5] + up
+        for image, matrix, opacity, clips, *rest in items:
+            yield image, moved(matrix), opacity, tuple((moved(clip), size) for clip, size in clips), *rest
 
     def behind_items(self):
         """背後のシーン。"""
@@ -81,7 +116,7 @@ class Easel:
 
     def image(self):
         """1 枚に重ねた画像。render の結果と比べるために使う。"""
-        return self.painter.image(self.area, self.items())
+        return self.painter.image(self.sheet, self.items())
 
     # ---- カーソルの移動
 

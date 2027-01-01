@@ -99,7 +99,7 @@ class Artist(Hand):
     def listed(self):
         """「UI」の 2 つのタブに並ぶ、(種類, プレハブの ID か空)。"""
         found = self.sheet.palette_list
-        return [tuple(palette.item(row).data(Qt.ItemDataRole.UserRole)) for palette in (found.basic, found.prefabs) for row in range(palette.count())]
+        return [tuple(palette.item(row).data(Qt.ItemDataRole.UserRole)) for palette in (found.basic, found.prefabs) if palette for row in range(palette.count())]
 
     def element(self, id):
         return next(element for _, element in elements(self.sheet.document) if element["id"] == id)
@@ -247,9 +247,9 @@ class Artist(Hand):
 
     def prefab(self, id, data):
         """プレハブを作り、項目と操作を公開する。"""
-        self.window.tabs.setCurrentIndex(0)
+        self.window.tabs.setCurrentWidget(self.window.prefabs)
         self.answers.append(lambda dialog: dialog.line.setText(id))
-        self.click(self.page, "プレハブを作る")
+        self.click(self.window.prefabs, "プレハブを作成")
         self.sheet = self.window.tabs.currentWidget()
         self.canvas = self.sheet.canvas
         assert (self.sheet.id, self.sheet.prefab) == (id, True)

@@ -408,7 +408,7 @@ def test_prefab_from_element_and_rename_tab(hand):
     assert window.tabs.tabText(window.tabs.currentIndex()) == "Other" and "Other" in hand.model.prefabs
     window.undo()
     window.undo()
-    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "UIスタイル編集", "素材管理", "共通設定", "タイトル"]
+    assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "UIスタイル編集", "プレハブ編集", "素材管理", "共通設定", "タイトル"]
 
 
 def test_actions_in_scene_page(hand):

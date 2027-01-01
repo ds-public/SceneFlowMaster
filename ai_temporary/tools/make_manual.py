@@ -90,6 +90,12 @@ def main():
     page.canvas.fit()
     shot(page.canvas, "focus")
     page.place_mode.click()
+    # 再生のボタンを使える姿にするため、動きを付ける
+    from scene_flow_master.application import composing
+    window.edit([composing.set_tweens(window.project.model.prefabs["ShopItem"], "Root", "enter", [composing.new_tween("opacity")])], "")
+    window.tabs.setCurrentWidget(window.prefabs)
+    shot(window, "prefab")
+    window.undo()
     window.tabs.setCurrentWidget(window.assets)
     window.assets.select("ButtonFrame")
     shot(window, "assets")

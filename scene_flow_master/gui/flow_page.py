@@ -5,7 +5,7 @@ documents/05-GuiSpecification.md 第 2 章。編集は、すべて操作列に�
 
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QPixmap
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QMenu, QPushButton, QSplitter, QVBoxLayout, QWidget
 
 from ..adapters import settings
 from ..application import flowing, library
@@ -22,7 +22,7 @@ from .rooms import Rooms
 from .scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog
 from .scene_list import GROUP, SceneList
 from .tips import attach
-from .widgets import LABELS, panel, scene_label
+from .widgets import LABELS, panel
 
 ROLE = Qt.ItemDataRole.UserRole
 NOTE_SIZE = 240, 80
@@ -32,9 +32,8 @@ SCENE_TIPS = dict(Screen="単独で存在する画面を追加します", Layout
 
 
 class FlowPage(QWidget):
-    # 開くシーンと、プレハブ
+    # 開くシーン
     opened = Signal(str)
-    prefab_opened = Signal(str)
     preview_wanted = Signal(str)
 
     def __init__(self, host):
@@ -147,23 +146,6 @@ class FlowPage(QWidget):
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.show_list_menu)
         column.addWidget(self.list, 1)
-        whole = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
-        whole.addWidget(box)
-        whole.addWidget(self._build_prefabs())
-        whole.setStretchFactor(0, 1)
-        Rooms(whole, "flowLists", (500, 170), 0)
-        self.list_split = whole
-        return whole
-
-    def _build_prefabs(self):
-        box, column = panel("プレハブ")
-        self.prefabs = QListWidget(toolTip="ダブルクリックすると、プレハブを開きます。右クリックで、複製などができます")
-        self.prefabs.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.prefabs.itemActivated.connect(lambda item: self.prefab_opened.emit(item.data(ROLE)))
-        self.prefabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.prefabs.customContextMenuRequested.connect(self.show_prefab_menu)
-        column.addWidget(self.prefabs, 1)
-        column.addWidget(button("プレハブを作る", "空のパネルだけの、新しいプレハブを作ります", self.new_prefab))
         return box
 
     # ---- 内容
@@ -244,14 +226,6 @@ class FlowPage(QWidget):
     def _fill_list(self):
         model = self.project.model
         self.list.show_model(model, str(self.project.root))
-        row = self.prefabs.currentRow()
-        self.prefabs.clear()
-        for id, document in sorted(model.prefabs.items()):
-            item = QListWidgetItem(scene_label(document))
-            item.setData(ROLE, id)
-            item.setToolTip(item.text())
-            self.prefabs.addItem(item)
-        self.prefabs.setCurrentRow(min(row, self.prefabs.count() - 1))
 
     def recolor(self):
         """配色が変わった。"""
@@ -610,47 +584,6 @@ class FlowPage(QWidget):
         found = flowing.containers(self.project)
         del found[index]
         self.apply([dict(op="SetContainers", containers=found)], "コンテナを解く")
-
-    # ---- プレハブ
-
-    def show_prefab_menu(self, spot):
-        item = self.prefabs.itemAt(spot)
-        if item is None:
-            return
-        id, menu = item.data(ROLE), QMenu(self)
-        for text, tip, action in (("開く", "プレハブの内容を、タブで開きます", self.prefab_opened.emit),
-                                  ("使っている場所…", "このプレハブを置いている場所の一覧を示します", lambda id: show_places(self.host, "prefab", id)),
-                                  ("ID を変える…", "使っている箇所も、すべて直します", self.rename_prefab),
-                                  ("複製…", "同じ内容の、新しいプレハブを作ります", self.duplicate_prefab), ("削除", "このプレハブを削除します。使われていると、削除できません", self.delete_prefab)):
-            entry = menu.addAction(text)
-            entry.setToolTip(tip)
-            entry.triggered.connect(lambda _, action=action: action(id))
-        attach(menu)
-        self.host.hold(lambda: menu.exec(self.prefabs.viewport().mapToGlobal(spot)))
-        menu.deleteLater()
-
-    def new_prefab(self):
-        known = self.project.model.prefabs
-        dialog = NameDialog(self, "プレハブを作る", "プレハブ", flowing.counted("Prefab", known), known)
-        if self.run(dialog):
-            area = self.project.model.project.data["resolution"]["size"]
-            root = dict(id="Root", type="Panel", rect=dict(sizeDelta=[max(8, round(area[0] * 0.3 / 8) * 8), max(8, round(area[1] * 0.12 / 8) * 8)]))
-            if self.apply([dict(op="CreatePrefab", id=dialog.result_id, values=dict(root=root))], f"プレハブ {dialog.result_id} を作る"):
-                self.prefab_opened.emit(dialog.result_id)
-
-    def rename_prefab(self, id):
-        dialog = NameDialog(self, "プレハブの ID を変える", "プレハブ", id, self.project.model.prefabs.keys() - {id}, "使っている箇所も、すべて直します。")
-        if self.run(dialog) and dialog.result_id != id:
-            self.apply([dict(op="RenamePrefab", id=id, to=dialog.result_id)], f"{id} の ID を変える")
-
-    def duplicate_prefab(self, id):
-        known = self.project.model.prefabs
-        dialog = NameDialog(self, "プレハブを複製する", "プレハブ", flowing.numbered(id, {name.casefold() for name in known}), known)
-        if self.run(dialog):
-            self.apply([dict(op="DuplicatePrefab", id=id, to=dialog.result_id)], f"{id} を複製する")
-
-    def delete_prefab(self, id):
-        self.apply([dict(op="DeletePrefab", id=id)], f"{id} を削除する", confirm=True)
 
     def delete_chosen(self):
         """Delete キー。線、注釈、ノードの順に、選んでいるものを消す。"""

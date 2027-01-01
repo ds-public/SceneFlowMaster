@@ -122,6 +122,13 @@ def scene_name(document):
     return document.data.get("name") or document.id
 
 
+def prefab_words(model):
+    """プレハブの一覧に示す (ID, 表示, 説明)。ID の順とし、同じ名前が並ぶときは、ID を添えて見分けられるようにする。"""
+    names = [scene_name(document) for document in model.prefabs.values()]
+    return [(id, f"{name}（{id}）" if names.count(name := scene_name(document)) > 1 else name, "\n".join(filter(None, (f"ID: {id}", document.data["memo"]))))
+            for id, document in sorted(model.prefabs.items())]
+
+
 def scene_tip(document):
     """種類、ID、説明を、1 行ずつ示す説明。"""
     return "\n".join(filter(None, (LABELS[document.kind], f"ID: {document.id}", document.data["memo"])))

@@ -2,7 +2,7 @@
 
 手順の参考: TileMapMaster tile_map_master/gui/window.py
 コミット: 9c6f68b
-最初の 4 つのタブは、常に示す。シーン編集のタブは、その右に加える。
+最初の 5 つのタブは、常に示す。シーン編集のタブは、その右に加える。
 """
 
 import traceback
@@ -25,6 +25,7 @@ from .desk import Audition
 from .flow_page import FlowPage
 from .help import MANUAL, NOTES, AboutDialog, open_page
 from .notice_pages import CommonDialogPage, NoticePage, ToastPage
+from .prefab_page import PrefabPage
 from .preview import PreviewWindow
 from .record_dialogs import AutosaveDialog, HistoryDialog
 from .scene_dialogs import SuppressDialog
@@ -103,12 +104,12 @@ class Window(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.flow = FlowPage(self)
         self.flow.opened.connect(lambda id: self.guard(lambda: self.open_scene(id)))
-        self.flow.prefab_opened.connect(lambda id: self.guard(lambda: self.open_prefab(id)))
         self.flow.preview_wanted.connect(lambda id: self.guard(lambda: self.play(id)))
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
-        self.assets, self.styles, self.common = AssetPage(self), StylePage(self), CommonPage(self)
-        for page, name, tip in ((self.styles, "UIスタイル編集", "状態ごとの見た目と、登録した Tween の編集"), (self.assets, "素材管理", "画像、音、フォントの取り込みと、確認"),
+        self.assets, self.styles, self.prefabs, self.common = AssetPage(self), StylePage(self), PrefabPage(self), CommonPage(self)
+        for page, name, tip in ((self.styles, "UIスタイル編集", "状態ごとの見た目と、登録した Tween の編集"),
+                                (self.prefabs, "プレハブ編集", "プレハブの一覧と、動きの確認"), (self.assets, "素材管理", "画像、音、フォントの取り込みと、確認"),
                                 (self.common, "共通設定", "解像度、フェード、共通の SE、カーソル、入力の割り当てなどの設定")):
             self.tabs.setTabToolTip(self.tabs.addTab(page, name), tip)
         self.tabs.setTabToolTip(0, "シーンのノードと、遷移の編集")
@@ -184,7 +185,7 @@ class Window(QMainWindow):
         self.preview.setStyleSheet(theme.style())
         for page in self.pages():
             self.name_tab(self.tabs.indexOf(page))
-        for page in (self.flow, self.assets, self.styles, self.common, *self.notices(), *self.pages()):
+        for page in (self.flow, self.assets, self.styles, self.prefabs, self.common, *self.notices(), *self.pages()):
             page.recolor()
 
     def set_tips(self, on):
@@ -269,7 +270,7 @@ class Window(QMainWindow):
         for page in (*self.notices(), *self.pages()):
             self.drop_tab(self.tabs.indexOf(page))
         self.tabs.setCurrentIndex(0)
-        for page in (self.flow, self.assets, self.styles, self.common):
+        for page in (self.flow, self.assets, self.styles, self.prefabs, self.common):
             page.reset()
         sounds.clean(root)
         self.show_project()
