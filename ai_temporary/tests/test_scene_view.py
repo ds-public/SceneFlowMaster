@@ -1,5 +1,6 @@
 """シーン編集の、見える範囲の移動と、左の「UI」「ヒエラルキー」。"""
 
+import json
 import os
 
 import pytest
@@ -122,8 +123,8 @@ def test_words(hand):
     page = hand.open("Title")
     model = hand.window.project.model
     tree = page.tree
-    assert tree.alternatingRowColors() and page.palette_list.alternatingRowColors()
-    assert all(not row.icon(0).isNull() for row in tree.rows.values()) and not page.palette_list.item(0).icon().isNull()
+    assert tree.alternatingRowColors() and page.palette_list.basic.alternatingRowColors()
+    assert all(not row.icon(0).isNull() for row in tree.rows.values()) and not page.palette_list.basic.item(0).icon().isNull()
 
     def words(**values):
         return part_words(dict(id="A", name="", memo="", locked=False) | values, model)
@@ -307,13 +308,13 @@ def test_tight_inspector(shop):
 
 # ---- 「UI」からヒエラルキーへのドラッグ
 
-def drop_row(page, kind, id=None, share=0.5):
+def drop_row(page, kind, id=None, share=0.5, source=None):
     """一覧から、ヒエラルキーの行へドラッグする。id を省くと、何もない所に放す。"""
     tree, port = page.tree, page.tree.viewport()
     box = tree.visualItemRect(tree.rows[id]) if id else None
     spot = QPoint(box.left() + 60, round(box.top() + share * box.height())) if id else QPoint(60, port.height() - 3)
     before, data = set(composing.names(page.document)), QMimeData()
-    data.setData(MIME, palette_data(kind))
+    data.setData(MIME, palette_data(kind, source))
     for made in (QDragEnterEvent, QDragMoveEvent):
         event = made(spot, Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton, NOTHING)
         QApplication.sendEvent(port, event)
@@ -351,9 +352,9 @@ def test_drop_into_tree(shop):
     assert made not in composing.names(page.document)
 
 
-def test_drop_into_component_tree(shop):
-    id = next(iter(shop.model.components))
-    shop.window.open_component(id)
+def test_drop_into_prefab_tree(shop):
+    id = next(iter(shop.model.prefabs))
+    shop.window.open_prefab(id)
     page = shop.window.tabs.currentWidget()
     made = drop_row(page, "Label")
     assert composing.place(page.document, made)[0] == page.document.data["root"]["id"]
@@ -478,3 +479,44 @@ def test_every_page_keeps_rooms(shop):
     QApplication.processEvents()
     assert abs(last.flow.whole_split.sizes()[2] - kept["flow"][0][2]) <= 2 and abs(last.flow.middle_split.sizes()[1] - kept["flow"][2][1]) <= 2
     last.close()
+
+
+# ---- 「UI」の「基本」と「プレハブ」のタブ
+
+def prefab_rows(page):
+    found = page.palette_list.prefabs
+    return [(found.item(row).text(), found.item(row).data(Qt.ItemDataRole.UserRole)[1]) for row in range(found.count())]
+
+
+def test_prefab_tab(hand, monkeypatch):
+    page = hand.open("Title")
+    parts = page.palette_list
+    assert [parts.tabText(index) for index in range(parts.count())] == ["基本", "プレハブ"] and parts.currentWidget() is parts.basic
+    assert "Prefab" not in [kind for kind, _ in hand.listed()[:parts.basic.count()]]
+    # 何種類あっても、選ぶ画面を出さずに、ドラッグしたものを置く
+    monkeypatch.setattr(page, "pick", lambda *_: pytest.fail("尋ねない"))
+    assert page.apply([dict(op="SetPrefab", id="ShopItem", values=dict(name="項目")), dict(op="DuplicatePrefab", id="ShopItem", to="Another")], "")
+    assert [text for text, _ in prefab_rows(page)] == ["項目（Another）", "項目（ShopItem）"]
+    assert page.apply([dict(op="SetPrefab", id="Another", values=dict(name="別の項目", memo="試し"))], "")
+    assert [id for _, id in prefab_rows(page)] == ["Another", "ShopItem"] and prefab_rows(page)[0][0] == "別の項目"
+    assert parts.prefabs.item(0).toolTip() == "ID: Another\n試し"
+    dragged = json.loads(bytes(parts.prefabs.mimeData([parts.prefabs.item(0)]).data(MIME)))
+    hand.drop(dragged[0], hand.spot_in(None), dragged[1])
+    assert hand.element(page.canvas.chosen[0])["prefab"] == "Another"
+    made = drop_row(page, "Prefab", "Menu", source="ShopItem")
+    assert hand.element(made)["prefab"] == "ShopItem" and composing.place(page.document, made)[0] == "Menu"
+    page.canvas.choose([])
+    parts.prefabs.itemActivated.emit(parts.prefabs.item(0))
+    assert hand.element(page.canvas.chosen[0])["prefab"] == "Another"
+
+
+def test_prefab_tab_is_shared_and_tells_why_empty(hand):
+    page = hand.open("Title")
+    page.palette_list.setCurrentIndex(1)
+    assert settings.scene_part_tab(("Basic", "Prefab")) == "Prefab"
+    assert hand.open("Shop").palette_list.currentIndex() == 1
+    # プレハブの中には、プレハブを置けない
+    inner = hand.open("ShopItem", True).palette_list
+    assert inner.currentIndex() == 1 and inner.prefab_room.currentWidget() is inner.empty and "置けません" in inner.empty.text()
+    empty = next(id for id, scene in hand.model.scenes.items() if scene.kind == "Layout")
+    assert hand.open(empty).palette_list.prefab_room.currentWidget() is not None and prefab_rows(hand.sheet)

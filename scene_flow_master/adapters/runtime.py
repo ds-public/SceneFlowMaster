@@ -16,7 +16,7 @@ RECORD = f"{MANAGED}/Deploy.json"
 # 出力の形式の版。変えると、以前の形式の出力を「古い」とみなす
 VERSION = 3
 SHARED = dict(project=("Project.json", "SceneFlowProject"), styles=("Styles.json", "StyleList"), assets=("Assets.json", "AssetList"))
-FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Components": "Component"}
+FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Prefabs": "Prefab"}
 FLOW = "Flow.json"
 
 
@@ -64,7 +64,7 @@ class Output:
 
     def __init__(self, found):
         self.found, self.painter, self.problems = found, None, []
-        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", "StyleList", "AssetList", "Component", *SCENE_KINDS)}
+        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", "StyleList", "AssetList", "Prefab", *SCENE_KINDS)}
         shared = {name: self._read(file, kind) for name, (file, kind) in SHARED.items()}
         self.flow = self._load(FLOW, "RuntimeSceneFlow")
         self.model = Model(**shared, schemas=schemas)
@@ -72,7 +72,7 @@ class Output:
             folder, _, name = file.rpartition("/")
             if folder in FOLDERS:
                 kind, id = FOLDERS[folder], name.removesuffix(".json")
-                (self.model.components if kind == "Component" else self.model.scenes)[id] = self._read(file, kind, id)
+                (self.model.prefabs if kind == "Prefab" else self.model.scenes)[id] = self._read(file, kind, id)
         if self.problems:
             raise Problems(self.problems)
         for item in self.model.assets.data["assets"].values():

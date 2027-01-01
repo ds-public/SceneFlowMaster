@@ -557,7 +557,7 @@ def listing(tmp_path):
     items = [dict(values={"name": str(n)}, state="Disabled" if n == 1 else "Normal") for n in range(5)]
     events = [dict(id="Move", event="ItemFocused", actions=[dict(action="PlaySe", asset="Decide")]), dict(id="Use", event="ItemSubmit", actions=[go("B")])]
     return project(tmp_path, dict(A=screen(
-        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(sizeDelta=[40, 32]), sampleItems=items, interactions=events),
+        dict(id="L", type="ListView", itemPrefab="ShopItem", rect=dict(sizeDelta=[40, 32]), sampleItems=items, interactions=events),
         button("Under", [], at(0, -60))), B=screen()))
 
 
@@ -580,8 +580,8 @@ def test_list_view(tmp_path):
     assert play(root, dict(do="Drag", element="L", item=0, by=[0, 48]), click("L", item=4), IDLE)["screen"] == "B"
 
 
-def test_component_events(tmp_path):
-    item = dict(id="Item", type="Component", component="ShopItem", rect=RECT, interactions=[dict(id="B", event="Buy", actions=[go("B")])])
+def test_prefab_events(tmp_path):
+    item = dict(id="Item", type="Prefab", prefab="ShopItem", rect=RECT, interactions=[dict(id="B", event="Buy", actions=[go("B")])])
     root = project(tmp_path, dict(A=screen(item), B=screen()))
     assert play(root, IDLE)["focus"] == "A/Item/Buy" and play(root, click("Item"), IDLE)["screen"] == "B"
 
@@ -962,7 +962,7 @@ def listed(tmp_path, count, high=32, **more):
     """1 項目の高さが 16 のリストの下に、ボタンを置く。"""
     items = [dict(values={"name": str(number)}) for number in range(count)]
     return project(tmp_path, dict(A=screen(
-        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(anchorMin=[0.5, 1], anchorMax=[0.5, 1], pivot=[0.5, 1], sizeDelta=[120, high]), sampleItems=items, **more),
+        dict(id="L", type="ListView", itemPrefab="ShopItem", rect=dict(anchorMin=[0.5, 1], anchorMax=[0.5, 1], pivot=[0.5, 1], sizeDelta=[120, high]), sampleItems=items, **more),
         button("Under", [], at(0, -80)), focus=dict(initial="L"))))
 
 
@@ -989,7 +989,7 @@ def test_list_loop_keeps_column(tmp_path):
 def test_list_items_fit_width(tmp_path, more, wide, lefts):
     model = saving.load(listed(tmp_path, 3, **more)).model
     document = model.scenes["A"]
-    own = layout.numbers(model.components["ShopItem"].data["root"]["rect"])["sizeDelta"]
+    own = layout.numbers(model.prefabs["ShopItem"].data["root"]["rect"])["sizeDelta"]
     for extra in (0, 30):
         # 広さが変わり、リストが伸びても、項目が追う
         document.data["elements"][0]["rect"]["sizeDelta"][0] = 120 + extra
@@ -1007,7 +1007,7 @@ def test_list_items_fit_width(tmp_path, more, wide, lefts):
 def test_list_size_follows_items(tmp_path, mode, count, scale):
     root = listed(tmp_path, count, sizeMode=mode)
     model = saving.load(root).model
-    item = float(model.components["ShopItem"].data["root"]["rect"]["sizeDelta"][1])
+    item = float(model.prefabs["ShopItem"].data["root"]["rect"]["sizeDelta"][1])
     root = listed(tmp_path / "Again", count, high=item * 2, sizeMode=mode, padding=[0, 0, 0, 0])
     player = player_of(saving.load(root))
     node = player.stage(player.screen).find("L")
@@ -1027,7 +1027,7 @@ def test_dialog_starts_from_its_initial(tmp_path):
 def test_lone_list_repeats(tmp_path):
     """外に移る先がないリストは、edge が Exit でも、中で繰り返す。"""
     alone = lambda name, count, **more: project(tmp_path / name, dict(A=screen(
-        dict(id="L", type="ListView", itemComponent="ShopItem", rect=dict(sizeDelta=[120, 48]), sampleItems=[{}] * count), **more)))
+        dict(id="L", type="ListView", itemPrefab="ShopItem", rect=dict(sizeDelta=[120, 48]), sampleItems=[{}] * count), **more)))
     assert play(alone("1", 3), key("Down"), key("Up"))["focus"] == "A/L#2" and play(alone("2", 3), key("Down"), *[key("Down")] * 3)["focus"] == "A/L#0"
     assert play(alone("3", 1), key("Down"), key("Down"))["focus"] == "A/L#0"
     assert play(alone("4", 3, focus=dict(wrap=False)), key("Down"), key("Up"))["focus"] == "A/L#0"

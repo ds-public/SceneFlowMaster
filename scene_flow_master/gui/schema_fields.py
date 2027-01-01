@@ -16,8 +16,8 @@ def choices(model, ref, none=None):
         table = {id: item["name"] for id, item in model.assets.data["assets"].items() if item["kind"] == detail}
     elif kind == "style":
         table = {id: item["name"] for id, item in model.styles.data["styles"].items()}
-    elif kind == "component":
-        table = {id: item.data["name"] for id, item in model.components.items()}
+    elif kind == "prefab":
+        table = {id: item.data["name"] for id, item in model.prefabs.items()}
     elif kind == "input":
         table = {id: item["name"] for id, item in model.project.data["inputs"].items()}
     else:

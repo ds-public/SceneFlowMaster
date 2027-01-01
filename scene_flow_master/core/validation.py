@@ -8,7 +8,7 @@ from .problem import Problem
 from .references import published_values, references
 from .structure import fits, placed_actions, starts
 
-LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", component="再利用する部品",
+LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", prefab="プレハブ",
               style="スタイル", input="入力", scene="シーン", element="部品", asset="素材")
 KINDS = dict(Image="画像", Bgm="BGM", Se="SE", Font="フォント")
 LEAVES = {"GoToScreen", "GoBack", "Quit"}
@@ -70,21 +70,21 @@ def _names(model, document):
             if isinstance(move, dict) and (scene := model.scenes.get(move["scene"])):
                 if all(item["id"] != move["element"] for _, item in elements(scene)):
                     yield problem(f"シーン {move['scene']} に、部品 {move['element']} は存在しません。", move["element"], f"navigation.{side}.element")
-        component = model.components.get(element.get("component") or element.get("itemComponent"))
-        if component is None:
+        prefab = model.prefabs.get(element.get("prefab") or element.get("itemPrefab"))
+        if prefab is None:
             continue
-        properties, events = component.data["properties"], component.data["events"]
+        properties, events = prefab.data["properties"], prefab.data["events"]
         for spot, name, value in published_values(element):
             where = joined(spot)
             if name not in properties:
-                yield problem(f"再利用する部品 {component.id} は、項目 {name} を公開していません。", name, where)
+                yield problem(f"プレハブ {prefab.id} は、項目 {name} を公開していません。", name, where)
             elif value is not None and not fits(properties[name]["valueType"], value):
                 yield problem(f"{properties[name]['valueType']} の値にしてください。", value, where, "INVALID_VALUE")
-        if element["type"] == "Component":
+        if element["type"] == "Prefab":
             for index, item in enumerate(element.get("interactions", ())):
                 if item["event"] not in {*events, "Focused"}:
-                    yield problem(f"再利用する部品 {component.id} は、操作 {item['event']} を公開していません。", item["event"], f"interactions[{index}].event")
-    if document.kind == "Component":
+                    yield problem(f"プレハブ {prefab.id} は、操作 {item['event']} を公開していません。", item["event"], f"interactions[{index}].event")
+    if document.kind == "Prefab":
         found = {element["id"]: element for _, element in elements(document)}
         for name, item in document.data["events"].items():
             element = found.get(item["element"])
@@ -165,21 +165,21 @@ def _cancels(model):
     for document in model.scenes.values():
         name = document.data["cancelElement"]
         found = next((element for _, element in elements(document) if element["id"] == name), None)
-        component = found and model.components.get(found.get("component"))
-        inside = [element for _, element in elements(component)] if component else [found]
+        prefab = found and model.prefabs.get(found.get("prefab"))
+        inside = [element for _, element in elements(prefab)] if prefab else [found]
         if found and all(element["type"] != "Button" for element in inside):
             yield Problem("INVALID_VALUE", "キャンセルのボタンには、ボタンを指定してください。", **document.place, element=name, path="cancelElement", value=name)
 
 
 def _guides(model):
     """ボタンに対応させられない入力と、入力ガイドアイコンが指す、ボタンではない部品。"""
-    for document in (*model.scenes.values(), *model.components.values()):
+    for document in (*model.scenes.values(), *model.prefabs.values()):
         found = {element["id"]: element for _, element in elements(document)}
         for element in found.values():
             place = document.place | dict(element=element["id"])
             if element["type"] == "Button" and element["input"] in guiding.FIXED:
                 yield Problem("INVALID_VALUE", "決定、取消、方向の入力は、ボタンに対応させられません。取消には、シーンのキャンセルのボタンを使ってください。", **place, path="input", value=element["input"])
-            if element["type"] == "InputGuide" and element["button"] in found and found[element["button"]]["type"] not in ("Button", "Component"):
+            if element["type"] == "InputGuide" and element["button"] in found and found[element["button"]]["type"] not in ("Button", "Prefab"):
                 yield Problem("INVALID_VALUE", "入力ガイドアイコンには、ボタンを指定してください。", **place, path="button", value=element["button"])
 
 
@@ -314,7 +314,7 @@ def _font_sizes(model):
         name, size = item["font"] or default["asset"], item["size"] or default["size"]
         if (item["font"] or item["size"]) and wrong(name, size):
             yield problem(name, size, model.project.place | dict(path=f"{path}.size"))
-    for document in (*model.scenes.values(), *model.components.values()):
+    for document in (*model.scenes.values(), *model.prefabs.values()):
         for _, element in elements(document):
             text = element.get("text")
             if text and (text["font"] or text["size"]):

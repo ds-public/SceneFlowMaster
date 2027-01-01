@@ -1,11 +1,11 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"title": "SceneFlowMaster Component v1",
+	"title": "SceneFlowMaster Prefab v1",
 	"type": "object",
 	"properties": {
 		"type": {
 			"type": "string",
-			"const": "Component"
+			"const": "Prefab"
 		},
 		"formatVersion": {
 			"type": "integer",
@@ -5196,11 +5196,11 @@
 					"additionalProperties": false,
 					"default": {}
 				},
-				"itemComponent": {
+				"itemPrefab": {
 					"type": "string",
 					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 					"x-id": true,
-					"x-ref": "component"
+					"x-ref": "prefab"
 				},
 				"direction": {
 					"type": "string",
@@ -5499,7 +5499,7 @@
 				"id",
 				"type",
 				"rect",
-				"itemComponent"
+				"itemPrefab"
 			],
 			"additionalProperties": false,
 			"x-element": true

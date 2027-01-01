@@ -132,11 +132,11 @@ class PartDialog(Asking):
             self.kinds.addItem(label, value)
         self.line = QLineEdit(maxLength=64, toolTip="このシーンの中で、重ならないようにします。半角英数字、_、- の 1〜64 文字です")
         self.text = QLineEdit(maxLength=100, toolTip="ボタンなどに示す文です。文のない部品では、名前にします")
-        self.item = QComboBox(toolTip="リストビューの項目として並べる、再利用する部品です")
-        self.item.addItems(sorted(project.model.components))
+        self.item = QComboBox(toolTip="リストビューの項目として並べるプレハブです")
+        self.item.addItems(sorted(project.model.prefabs))
         self.line.textChanged.connect(self.check)
         self.kinds.activated.connect(self.check)
-        for label, widget in (("種類", self.kinds), ("ID", self.line), ("文", self.text), ("項目の部品", self.item)):
+        for label, widget in (("種類", self.kinds), ("ID", self.line), ("文", self.text), ("項目のプレハブ", self.item)):
             self.form.addRow(label, widget)
         self.form.addRow(plain("仮の位置に置きます。位置と見た目は、後でシーン編集で決めます。", objectName="weak"))
         self.close_form()
@@ -146,7 +146,7 @@ class PartDialog(Asking):
         listed = self.kinds.currentData() == "ListView"
         self.form.setRowVisible(self.item, listed)
         if listed and not self.item.count():
-            return "リストビューには、項目に使う再利用する部品が必要です"
+            return "リストビューには、項目に使うプレハブが必要です"
         return id_problem(self.line.text(), self.used, "部品")
 
     @property

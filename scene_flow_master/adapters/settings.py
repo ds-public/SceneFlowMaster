@@ -153,6 +153,12 @@ def scene_shelf(name):
     return load().get(f"scene{name}") is not False
 
 
+def scene_part_tab(known):
+    """シーン編集の「UI」で選んだタブ。"""
+    found = load().get("scenePartTab")
+    return found if found in known else known[0]
+
+
 def rooms(name, first):
     """分割した画面の、領域の大きさ。使えない値なら first とする。"""
     found = load().get("rooms")

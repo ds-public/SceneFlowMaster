@@ -32,9 +32,9 @@ SCENE_TIPS = dict(Screen="単独で存在する画面を追加します", Layout
 
 
 class FlowPage(QWidget):
-    # 開くシーンと、再利用する部品
+    # 開くシーンと、プレハブ
     opened = Signal(str)
-    component_opened = Signal(str)
+    prefab_opened = Signal(str)
     preview_wanted = Signal(str)
 
     def __init__(self, host):
@@ -149,21 +149,21 @@ class FlowPage(QWidget):
         column.addWidget(self.list, 1)
         whole = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         whole.addWidget(box)
-        whole.addWidget(self._build_components())
+        whole.addWidget(self._build_prefabs())
         whole.setStretchFactor(0, 1)
         Rooms(whole, "flowLists", (500, 170), 0)
         self.list_split = whole
         return whole
 
-    def _build_components(self):
-        box, column = panel("再利用する部品")
-        self.components = QListWidget(toolTip="ダブルクリックすると、部品を開きます。右クリックで、複製などができます")
-        self.components.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.components.itemActivated.connect(lambda item: self.component_opened.emit(item.data(ROLE)))
-        self.components.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.components.customContextMenuRequested.connect(self.show_component_menu)
-        column.addWidget(self.components, 1)
-        column.addWidget(button("部品を作る", "空のパネルだけの、新しい再利用する部品を作ります", self.new_component))
+    def _build_prefabs(self):
+        box, column = panel("プレハブ")
+        self.prefabs = QListWidget(toolTip="ダブルクリックすると、プレハブを開きます。右クリックで、複製などができます")
+        self.prefabs.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.prefabs.itemActivated.connect(lambda item: self.prefab_opened.emit(item.data(ROLE)))
+        self.prefabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.prefabs.customContextMenuRequested.connect(self.show_prefab_menu)
+        column.addWidget(self.prefabs, 1)
+        column.addWidget(button("プレハブを作る", "空のパネルだけの、新しいプレハブを作ります", self.new_prefab))
         return box
 
     # ---- 内容
@@ -244,14 +244,14 @@ class FlowPage(QWidget):
     def _fill_list(self):
         model = self.project.model
         self.list.show_model(model, str(self.project.root))
-        row = self.components.currentRow()
-        self.components.clear()
-        for id, document in sorted(model.components.items()):
+        row = self.prefabs.currentRow()
+        self.prefabs.clear()
+        for id, document in sorted(model.prefabs.items()):
             item = QListWidgetItem(scene_label(document))
             item.setData(ROLE, id)
             item.setToolTip(item.text())
-            self.components.addItem(item)
-        self.components.setCurrentRow(min(row, self.components.count() - 1))
+            self.prefabs.addItem(item)
+        self.prefabs.setCurrentRow(min(row, self.prefabs.count() - 1))
 
     def recolor(self):
         """配色が変わった。"""
@@ -611,46 +611,46 @@ class FlowPage(QWidget):
         del found[index]
         self.apply([dict(op="SetContainers", containers=found)], "コンテナを解く")
 
-    # ---- 再利用する部品
+    # ---- プレハブ
 
-    def show_component_menu(self, spot):
-        item = self.components.itemAt(spot)
+    def show_prefab_menu(self, spot):
+        item = self.prefabs.itemAt(spot)
         if item is None:
             return
         id, menu = item.data(ROLE), QMenu(self)
-        for text, tip, action in (("開く", "部品の内容を、タブで開きます", self.component_opened.emit),
-                                  ("使っている場所…", "この部品を置いている場所の一覧を示します", lambda id: show_places(self.host, "component", id)),
-                                  ("ID を変える…", "使っている箇所も、すべて直します", self.rename_component),
-                                  ("複製…", "同じ内容の、新しい部品を作ります", self.duplicate_component), ("削除", "この部品を削除します。使われていると、削除できません", self.delete_component)):
+        for text, tip, action in (("開く", "プレハブの内容を、タブで開きます", self.prefab_opened.emit),
+                                  ("使っている場所…", "このプレハブを置いている場所の一覧を示します", lambda id: show_places(self.host, "prefab", id)),
+                                  ("ID を変える…", "使っている箇所も、すべて直します", self.rename_prefab),
+                                  ("複製…", "同じ内容の、新しいプレハブを作ります", self.duplicate_prefab), ("削除", "このプレハブを削除します。使われていると、削除できません", self.delete_prefab)):
             entry = menu.addAction(text)
             entry.setToolTip(tip)
             entry.triggered.connect(lambda _, action=action: action(id))
         attach(menu)
-        self.host.hold(lambda: menu.exec(self.components.viewport().mapToGlobal(spot)))
+        self.host.hold(lambda: menu.exec(self.prefabs.viewport().mapToGlobal(spot)))
         menu.deleteLater()
 
-    def new_component(self):
-        known = self.project.model.components
-        dialog = NameDialog(self, "再利用する部品を作る", "再利用する部品", flowing.counted("Component", known), known)
+    def new_prefab(self):
+        known = self.project.model.prefabs
+        dialog = NameDialog(self, "プレハブを作る", "プレハブ", flowing.counted("Prefab", known), known)
         if self.run(dialog):
             area = self.project.model.project.data["resolution"]["size"]
             root = dict(id="Root", type="Panel", rect=dict(sizeDelta=[max(8, round(area[0] * 0.3 / 8) * 8), max(8, round(area[1] * 0.12 / 8) * 8)]))
-            if self.apply([dict(op="CreateComponent", id=dialog.result_id, values=dict(root=root))], f"再利用する部品 {dialog.result_id} を作る"):
-                self.component_opened.emit(dialog.result_id)
+            if self.apply([dict(op="CreatePrefab", id=dialog.result_id, values=dict(root=root))], f"プレハブ {dialog.result_id} を作る"):
+                self.prefab_opened.emit(dialog.result_id)
 
-    def rename_component(self, id):
-        dialog = NameDialog(self, "再利用する部品の ID を変える", "再利用する部品", id, self.project.model.components.keys() - {id}, "使っている箇所も、すべて直します。")
+    def rename_prefab(self, id):
+        dialog = NameDialog(self, "プレハブの ID を変える", "プレハブ", id, self.project.model.prefabs.keys() - {id}, "使っている箇所も、すべて直します。")
         if self.run(dialog) and dialog.result_id != id:
-            self.apply([dict(op="RenameComponent", id=id, to=dialog.result_id)], f"{id} の ID を変える")
+            self.apply([dict(op="RenamePrefab", id=id, to=dialog.result_id)], f"{id} の ID を変える")
 
-    def duplicate_component(self, id):
-        known = self.project.model.components
-        dialog = NameDialog(self, "再利用する部品を複製する", "再利用する部品", flowing.numbered(id, {name.casefold() for name in known}), known)
+    def duplicate_prefab(self, id):
+        known = self.project.model.prefabs
+        dialog = NameDialog(self, "プレハブを複製する", "プレハブ", flowing.numbered(id, {name.casefold() for name in known}), known)
         if self.run(dialog):
-            self.apply([dict(op="DuplicateComponent", id=id, to=dialog.result_id)], f"{id} を複製する")
+            self.apply([dict(op="DuplicatePrefab", id=id, to=dialog.result_id)], f"{id} を複製する")
 
-    def delete_component(self, id):
-        self.apply([dict(op="DeleteComponent", id=id)], f"{id} を削除する", confirm=True)
+    def delete_prefab(self, id):
+        self.apply([dict(op="DeletePrefab", id=id)], f"{id} を削除する", confirm=True)
 
     def delete_chosen(self):
         """Delete キー。線、注釈、ノードの順に、選んでいるものを消す。"""
@@ -722,8 +722,8 @@ class FlowPage(QWidget):
     def add_part(self, scene):
         dialog = PartDialog(self, self.project, scene)
         if self.run(dialog):
-            kind, id, text, component = dialog.answer
-            self.apply(flowing.add_part(self.project, scene, kind, id, text, component), f"部品 {id} を追加する")
+            kind, id, text, prefab = dialog.answer
+            self.apply(flowing.add_part(self.project, scene, kind, id, text, prefab), f"部品 {id} を追加する")
 
     def add_start(self, scene, element, event):
         items, place = flowing.add_start(self.project, scene, element, event)

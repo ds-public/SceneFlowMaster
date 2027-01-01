@@ -18,8 +18,8 @@ PREFIX = runtime.FOLDER + "/"
 
 
 def used(model):
-    """シーンと共通設定から参照される、再利用する部品、スタイル、素材の ID。"""
-    found = dict(component=set(), style=set(), asset=set())
+    """シーンと共通設定から参照される、プレハブ、スタイル、素材の ID。"""
+    found = dict(prefab=set(), style=set(), asset=set())
     waiting = [model.project, *model.scenes.values()]
     while waiting:
         document = waiting.pop()
@@ -30,8 +30,8 @@ def used(model):
             kind = item.kind.partition(":")[0]
             if kind in found and item.name not in found[kind]:
                 found[kind].add(item.name)
-                if kind == "component":
-                    waiting.append(model.components[item.name])
+                if kind == "prefab":
+                    waiting.append(model.prefabs[item.name])
                 elif kind == "style" and model.styles not in waiting:
                     waiting.append(model.styles)
     return found
@@ -71,8 +71,8 @@ def build(project):
     files = {"Project.json": _runtime(model.project), runtime.FLOW: encode(queries.flow(project))}
     for document in model.scenes.values():
         files[document.file] = _runtime(document)
-    for name in sorted(chosen["component"]):
-        files[model.components[name].file] = _runtime(model.components[name])
+    for name in sorted(chosen["prefab"]):
+        files[model.prefabs[name].file] = _runtime(model.prefabs[name])
     styles = {name: item for name, item in sorted(model.styles.data["styles"].items()) if name in chosen["style"]}
     if guiding.used(model):
         for name, image in rendering.guide_icons(project):

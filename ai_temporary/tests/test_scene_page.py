@@ -193,8 +193,8 @@ def test_drop_into_panel_and_double_click(hand):
     hand.drop("Panel", hand.spot_in(None))
     made = page.canvas.chosen[0]
     assert composing.place(page.document, made)[0] is None
-    palette = page.palette_list
-    row = next(row for row in range(palette.count()) if palette.item(row).data(Qt.ItemDataRole.UserRole) == "Image")
+    palette = page.palette_list.basic
+    row = next(row for row in range(palette.count()) if palette.item(row).data(Qt.ItemDataRole.UserRole)[0] == "Image")
     palette.itemActivated.emit(palette.item(row))
     # 画像は 1 つしかないので、尋ねない。選んでいたパネルの中に入る
     assert hand.element(page.canvas.chosen[0])["image"] == "Frame" and composing.place(page.document, page.canvas.chosen[0])[0] == made
@@ -373,15 +373,15 @@ def test_wrong_ids_and_samples_are_refused(shop):
     assert page.element_panel.fields["sampleItems"].item(0, column).text() == "50"
 
 
-def test_component_values_and_open(hand):
+def test_prefab_values_and_open(hand):
     page = hand.open("Shop")
     page.canvas.choose(["Item"])
     panel = page.element_panel
     hand.fill(panel, **{"overrides.name": "鉄の剣"})
     assert hand.element("Item")["overrides"] == {"name": "鉄の剣"}
-    hand.click(panel, "部品を編集する")
+    hand.click(panel, "プレハブを編集する")
     inner = hand.window.tabs.currentWidget()
-    assert (inner.id, inner.component) == ("ShopItem", True) and hand.window.selected() != "ShopItem"
+    assert (inner.id, inner.prefab) == ("ShopItem", True) and hand.window.selected() != "ShopItem"
     hand.sheet, hand.canvas = inner, inner.canvas
     # 根は、大きさだけを変えられる
     inner.canvas.choose(["Root"])
@@ -396,16 +396,16 @@ def test_component_values_and_open(hand):
     assert hand.model.scenes["Shop"].data["elements"][1]["overrides"] == {"title": "鉄の剣"} and not hand.window.asked
 
 
-def test_component_from_element_and_rename_tab(hand):
+def test_prefab_from_element_and_rename_tab(hand):
     page = hand.open("Title")
     page.canvas.choose(["Menu"])
     hand.answers.append(lambda dialog: dialog.line.setText("MenuPart"))
-    page.make_component()
+    page.make_prefab()
     window = hand.window
     assert window.tabs.currentWidget().id == "MenuPart" and "Menu" in composing.names(page.document)
     hand.answers.append(lambda dialog: dialog.line.setText("Other"))
-    window.tabs.currentWidget().rename_component("MenuPart")
-    assert window.tabs.tabText(window.tabs.currentIndex()) == "Other" and "Other" in hand.model.components
+    window.tabs.currentWidget().rename_prefab("MenuPart")
+    assert window.tabs.tabText(window.tabs.currentIndex()) == "Other" and "Other" in hand.model.prefabs
     window.undo()
     window.undo()
     assert [window.tabs.tabText(index) for index in range(window.tabs.count())] == ["フロー編集", "UIスタイル編集", "素材管理", "共通設定", "タイトル"]

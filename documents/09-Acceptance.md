@@ -39,7 +39,7 @@
 | 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
-| 4.4 | `test_operations.py::test_components`、`test_player.py::test_component_events` | |
+| 4.4 | `test_operations.py::test_prefabs`、`test_player.py::test_prefab_events` | |
 | 4.5 | `test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
 | 4.6 | `test_golden.py::test_gallery`、`test_drawing.py::test_nine_slice_keeps_corners`、`test_drawing.py::test_wrap_keeps_words_and_brackets` | M4 の開始前に、見本の画像を承認 |
 | 5.1 | `test_player.py::test_every_mode_switch`、`test_player.py::test_stick_pointer`、`test_player.py::test_stick_drags_and_scrolls`、`test_preview.py::test_modes_hide_the_mouse_cursor`、`test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |

@@ -13,7 +13,7 @@ from .files import content, digest
 
 SUFFIX = ".sfm.json"
 VARIABLE = "SCENEFLOWMASTER_PROJECT"
-FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Components": "Component"}
+FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Prefabs": "Prefab"}
 # トーストがシーンだったときのフォルダ
 OLD_TOASTS = "Scenes/Toasts"
 # なければ、空のものとして扱う文書
@@ -66,7 +66,7 @@ class Project:
         self.root = Path(root)
         self.changes, self.base, self.fixed = changes or {}, base, fixed
         self.problems, self.unknown, self.files, self._raw, self._documents, self._text = [], [], {}, {}, {}, {}
-        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Component", *SHARED.values())}
+        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Prefab", *SHARED.values())}
         self.model = Model(self._read(project_file(root), "SceneFlowProject"), schemas=schemas)
         for name, kind in SHARED.items():
             document = self._read(name, kind, missing=dict(type=kind, formatVersion=1))
@@ -141,7 +141,7 @@ class Project:
         return document
 
     def _folder(self, folder, kind):
-        target = self.model.components if kind == "Component" else self.model.scenes
+        target = self.model.prefabs if kind == "Prefab" else self.model.scenes
         for name, is_file in self._names(folder):
             file, stem = f"{folder}/{name}", name.removesuffix(".json")
             if not is_file or stem == name:

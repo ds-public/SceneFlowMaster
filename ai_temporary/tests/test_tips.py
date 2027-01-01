@@ -177,7 +177,7 @@ def test_context_menus(shop, monkeypatch):
     window.edit([dict(op="CreateSceneGroup", id="Early", kind="Screen")], "x")
     for item in (*flow.list.groups.values(), flow.list.folders["Early"], flow.list.rows["Title"]):
         flow.show_list_menu(flow.list.visualItemRect(item).center())
-    flow.show_component_menu(flow.components.visualItemRect(flow.components.item(0)).center())
+    flow.show_prefab_menu(flow.prefabs.visualItemRect(flow.prefabs.item(0)).center())
     type(flow).pick(flow, "見出し", ["一", "二"])
     window.check_problems()
     flow.problems.list.setCurrentRow(0)

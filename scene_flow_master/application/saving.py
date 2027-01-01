@@ -164,7 +164,7 @@ def apply(root, raw, warnings, **options):
 def _locked(project):
     """ロックした対象と、その内容。"""
     found = {}
-    for document in (*project.model.scenes.values(), *project.model.components.values()):
+    for document in (*project.model.scenes.values(), *project.model.prefabs.values()):
         data = project.saved(document)
         if data.get("locked"):
             found[document.file, None] = document, data

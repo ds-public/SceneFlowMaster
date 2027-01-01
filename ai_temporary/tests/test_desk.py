@@ -493,8 +493,8 @@ def test_go_to_every_reference(shop):
             assert page.canvas.chosen == [place["element"]] and page.id in (place.get("scene"), Path(file).stem)
         elif place.get("scene"):
             assert page is window.flow and page.selected() == place["scene"]
-        elif file.startswith("Components/"):
-            assert page.component and page.id == Path(file).stem
+        elif file.startswith("Prefabs/"):
+            assert page.prefab and page.id == Path(file).stem
         elif file == "Styles.json":
             assert page is window.styles and page.style == place["path"].split(".")[1]
         elif place["path"].startswith(("toast.", "commonDialog.")):

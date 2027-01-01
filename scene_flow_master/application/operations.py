@@ -147,12 +147,12 @@ def delete_input(edit, item):
     _delete_entry(edit, edit.model.project, "inputs", "入力", item, {"input"})
 
 
-# ---- シーンと再利用する部品
+# ---- シーンとプレハブ
 
 
 def _add_document(edit, kind, id, data):
     """新しい文書を加える。"""
-    table, label = (edit.model.components, "再利用する部品") if kind == "Component" else (edit.model.scenes, "シーン")
+    table, label = (edit.model.prefabs, "プレハブ") if kind == "Prefab" else (edit.model.scenes, "シーン")
     edit.new_name(id, table, label)
     table[id] = Document(kind, f"{FOLDERS[kind]}/{id}.json", data, id)
     edit.check(table[id])
@@ -179,7 +179,7 @@ def set_scene(edit, item):
 def _duplicate(edit, source, id):
     document = _add_document(edit, source.kind, id, _unlocked(copy.deepcopy(source.data)))
     # 自分自身への参照は、複製を指すようにする
-    if source.kind != "Component":
+    if source.kind != "Prefab":
         edit.replace(edit.places({"scene", source.kind.lower()}, source.id, document), source.id, id)
         for path, element in elements(document):
             for move in element.get("navigation", {}).values():
@@ -245,7 +245,7 @@ def delete_scene(edit, item):
 
 
 @operation
-def create_component(edit, item):
+def create_prefab(edit, item):
     values = copy.deepcopy(item.get("values", {}))
     for name in ("type", "formatVersion"):
         if name in values:
@@ -256,38 +256,38 @@ def create_component(edit, item):
         source = edit.scene(item["fromElement"]["scene"])
         values["root"] = _unlocked(copy.deepcopy(edit.find(source, item["fromElement"]["element"])[1]))
         _without_interactions(values["root"])
-    _add_document(edit, "Component", item["id"], dict(type="Component", formatVersion=1) | values)
+    _add_document(edit, "Prefab", item["id"], dict(type="Prefab", formatVersion=1) | values)
 
 
 def _without_interactions(element):
-    """再利用する部品の中には、操作の動作を書けない。"""
+    """プレハブの中には、操作の動作を書けない。"""
     element.pop("interactions", None)
     for item in element.get("children", ()):
         _without_interactions(item)
 
 
 @operation
-def set_component(edit, item):
-    document = edit.component(item["id"])
+def set_prefab(edit, item):
+    document = edit.prefab(item["id"])
     edit.guard(document)
     merge(document.data, _values(edit, item["values"], "root"))
     edit.check(document)
 
 
 @operation
-def duplicate_component(edit, item):
-    _duplicate(edit, edit.component(item["id"]), item["to"])
+def duplicate_prefab(edit, item):
+    _duplicate(edit, edit.prefab(item["id"]), item["to"])
 
 
 @operation
-def rename_component(edit, item):
-    _rename_document(edit, edit.model.components, edit.component(item["id"]), item["to"], {"component"}, "再利用する部品")
+def rename_prefab(edit, item):
+    _rename_document(edit, edit.model.prefabs, edit.prefab(item["id"]), item["to"], {"prefab"}, "プレハブ")
 
 
 @operation
-def delete_component(edit, item):
-    document = edit.component(item["id"])
-    _delete_document(edit, edit.model.components, document, edit.places({"component"}, document.id), "再利用する部品")
+def delete_prefab(edit, item):
+    document = edit.prefab(item["id"])
+    _delete_document(edit, edit.model.prefabs, document, edit.places({"prefab"}, document.id), "プレハブ")
 
 
 # ---- 使うレイアウト
@@ -344,8 +344,8 @@ def move_screen_layout(edit, item):
 def _put(edit, document, parent, index, element):
     """部品を入れて、その場所を返す。parent が None なら、シーンの直下とする。"""
     if parent is None:
-        if document.kind == "Component":
-            raise edit.problem("INVALID_VALUE", "再利用する部品の根は 1 つだけです。parent を指定してください。", document)
+        if document.kind == "Prefab":
+            raise edit.problem("INVALID_VALUE", "プレハブの根は 1 つだけです。parent を指定してください。", document)
         edit.guard(document)
         path, items = ("elements",), document.data.setdefault("elements", [])
     else:
@@ -373,7 +373,7 @@ def add_element(edit, item):
     document, element = edit.owner(item), copy.deepcopy(item["element"])
     names, triggers = edit.used_names(document)
     _put(edit, document, item.get("parent"), item.get("index"), element)
-    for _, found in elements(Document("Component", "", dict(root=element))):
+    for _, found in elements(Document("Prefab", "", dict(root=element))):
         for id, used, label in [(found["id"], names, "部品")] + [
                 (start["id"], triggers, "きっかけ") for start in found.get("interactions", ())]:
             if id.casefold() in used:
@@ -419,14 +419,14 @@ def delete_element(edit, item):
     document = edit.owner(item)
     path, element = edit.find(document, item["id"])
     if path == ("root",):
-        raise edit.problem("INVALID_VALUE", "再利用する部品の根は、削除できません。", document, element=item["id"])
+        raise edit.problem("INVALID_VALUE", "プレハブの根は、削除できません。", document, element=item["id"])
     edit.guard(document, path)
     edit.guard_inside(document, element)
-    gone = {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}
+    gone = {found["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))}
     for name in sorted(gone):
         edit.refuse_used([(other, spot) for other, spot in edit.element_places(document, name)
                           if not (other is document and (spot[:len(path)] == path or spot[0] == "suppressedWarnings"))], f"部品 {name} ")
-    _refuse_overridden(edit, document, {start["id"] for _, found in elements(Document("Component", "", dict(root=element)))
+    _refuse_overridden(edit, document, {start["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))
                                         for start in found.get("interactions", ())})
     _drop_suppressed(document, gone)
     edit.siblings(document, path).remove(element)
@@ -452,19 +452,19 @@ def move_element(edit, item):
     document = edit.owner(item)
     path, element = edit.find(document, item["id"])
     if path == ("root",):
-        raise edit.problem("INVALID_VALUE", "再利用する部品の根は、動かせません。", document, element=item["id"])
+        raise edit.problem("INVALID_VALUE", "プレハブの根は、動かせません。", document, element=item["id"])
     edit.guard(document, path)
     target = edit.scene(item["toScene"]) if "toScene" in item else document
     parent = item.get("parent") if target is not document or "parent" in item else _parent(edit, document, path)
     keep = item.get("keepPosition", True) and (target is not document or parent != _parent(edit, document, path))
     old = arranging.node(edit, document, item["id"]) if keep else None
     if target is document:
-        if parent in {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}:
+        if parent in {found["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))}:
             raise edit.problem("INVALID_VALUE", "自分の子孫の中へは、動かせません。", document, element=item["id"])
         edit.siblings(document, path).remove(element)
     else:
         edit.guard_inside(document, element)
-        gone = {found["id"] for _, found in elements(Document("Component", "", dict(root=element)))}
+        gone = {found["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))}
         _drop_suppressed(document, gone)
         edit.siblings(document, path).remove(element)
         edit.rename_inside(element, target)
@@ -481,7 +481,7 @@ def _movable(edit, document, ids):
         paths[id] = path = edit.find(document, id)[0]
         edit.guard(document, path)
         if path == ("root",):
-            raise edit.problem("INVALID_VALUE", "再利用する部品の根は、動かせません。", document, element=id)
+            raise edit.problem("INVALID_VALUE", "プレハブの根は、動かせません。", document, element=id)
     for id, path in paths.items():
         if any(other != path and path[:len(other)] == other for other in paths.values()):
             raise edit.problem("INVALID_VALUE", f"{id} の親も指定されています。", document, element=id)

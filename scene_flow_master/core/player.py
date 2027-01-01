@@ -909,7 +909,7 @@ class Player:
         if outer is node:
             names = {event}
         else:
-            events = self.model.components[outer.element["component"]].data["events"]
+            events = self.model.prefabs[outer.element["prefab"]].data["events"]
             names = {name for name, item in events.items() if item["element"] == node.element["id"] and item["event"] == event}
         return next((item for item in outer.element.get("interactions", ()) if item["event"] in names), None)
 

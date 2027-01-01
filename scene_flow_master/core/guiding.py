@@ -80,4 +80,4 @@ def listed(documents):
 def used(model):
     """入力ガイドアイコンを使うプロジェクトか。"""
     return model.project.data["guideBar"]["enabled"] or any(
-        element["type"] == "InputGuide" for document in (*model.scenes.values(), *model.components.values()) for _, element in elements(document))
+        element["type"] == "InputGuide" for document in (*model.scenes.values(), *model.prefabs.values()) for _, element in elements(document))

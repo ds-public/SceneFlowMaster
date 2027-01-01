@@ -1,11 +1,11 @@
-"""シーンを、描く順に並べた部品に展開する。自動の整列、再利用する部品、リストの項目を含む。
+"""シーンを、描く順に並べた部品に展開する。自動の整列、プレハブ、リストの項目を含む。
 
 プレビューが変える内容は live で渡す。キーは部品の名前で、値は次の項目を持てる。
 - states: 加える状態。values: 置き換える項目。scroll: 動かした量（右と下が正）
 - was: 変わる前の状態と、変わってからの時間（ミリ秒）。スタイルの stateDuration の間、見た目を混ぜる
 - tween: position、rotation、scale、opacity、color
 - veiled: 場所を空けたまま、子とともに見えなくする（シーン編集で使う）
-部品の名前は、シーンの部品では ID、再利用する部品の中では 親/ID、リストの項目では 親#番号/ID とする。
+部品の名前は、シーンの部品では ID、プレハブの中では 親/ID、リストの項目では 親#番号/ID とする。
 """
 
 import copy
@@ -71,9 +71,9 @@ def shown_values(element):
     return element
 
 
-def filled_component(component, values):
+def filled_prefab(prefab, values):
     """公開した項目に値を入れた、根の部品。"""
-    root = copy.deepcopy(component.data["root"])
+    root = copy.deepcopy(prefab.data["root"])
     found = {}
 
     def collect(element):
@@ -82,7 +82,7 @@ def filled_component(component, values):
             collect(child)
     collect(root)
     for name, value in values.items():
-        item = component.data["properties"].get(name)
+        item = prefab.data["properties"].get(name)
         if item is None or value is None or item["element"] not in found:
             continue
         target = found[item["element"]]
@@ -108,7 +108,7 @@ class Stage:
             rect = layout.numbers(data["rect"])
             size = layout.size_of(rect, self.area)
             self.matrix, self.area = layout.local(rect, size, layout.origin_of(rect, self.area)), size
-        if document.kind == "Component":
+        if document.kind == "Prefab":
             root = layout.numbers(data["root"]["rect"])
             self.area = tuple(max(0.0, value) for value in root["sizeDelta"])
             self.nodes = [self._node(data["root"], ("root",), None, "", self.matrix, self.area, whole=True)]
@@ -132,7 +132,7 @@ class Stage:
         node.element = element | dict(icon=guiding.icon(project, item, self.device), faint=faint)
 
     def _input_of(self, node):
-        """ボタンに対応する入力。再利用する部品なら、中の最初のボタンで調べる。"""
+        """ボタンに対応する入力。プレハブなら、中の最初のボタンで調べる。"""
         button = next((item for item in node.walk() if item.element["type"] == "Button"), None)
         while node.parent and not node.direct:
             node = node.parent
@@ -198,13 +198,13 @@ class Stage:
 
     def _children(self, node, states, live):
         element, kind = node.element, node.element["type"]
-        prefix = node.key + "/" if kind in ("Component", "ListView") else node.key.rpartition("/")[0]
+        prefix = node.key + "/" if kind in ("Prefab", "ListView") else node.key.rpartition("/")[0]
         if prefix and not prefix.endswith("/"):
             prefix += "/"
-        if kind == "Component":
-            component = self.model.components.get(element["component"])
-            if component:
-                root = filled_component(component, element["overrides"])
+        if kind == "Prefab":
+            prefab = self.model.prefabs.get(element["prefab"])
+            if prefab:
+                root = filled_prefab(prefab, element["overrides"])
                 child = self._node(root, node.path, node, prefix, node.matrix, node.size, whole=True, states=states, direct=False)
                 node.children = [child] if child else []
         elif kind == "ListView":
@@ -215,7 +215,7 @@ class Stage:
                 node.content = tuple(map(float, element["contentSize"]))
                 matrix, area = self._scrolled(node, live), node.content
             node.inner = matrix, area
-            # 状態は、再利用する部品とリストの項目の中だけで、子孫に及ぶ
+            # 状態は、プレハブとリストの項目の中だけで、子孫に及ぶ
             inner = frozenset(states if not node.direct else ())
             places = self._arranged(node) if element.get("arrange", "None") != "None" else {}
             for index, item in enumerate(element["children"]):
@@ -243,10 +243,10 @@ class Stage:
 
         width はリストの幅。fitItems なら、列で等分して項目の幅とする。高さには影響しない。
         """
-        component = self.model.components.get(element["itemComponent"])
-        if component is None:
+        prefab = self.model.prefabs.get(element["itemPrefab"])
+        if prefab is None:
             return None
-        size = tuple(max(0.0, float(value)) for value in component.data["root"]["rect"]["sizeDelta"])
+        size = tuple(max(0.0, float(value)) for value in prefab.data["root"]["rect"]["sizeDelta"])
         left, bottom, right, top = (float(value) for value in element["padding"])
         gap, lines, count = [float(value) for value in element["spacing"]], element["columns"], len(element["sampleItems"])
         if width is not None and element["fitItems"] and element["direction"] == "Vertical":
@@ -270,7 +270,7 @@ class Stage:
         found = self._list_content(element, node.size[0])
         if not found:
             return
-        component = self.model.components[element["itemComponent"]]
+        prefab = self.model.prefabs[element["itemPrefab"]]
         size, node.content = found
         left, _, _, top = (float(value) for value in element["padding"])
         gap, lines, vertical = [float(value) for value in element["spacing"]], element["columns"], element["direction"] == "Vertical"
@@ -281,7 +281,7 @@ class Stage:
             key = f"{node.key}#{index}"
             extra = set() if item["state"] == "Normal" else {item["state"]}
             extra |= set(states & {"Disabled"}) | set(self.live.get(key, {}).get("states", ()))
-            root = filled_component(component, item["values"])
+            root = filled_prefab(prefab, item["values"])
             child = self._node(root, (*node.path, "sampleItems", index), node, key + "/", layout.multiply(matrix, (1.0, 0.0, 0.0, 1.0, *at)), size,
                                whole=True, states=frozenset(extra), direct=False)
             if child:

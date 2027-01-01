@@ -114,9 +114,9 @@ def events(project, scene, element):
     item = next(item for _, item in elements(document) if item["id"] == element)
     if "interactions" not in item:
         return []
-    if item["type"] == "Component":
-        component = project.model.components.get(item["component"])
-        names = [*(component.data["events"] if component else ()), "Focused"]
+    if item["type"] == "Prefab":
+        prefab = project.model.prefabs.get(item["prefab"])
+        names = [*(prefab.data["events"] if prefab else ()), "Focused"]
     else:
         names = project.model.schemas[document.kind]["$defs"][item["type"]]["properties"]["interactions"]["items"]["properties"]["event"]["enum"]
     used = {entry["event"] for entry in item["interactions"]}
@@ -413,10 +413,10 @@ def new_scene_id(project, kind):
 PARTS = ("Button", "TabButton", "CheckBox", "RadioButton", "Slider", "TextInput", "DropDown", "ListView")
 
 
-def add_part(project, scene, kind, id, text="", component=None):
+def add_part(project, scene, kind, id, text="", prefab=None):
     """動作の起点になる部品を、仮の位置に加える操作。上から順にずらし、位置と見た目はシーン編集で決める。"""
-    if kind == "ListView" and component is None:
-        raise Problem("INVALID_VALUE", "リストビューには、項目に使う再利用する部品が必要です。")
+    if kind == "ListView" and prefab is None:
+        raise Problem("INVALID_VALUE", "リストビューには、項目に使うプレハブが必要です。")
     area = project.model.project.data["resolution"]["size"]
     count = len(project.model.scenes[scene].data["elements"])
     width, height = max(8, round(area[0] * 0.2)), max(8, round(area[1] * 0.08))
@@ -430,7 +430,7 @@ def add_part(project, scene, kind, id, text="", component=None):
     if kind == "RadioButton":
         element["value"] = id
     if kind == "ListView":
-        element["itemComponent"] = component
+        element["itemPrefab"] = prefab
     if text and kind in ("Button", "TabButton", "CheckBox", "RadioButton"):
         element["text"] = dict(value=text)
     elif text:

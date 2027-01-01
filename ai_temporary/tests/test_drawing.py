@@ -161,14 +161,14 @@ def test_rotation_turns_left(tmp_path):
 
 
 def listing(files):
-    files["Components/ShopItem.json"]["root"] = part("Root", dict(sizeDelta=[40, 10]), RED, "Button", dict(Selected=dict(background=GREEN), Disabled=dict(background=BLUE)))
-    files["Components/ShopItem.json"] |= dict(properties={"name": dict(element="Root", path="text.value", valueType="Text")}, events={})
+    files["Prefabs/ShopItem.json"]["root"] = part("Root", dict(sizeDelta=[40, 10]), RED, "Button", dict(Selected=dict(background=GREEN), Disabled=dict(background=BLUE)))
+    files["Prefabs/ShopItem.json"] |= dict(properties={"name": dict(element="Root", path="text.value", valueType="Text")}, events={})
     files["Scenes/Screens/Shop.json"]["elements"].pop()
 
 
 def test_list_view_items_and_states(tmp_path):
     items = [dict(state=state) for state in ("Normal", "Selected", "Disabled")]
-    image = draw(project(tmp_path, dict(id="A", type="ListView", itemComponent="ShopItem", rect=at(0, 0, 40, 40), spacing=[0, 2], sampleItems=items), change=listing))
+    image = draw(project(tmp_path, dict(id="A", type="ListView", itemPrefab="ShopItem", rect=at(0, 0, 40, 40), spacing=[0, 2], sampleItems=items), change=listing))
     assert [image.getpixel((1, y)) for y in (1, 11, 13, 25)] == [R, (0, 0, 0, 255), G, B]
 
 
@@ -225,13 +225,13 @@ def test_out_of_screen_uses_smallest_size(tmp_path):
 def test_text_warnings(tmp_path):
     def change(files):
         listing(files)
-        files["Components/ShopItem.json"]["root"]["rect"] = dict(sizeDelta=[40, 14])
+        files["Prefabs/ShopItem.json"]["root"]["rect"] = dict(sizeDelta=[40, 14])
 
     def label(id, value):
         return dict(id=id, type="Label", rect=at(0, 0, 40, 14), text=dict(value=value))
     items = [dict(values={"name": value}) for value in ("項目", "とても長い項目", "とても長い項目")]
     root = project(tmp_path, label("Fit", "ABCDEF"), label("Long", "ABCDEFG"), label("Glyph", "😀"),
-                   dict(id="List", type="ListView", itemComponent="ShopItem", rect=at(0, 0, 40, 40), sampleItems=items), change=change)
+                   dict(id="List", type="ListView", itemPrefab="ShopItem", rect=at(0, 0, 40, 40), sampleItems=items), change=change)
     assert [item for item in warnings(root, "TEXT_OVERFLOW") if item[1] == "Title"] == [("TEXT_OVERFLOW", "Title", "Long"), ("TEXT_OVERFLOW", "Title", "List")]
     assert warnings(root, "MISSING_GLYPH") == [("MISSING_GLYPH", "Title", "Glyph")]
 

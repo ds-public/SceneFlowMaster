@@ -1,7 +1,7 @@
 {
-	"type": "RuntimeComponent",
+	"type": "RuntimePrefab",
 	"formatVersion": 1,
-	"name": "販売品の項目",
+	"name": "作業の 1 行",
 	"memo": "",
 	"root": {
 		"id": "Root",
@@ -16,11 +16,11 @@
 			"anchorMax": [0.5, 0.5],
 			"pivot": [0.5, 0.5],
 			"position": [0, 0],
-			"sizeDelta": [192, 24],
+			"sizeDelta": [640, 56],
 			"rotation": 0,
 			"scale": [1, 1]
 		},
-		"style": "Row",
+		"style": "Line",
 		"styleOverrides": {},
 		"arrange": "None",
 		"padding": [0, 0, 0, 0],
@@ -31,31 +31,6 @@
 		"tweens": { "enter": [], "exit": [] },
 		"children": [
 			{
-				"id": "Icon",
-				"type": "Image",
-				"name": "",
-				"memo": "",
-				"visible": true,
-				"enabled": true,
-				"opacity": 1,
-				"rect": {
-					"anchorMin": [0, 1],
-					"anchorMax": [0, 1],
-					"pivot": [0, 1],
-					"position": [8, -4],
-					"sizeDelta": [16, 16],
-					"rotation": 0,
-					"scale": [1, 1]
-				},
-				"style": null,
-				"styleOverrides": {},
-				"image": "Sword",
-				"fit": "Stretch",
-				"tint": "#FFFFFFFF",
-				"data": null,
-				"tweens": { "enter": [], "exit": [] }
-			},
-			{
 				"id": "Name",
 				"type": "Label",
 				"name": "",
@@ -65,23 +40,23 @@
 				"opacity": 1,
 				"rect": {
 					"anchorMin": [0, 1],
-					"anchorMax": [0, 1],
-					"pivot": [0, 1],
-					"position": [32, 0],
-					"sizeDelta": [96, 24],
+					"anchorMax": [1, 1],
+					"pivot": [0.5, 1],
+					"position": [-110, 0],
+					"sizeDelta": [-260, 56],
 					"rotation": 0,
 					"scale": [1, 1]
 				},
 				"style": null,
-				"styleOverrides": {},
+				"styleOverrides": { "Normal": { "textColor": "#FF20242C" } },
 				"text": {
-					"value": "品名",
+					"value": "作業",
 					"font": null,
 					"size": null,
 					"align": "Left",
 					"verticalAlign": "Middle",
 					"wrap": false,
-					"overflow": "Visible",
+					"overflow": "Ellipsis",
 					"lineSpacing": 0,
 					"letterSpacing": 0,
 					"padding": [0, 0, 0, 0]
@@ -90,7 +65,7 @@
 				"tweens": { "enter": [], "exit": [] }
 			},
 			{
-				"id": "Price",
+				"id": "Limit",
 				"type": "Label",
 				"name": "",
 				"memo": "",
@@ -98,18 +73,18 @@
 				"enabled": true,
 				"opacity": 1,
 				"rect": {
-					"anchorMin": [0, 1],
-					"anchorMax": [0, 1],
-					"pivot": [0, 1],
-					"position": [128, 0],
-					"sizeDelta": [56, 24],
+					"anchorMin": [1, 1],
+					"anchorMax": [1, 1],
+					"pivot": [1, 1],
+					"position": [-20, 0],
+					"sizeDelta": [200, 56],
 					"rotation": 0,
 					"scale": [1, 1]
 				},
 				"style": null,
-				"styleOverrides": {},
+				"styleOverrides": { "Normal": { "textColor": "#FF6A7280" } },
 				"text": {
-					"value": "0 G",
+					"value": "期限",
 					"font": null,
 					"size": null,
 					"align": "Right",
@@ -126,9 +101,8 @@
 		]
 	},
 	"properties": {
-		"icon": { "element": "Icon", "path": "image", "valueType": "Image", "format": "{value}" },
 		"name": { "element": "Name", "path": "text.value", "valueType": "Text", "format": "{value}" },
-		"price": { "element": "Price", "path": "text.value", "valueType": "Integer", "format": "{value} G" }
+		"limit": { "element": "Limit", "path": "text.value", "valueType": "Text", "format": "期限 {value}" }
 	},
 	"events": {}
 }

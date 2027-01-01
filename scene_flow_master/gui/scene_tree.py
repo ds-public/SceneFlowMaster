@@ -4,7 +4,7 @@ import json
 
 from PySide6.QtCore import QLineF, QMimeData, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QDrag, QDragLeaveEvent, QPen
-from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QLabel, QStackedWidget, QStyle, QStyleOptionViewItem, QTabWidget, QTreeWidget, QTreeWidgetItem
 
 from ..application import composing
 from ..core.model import elements
@@ -27,9 +27,9 @@ def digest(element, model):
     elif kind == "Image":
         asset = model.assets.data["assets"].get(element["image"])
         found = asset and asset["name"] or element["image"]
-    elif kind in ("ListView", "Component"):
-        id = element["itemComponent" if kind == "ListView" else "component"]
-        found = scene_name(model.components[id]) if id in model.components else id
+    elif kind in ("ListView", "Prefab"):
+        id = element["itemPrefab" if kind == "ListView" else "prefab"]
+        found = scene_name(model.prefabs[id]) if id in model.prefabs else id
     elif kind == "InputGuide":
         found = element["button"] or value_name("source", element["source"]) if element["button"] or element["source"] != "Input" else model.project.data["inputs"].get(
             element["input"], {}).get("name") or element["input"]
@@ -61,38 +61,96 @@ def part_tip(element):
 
 
 class Palette(QListWidget):
-    """部品の種類の一覧。キャンバスかヒエラルキーへドラッグして加える。"""
+    """追加できるものの一覧。キャンバスかヒエラルキーへドラッグして加える。"""
 
-    # ダブルクリックか Enter で選んだ種類
-    wanted = Signal(str)
+    # ダブルクリックか Enter で選んだ (種類, プレハブの ID か空)
+    wanted = Signal(str, str)
 
-    def __init__(self):
-        super().__init__(toolTip="キャンバスかヒエラルキーへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
+    def __init__(self, tip):
+        super().__init__(toolTip=tip)
         self.setAlternatingRowColors(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
-        self.itemActivated.connect(lambda item: self.wanted.emit(item.data(ROLE)))
+        self.itemActivated.connect(lambda item: self.wanted.emit(*item.data(ROLE)))
 
-    def show_kinds(self, kinds):
+    def show_entries(self, entries):
+        """entries は、(種類, プレハブの ID か空, 表示, 説明) の並び。選んでいるものは、残っていれば選び直す。"""
+        chosen = self.currentItem() and self.currentItem().data(ROLE)
         self.clear()
-        for kind in kinds:
-            item = QListWidgetItem(part_icon(kind), PARTS[kind])
-            item.setData(ROLE, kind)
-            item.setToolTip(PART_TIPS[kind])
+        for kind, source, text, tip in entries:
+            item = QListWidgetItem(part_icon(kind), text)
+            item.setData(ROLE, (kind, source))
+            item.setToolTip(tip)
             self.addItem(item)
+            if chosen and tuple(chosen) == (kind, source):
+                self.setCurrentItem(item)
 
     def mimeTypes(self):
         return [MIME]
 
     def mimeData(self, items):
         found = QMimeData()
-        found.setData(MIME, palette_data(items[0].data(ROLE)))
+        found.setData(MIME, palette_data(*items[0].data(ROLE)))
         return found
 
     def startDrag(self, actions):
         drag = QDrag(self)
         drag.setMimeData(self.mimeData([self.currentItem()]))
         drag.exec(Qt.DropAction.CopyAction)
+
+
+class PartTabs(QTabWidget):
+    """追加できる UI。「基本」に種類を、「プレハブ」に登録したプレハブを並べる。"""
+
+    wanted = Signal(str, str)
+    # 人がタブを選んだ。値は NAMES の名前
+    switched = Signal(str)
+    NAMES = "Basic", "Prefab"
+
+    def __init__(self):
+        super().__init__()
+        self.basic = Palette("キャンバスかヒエラルキーへドラッグすると、部品を追加します。ダブルクリックでも追加できます")
+        self.prefabs = Palette("キャンバスかヒエラルキーへドラッグすると、プレハブを追加します。ダブルクリックでも追加できます")
+        for palette in (self.basic, self.prefabs):
+            palette.wanted.connect(self.wanted)
+        self.empty = QLabel(wordWrap=True, objectName="weak", alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, margin=8)
+        self.prefab_room = QStackedWidget()
+        self.prefab_room.addWidget(self.prefabs)
+        self.prefab_room.addWidget(self.empty)
+        self.addTab(self.basic, "基本")
+        self.addTab(self.prefab_room, "プレハブ")
+        self.setTabToolTip(0, "ボタンやラベルなど、UI の種類の一覧です")
+        self.setTabToolTip(1, "このプロジェクトで作ったプレハブの一覧です")
+        self.shown = None
+        self.currentChanged.connect(lambda index: self.switched.emit(self.NAMES[index]))
+
+    def show_parts(self, kinds, model):
+        """kinds は、置ける部品の種類。内容が同じなら、並べ直さない。"""
+        basic = [(kind, "", PARTS[kind], PART_TIPS[kind]) for kind in kinds if kind != "Prefab"]
+        usable = "Prefab" in kinds
+        words = [scene_name(document) for document in model.prefabs.values()]
+        # 同じ名前が並ぶときは、ID を添えて見分けられるようにする
+        prefabs = [("Prefab", id, f"{name}（{id}）" if words.count(name := scene_name(document)) > 1 else name, "\n".join(filter(None, (f"ID: {id}", document.data["memo"]))))
+                   for id, document in sorted(model.prefabs.items())] if usable else []
+        if (basic, prefabs, usable) == self.shown:
+            return
+        self.shown = basic, prefabs, usable
+        self.basic.show_entries(basic)
+        self.prefabs.show_entries(prefabs)
+        self.empty.setText("プレハブがありません。フロー編集の左下の「プレハブを作る」か、置いた部品の右クリックのメニューから作れます。" if usable else
+                           "プレハブの中には、別のプレハブを置けません。")
+        self.prefab_room.setCurrentWidget(self.prefabs if prefabs else self.empty)
+
+    def show_tab(self, name):
+        """知らせずに、タブを選ぶ。"""
+        self.blockSignals(True)
+        self.setCurrentIndex(self.NAMES.index(name))
+        self.blockSignals(False)
+
+    def forget(self):
+        """次に示すときに、印も含めて並べ直す。"""
+        self.shown = None
 
 
 class SceneTree(QTreeWidget):
@@ -288,7 +346,7 @@ class SceneTree(QTreeWidget):
         parent, index = composing.place(self.document, id)
         share = (spot.y() - rect.top()) / max(1, rect.height())
         holder = bool(row.flags() & Qt.ItemFlag.ItemIsDropEnabled)
-        if holder and (0.25 < share < 0.75 or self.document.kind == "Component" and parent is None):
+        if holder and (0.25 < share < 0.75 or self.document.kind == "Prefab" and parent is None):
             return id, None
         if share >= 0.5 and holder and row.isExpanded() and row.childCount():
             return id, 0

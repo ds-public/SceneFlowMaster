@@ -92,19 +92,19 @@ def test_only_used_items_are_written(root):
         data["styles"]["Inner"] = dict(states=dict(Normal=dict(image="Used")))
         data["styles"]["Unused"] = dict(states=dict(Normal=dict(image="Spare")))
     edit(root, "Styles.json", styles)
-    edit(root, "Components/ShopItem.json", lambda data: data["root"].update(style="Inner"))
+    edit(root, "Prefabs/ShopItem.json", lambda data: data["root"].update(style="Inner"))
 
     def assets(data):
         for name in ("Used", "Spare", "Icon"):
             data["assets"][name] = dict(kind="Image", path=f"Assets/Images/{name}.png", provisional=name == "Used")
             Image.new("RGBA", (4, 4), "red").save(root / f"Assets/Images/{name}.png")
     edit(root, "Assets.json", assets)
-    (root / "Components/Spare.json").write_bytes((root / "Components/ShopItem.json").read_bytes())
+    (root / "Prefabs/Spare.json").write_bytes((root / "Prefabs/ShopItem.json").read_bytes())
     data = deploying.deploy(root, [])
     files = output(root)
     assert list(json.loads(files["Styles.json"])["styles"]) == ["Basic", "Inner"] and data["provisionalAssets"] == ["Used"]
     assert list(json.loads(files["Assets.json"])["assets"]) == ["Decide", "Frame", "Main", "Used"]
-    assert "Assets/Images/Used.png" in files and "Assets/Images/Spare.png" not in files and "Components/Spare.json" not in files
+    assert "Assets/Images/Used.png" in files and "Assets/Images/Spare.png" not in files and "Prefabs/Spare.json" not in files
     assert "仮の素材: `Used`" in files["README.md"].decode()
 
 
@@ -301,7 +301,7 @@ def stash(root, **values):
     assets["assets"]["New"] = dict(kind="Image", path="Assets/Images/New.png")
     changed = Project(root, {"Scenes/Screens/Shop.json": json.dumps(data, ensure_ascii=False).encode(), "Assets.json": json.dumps(assets).encode(),
                              "Assets/Images/New.png": (root / "Assets/Images/Frame.png").read_bytes(), "Assets/Images/Loose.png": b"x",
-                             "Components/ShopItem.json": (root / "Components/ShopItem.json").read_bytes()}, project)
+                             "Prefabs/ShopItem.json": (root / "Prefabs/ShopItem.json").read_bytes()}, project)
     return recovering.put(changed, project.revision)
 
 

@@ -179,7 +179,7 @@
 					},
 					"style": null,
 					"styleOverrides": { "Normal": { "fillColor": "#FF9AD0A8" } },
-					"itemComponent": "ShopItem",
+					"itemPrefab": "ShopItem",
 					"direction": "Vertical",
 					"columns": 1,
 					"spacing": [0, 0],

@@ -5595,11 +5595,11 @@
 					"additionalProperties": false,
 					"default": {}
 				},
-				"itemComponent": {
+				"itemPrefab": {
 					"type": "string",
 					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 					"x-id": true,
-					"x-ref": "component"
+					"x-ref": "prefab"
 				},
 				"direction": {
 					"type": "string",
@@ -5934,12 +5934,12 @@
 				"id",
 				"type",
 				"rect",
-				"itemComponent"
+				"itemPrefab"
 			],
 			"additionalProperties": false,
 			"x-element": true
 		},
-		"Component": {
+		"Prefab": {
 			"type": "object",
 			"properties": {
 				"id": {
@@ -5949,7 +5949,7 @@
 				},
 				"type": {
 					"type": "string",
-					"const": "Component"
+					"const": "Prefab"
 				},
 				"name": {
 					"type": "string",
@@ -6101,11 +6101,11 @@
 					"additionalProperties": false,
 					"default": {}
 				},
-				"component": {
+				"prefab": {
 					"type": "string",
 					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 					"x-id": true,
-					"x-ref": "component"
+					"x-ref": "prefab"
 				},
 				"overrides": {
 					"type": "object",
@@ -6351,7 +6351,7 @@
 				"id",
 				"type",
 				"rect",
-				"component"
+				"prefab"
 			],
 			"additionalProperties": false,
 			"x-element": true
@@ -6404,7 +6404,7 @@
 					"$ref": "#/$defs/ListView"
 				},
 				{
-					"$ref": "#/$defs/Component"
+					"$ref": "#/$defs/Prefab"
 				}
 			],
 			"x-discriminator": "type",
@@ -6424,7 +6424,7 @@
 				"DropDown",
 				"ScrollArea",
 				"ListView",
-				"Component"
+				"Prefab"
 			]
 		},
 		"State": {

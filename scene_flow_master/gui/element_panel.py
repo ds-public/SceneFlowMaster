@@ -177,22 +177,22 @@ class ElementPanel(QWidget):
         element, model = self.element, self.model
         node = self.desk.canvas.node(id)
         self.arranged = bool(node and node.arranged)
-        self.root = self.document.kind == "Component" and self.document.data["root"]["id"] == id
+        self.root = self.document.kind == "Prefab" and self.document.data["root"]["id"] == id
         self.stretch = tuple(composing.stretched(element["rect"], axis) for axis in (0, 1))
         data = element["data"]
-        published = self.component_of(element)
+        published = self.prefab_of(element)
         key = (self.document.kind, self.document.id, id, self.arranged, self.root, self.stretch, data and data["valueType"], self.state,
                repr(published and (published.data["properties"], published.data["events"])), repr(composing.names(self.document)),
-               repr([sorted(model.scenes), sorted(model.components), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"]), {id: item["name"] for id, item in model.project.data["inputs"].items()}]),
+               repr([sorted(model.scenes), sorted(model.prefabs), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"]), {id: item["name"] for id, item in model.project.data["inputs"].items()}]),
                repr([item["id"] for item in element.get("options", ())]), self.desk.canvas.document.kind, repr(self.targets()))
         if key != self.key:
             self.key = key
             self.rebuild(element)
         self.load(element)
 
-    def component_of(self, element):
-        name = element.get("component") or element.get("itemComponent")
-        return self.model.components.get(name)
+    def prefab_of(self, element):
+        name = element.get("prefab") or element.get("itemPrefab")
+        return self.model.prefabs.get(name)
 
     def rebuild(self, element):
         old, self.body = self.body, QWidget(objectName="group")
@@ -379,7 +379,7 @@ class ElementPanel(QWidget):
     def build_content(self, element):
         kind = element["type"]
         specs = self.model.schemas[self.document.kind]["$defs"][kind]["properties"]
-        if kind == "Component":
+        if kind == "Prefab":
             self.build_overrides(element)
         if "text" in element:
             for name, spec in specs["text"]["properties"].items():
@@ -402,7 +402,7 @@ class ElementPanel(QWidget):
                 widget = Choice(options, element["selected"], lambda value: self.set("最初の選択を変える", selected=value), "最初に選ばれている選択肢です")
                 label = "最初の選択"
             if name == "button":
-                parts = [(None, "合わせない"), *((item["id"], item["id"]) for _, item in elements(self.document) if item["type"] in ("Button", "Component"))]
+                parts = [(None, "合わせない"), *((item["id"], item["id"]) for _, item in elements(self.document) if item["type"] in ("Button", "Prefab"))]
                 widget = Choice(parts, element["button"], lambda value: self.set("合わせるボタンを変える", button=value), tip)
             if name == "input":
                 # 役割の決まった入力は、ボタンに対応させられない
@@ -439,16 +439,16 @@ class ElementPanel(QWidget):
             taken = any(item["type"] == kind and item["group"] == value and item["selected"] and item["id"] != self.id for _, item in elements(self.document))
             if taken:
                 return self.set(label, group=value, selected=False)
-        if name == "layout" and self.document.kind != "Component":
+        if name == "layout" and self.document.kind != "Prefab":
             return self.apply(flowing.set_tab(self.desk.project, self.document.id, self.id, value), label)
-        if name == "itemComponent":
-            # 新しい部品が公開していない項目は、見本から外す
-            known = self.model.components[value].data["properties"]
-            items = [dict(item, values={key: found for key, found in item["values"].items() if key in known and known[key] == self.component_of(self.element).data["properties"].get(key)})
-                     for item in self.element["sampleItems"]] if self.component_of(self.element) else []
-            return self.set(label, itemComponent=value, sampleItems=items)
-        if name == "component":
-            return self.set(label, component=value, overrides={key: None for key in self.element["overrides"]})
+        if name == "itemPrefab":
+            # 新しいプレハブが公開していない項目は、見本から外す
+            known = self.model.prefabs[value].data["properties"]
+            items = [dict(item, values={key: found for key, found in item["values"].items() if key in known and known[key] == self.prefab_of(self.element).data["properties"].get(key)})
+                     for item in self.element["sampleItems"]] if self.prefab_of(self.element) else []
+            return self.set(label, itemPrefab=value, sampleItems=items)
+        if name == "prefab":
+            return self.set(label, prefab=value, overrides={key: None for key in self.element["overrides"]})
         return self.set(label, self.counted(name, spec), **{name: value})
 
     def set_number(self, name, value):
@@ -514,8 +514,8 @@ class ElementPanel(QWidget):
     # ---- リストの見本
 
     def build_samples(self, element):
-        component = self.component_of(element)
-        names = list(component.data["properties"]) if component else []
+        prefab = self.prefab_of(element)
+        names = list(prefab.data["properties"]) if prefab else []
         table = Table([*names, "状態"], self.sample_changed, "編集画面とプレビューで示す、見本の項目です。押して書き換えられます", 160)
         self.fields["sampleItems"], self.sample_names = table, names
         self.section.form.lines.addRow(QLabel("見本の項目"))
@@ -524,7 +524,7 @@ class ElementPanel(QWidget):
                                             button("上へ", "選んだ項目を、1 つ前にします", lambda: self.shift_samples(-1)), button("下へ", "選んだ項目を、1 つ後にします", lambda: self.shift_samples(1))))
 
         def load(element):
-            kinds = component.data["properties"] if component else {}
+            kinds = prefab.data["properties"] if prefab else {}
             images = [(None, "既定"), *choices(self.model, "asset:Image")]
             switch = [(None, "既定"), (True, "オン"), (False, "オフ")]
             table.load([[*((images, item["values"].get(name)) if kinds[name]["valueType"] == "Image" else (switch, item["values"].get(name)) if kinds[name]["valueType"] == "Boolean"
@@ -544,7 +544,7 @@ class ElementPanel(QWidget):
             items[row]["state"] = value
             return self.set_samples(items, "見本の状態を変える")
         name = self.sample_names[column]
-        kind = self.component_of(self.element).data["properties"][name]["valueType"]
+        kind = self.prefab_of(self.element).data["properties"][name]["valueType"]
         if value in (None, ""):
             items[row]["values"].pop(name, None)
         else:
@@ -572,23 +572,23 @@ class ElementPanel(QWidget):
         if (items := shift(self.samples, row, step)) and self.set_samples(items, "見本の順を変える"):
             self.fields["sampleItems"].setCurrentCell(row + step, 0)
 
-    # ---- 再利用する部品の、公開された項目
+    # ---- プレハブの、公開された項目
 
     def build_overrides(self, element):
-        component = self.component_of(element)
-        if component is None:
+        prefab = self.prefab_of(element)
+        if prefab is None:
             return
-        if element["component"] in self.model.components:
-            self.section.form.lines.addRow(button("部品を編集する", "この再利用する部品を、タブで開きます。変えると、置いたすべての場所に反映します", lambda: self.desk.open_component(self.element["component"])))
-        inner = {item["id"]: item for _, item in elements(component)}
-        for name, item in component.data["properties"].items():
+        if element["prefab"] in self.model.prefabs:
+            self.section.form.lines.addRow(button("プレハブを編集する", "このプレハブを、タブで開きます。変えると、置いたすべての場所に反映します", lambda: self.desk.open_prefab(self.element["prefab"])))
+        inner = {item["id"]: item for _, item in elements(prefab)}
+        for name, item in prefab.data["properties"].items():
             kind, first = item["valueType"], inner.get(item["element"], {})
             for part in item["path"].split("."):
                 first = first.get(part) if isinstance(first, dict) else None
 
             def store(value, name=name):
                 return self.set(f"{name} を変える", overrides={name: value})
-            tip = f"部品が公開した項目です（{item['element']} の {item['path']}）"
+            tip = f"プレハブが公開した項目です（{item['element']} の {item['path']}）"
             if kind == "Image":
                 widget = Choice(choices(self.model, "asset:Image"), first, store, tip)
             elif kind == "Boolean":
@@ -655,7 +655,7 @@ class ElementPanel(QWidget):
     # ---- 操作
 
     def build_starts(self, element):
-        if self.document.kind == "Component" or "interactions" not in element:
+        if self.document.kind == "Prefab" or "interactions" not in element:
             return False
         lines = self.section.form.lines
         self.starts = QListWidget(toolTip="部品の操作で始まる動作です。押すと、下で編集できます")
@@ -718,9 +718,9 @@ class ElementPanel(QWidget):
 
     def targets(self):
         """移動先に選べる部品。レイアウトでは、一緒に表示しているスクリーンの部品も選べる。"""
-        found = [(id, id) for id in (element["id"] for _, element in elements(self.document) if element["type"] in focusing.OPERABLE | {"Component"}) if id != self.id]
+        found = [(id, id) for id in (element["id"] for _, element in elements(self.document) if element["type"] in focusing.OPERABLE | {"Prefab"}) if id != self.id]
         for scene in self.desk.linkable():
-            found += [(f"{scene.id}/{element['id']}", f"{scene.id} の {element['id']}") for _, element in elements(scene) if element["type"] in focusing.OPERABLE | {"Component"}]
+            found += [(f"{scene.id}/{element['id']}", f"{scene.id} の {element['id']}") for _, element in elements(scene) if element["type"] in focusing.OPERABLE | {"Prefab"}]
         return found
 
     def build_moves(self, element):

@@ -35,15 +35,15 @@ def references(model, document):
         if data and data["valueType"] == "Image" and data.get("sample") is not None:
             yield Reference(document, (*path, "data", "sample"), "asset:Image", data["sample"])
         for spot, name, value in published_values(element):
-            component = model.components.get(element.get("component") or element.get("itemComponent"))
-            item = component and component.data.get("properties", {}).get(name)
+            prefab = model.prefabs.get(element.get("prefab") or element.get("itemPrefab"))
+            item = prefab and prefab.data.get("properties", {}).get(name)
             if item and item["valueType"] == "Image" and isinstance(value, str):
                 yield Reference(document, (*path, *spot), "asset:Image", value)
 
 
 def published_values(element):
-    """再利用する部品が公開した項目への値を (場所, 項目の名前, 値) で返す。"""
-    if element["type"] == "Component":
+    """プレハブが公開した項目への値を (場所, 項目の名前, 値) で返す。"""
+    if element["type"] == "Prefab":
         for name, value in element.get("overrides", {}).items():
             yield ("overrides", name), name, value
     elif element["type"] == "ListView":

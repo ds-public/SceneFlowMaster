@@ -165,7 +165,7 @@
 					},
 					"style": null,
 					"styleOverrides": { "Normal": { "fillColor": "#FF9AA8BC" } },
-					"itemComponent": "TaskItem",
+					"itemPrefab": "TaskItem",
 					"direction": "Vertical",
 					"columns": 1,
 					"spacing": [0, 8],

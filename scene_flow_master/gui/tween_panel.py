@@ -334,7 +334,7 @@ class TweenPanel(QWidget):
     def groups(self):
         """示す (部品の ID か None, Tween の一覧)。"""
         wanted, found = self.wanted(), []
-        if self.document.kind != "Component" and not wanted:
+        if self.document.kind != "Prefab" and not wanted:
             found.append((None, self.document.data["tweens"][self.phase]))
         found += [(element["id"], element["tweens"][self.phase]) for _, element in elements(self.document) if not wanted or element["id"] in wanted]
         return [(id, items) for id, items in found if items or wanted]
@@ -357,7 +357,7 @@ class TweenPanel(QWidget):
         if len(targets) > 1:
             return None, "部品を 1 つだけ選んでください", False
         id = targets[0]
-        if id is None and self.document.kind == "Component":
+        if id is None and self.document.kind == "Prefab":
             return None, "部品を選んでください", False
         return id, f"{self.titles()[id]} に追加", True
 
@@ -540,7 +540,7 @@ class TweenPanel(QWidget):
         self.preset_menu.clear()
         targets = self.targets()
         id, many = targets[0], len(targets) > 1
-        usable = not many and (id is not None or self.document.kind != "Component")
+        usable = not many and (id is not None or self.document.kind != "Prefab")
         title = self.titles()[id]
         for name, item in self.desk.project.model.styles.data["tweenPresets"].items():
             entry = self.preset_menu.addAction(f"{name}　{item['name']}" if item["name"] else name)

@@ -14,7 +14,7 @@ from ..core.problem import Problem, Problems
 from ..core.references import all_references
 from ..core.stage import Stage
 
-FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Component": "Components"}
+FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Prefab": "Prefabs"}
 
 
 def merge(target, values):
@@ -61,7 +61,7 @@ class Edit:
         def copied(document):
             return Document(document.kind, document.file, copy.deepcopy(project.saved(document)), document.id)
         self.model = Model(copied(old.project), {name: copied(item) for name, item in old.scenes.items()},
-                           {name: copied(item) for name, item in old.components.items()},
+                           {name: copied(item) for name, item in old.prefabs.items()},
                            copied(old.styles), copied(old.assets), copied(old.view), old.schemas)
         self.renamed, self.confirmations, self.operation = [], [], None
         # 新しく置く素材のファイル
@@ -93,16 +93,16 @@ class Edit:
             raise self.problem("UNKNOWN_ID", f"シーン {id} は存在しません。", value=id)
         return self.model.scenes[id]
 
-    def component(self, id):
-        if id not in self.model.components:
-            raise self.problem("UNKNOWN_ID", f"再利用する部品 {id} は存在しません。", value=id)
-        return self.model.components[id]
+    def prefab(self, id):
+        if id not in self.model.prefabs:
+            raise self.problem("UNKNOWN_ID", f"プレハブ {id} は存在しません。", value=id)
+        return self.model.prefabs[id]
 
     def owner(self, item):
-        """操作の scene か component が示す文書。"""
-        if ("scene" in item) == ("component" in item):
-            raise self.problem("INVALID_VALUE", "scene と component の、どちらか 1 つを指定してください。")
-        return self.scene(item["scene"]) if "scene" in item else self.component(item["component"])
+        """操作の scene か prefab が示す文書。"""
+        if ("scene" in item) == ("prefab" in item):
+            raise self.problem("INVALID_VALUE", "scene と prefab の、どちらか 1 つを指定してください。")
+        return self.scene(item["scene"]) if "scene" in item else self.prefab(item["prefab"])
 
     def find(self, document, id):
         """部品の場所と内容。"""
@@ -144,13 +144,13 @@ class Edit:
             return Document(item.kind, item.file, json_io.filled(item.kind, item.data), item.id)
         model = self.model
         return Model(filled(model.project), {item.id: filled(item) for item in (model.scenes.values() if scenes is None else scenes)},
-                     {name: filled(item) for name, item in model.components.items()},
+                     {name: filled(item) for name, item in model.prefabs.items()},
                      filled(model.styles), filled(model.assets), filled(model.view), model.schemas)
 
     def stage(self, document):
         """初期の広さで展開した、今の配置。"""
-        shown = self.filled([] if document.kind == "Component" else [document])
-        target = shown.components[document.id] if document.kind == "Component" else shown.scenes[document.id]
+        shown = self.filled([] if document.kind == "Prefab" else [document])
+        target = shown.prefabs[document.id] if document.kind == "Prefab" else shown.scenes[document.id]
         return Stage(shown, target, shown.project.data["resolution"]["size"], hidden=True)
 
     # ---- 参照
@@ -163,7 +163,7 @@ class Edit:
     def element_places(self, document, name):
         """部品への参照。ほかのシーンからの移動先も含める。"""
         found = self.places({"element"}, name, document)
-        if document.kind == "Component":
+        if document.kind == "Prefab":
             return found
         for other in self.model.scenes.values():
             for path, element in elements(other):
@@ -232,7 +232,7 @@ class Edit:
     def note(self, document, old, new):
         """自動で付けた ID を、結果に示す。"""
         if old != new:
-            key = "component" if document.kind == "Component" else "scene"
+            key = "prefab" if document.kind == "Prefab" else "scene"
             self.renamed.append({"operation": self.operation, key: document.id, "from": old, "to": new})
 
     # ---- 結果

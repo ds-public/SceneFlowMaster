@@ -103,7 +103,7 @@ class Window(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.flow = FlowPage(self)
         self.flow.opened.connect(lambda id: self.guard(lambda: self.open_scene(id)))
-        self.flow.component_opened.connect(lambda id: self.guard(lambda: self.open_component(id)))
+        self.flow.prefab_opened.connect(lambda id: self.guard(lambda: self.open_prefab(id)))
         self.flow.preview_wanted.connect(lambda id: self.guard(lambda: self.play(id)))
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
@@ -684,7 +684,7 @@ class Window(QMainWindow):
         self.checker.start()
 
     def pages(self):
-        """開いている、シーンと再利用する部品のタブ。"""
+        """開いている、シーンとプレハブのタブ。"""
         return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), ScenePage)]
 
     def notices(self):
@@ -694,7 +694,7 @@ class Window(QMainWindow):
     def selected(self):
         """選んでいるシーン。シーンのタブを開いていれば、そのシーンとする。"""
         page = self.tabs.currentWidget()
-        return page.id if isinstance(page, ScenePage) and not page.component else self.flow.selected()
+        return page.id if isinstance(page, ScenePage) and not page.prefab else self.flow.selected()
 
     def select(self, id):
         self.tabs.setCurrentIndex(0)
@@ -715,8 +715,8 @@ class Window(QMainWindow):
         """シーンのタブを開く。"""
         return self._open(id, False)
 
-    def open_component(self, id):
-        """再利用する部品のタブを開く。"""
+    def open_prefab(self, id):
+        """プレハブのタブを開く。"""
         return self._open(id, True)
 
     def open_toast(self):
@@ -736,13 +736,13 @@ class Window(QMainWindow):
         self.tabs.setCurrentWidget(page)
         return page
 
-    def _open(self, id, component):
+    def _open(self, id, prefab):
         self.settle_fields()
         for page in self.pages():
-            if (page.id, page.component) == (id, component):
+            if (page.id, page.prefab) == (id, prefab):
                 self.tabs.setCurrentWidget(page)
                 return page
-        page = ScenePage(self, id, component)
+        page = ScenePage(self, id, prefab)
         index = self.tabs.addTab(page, "")
         self.name_tab(index)
         page.show_problems(*self.problems)
@@ -750,10 +750,10 @@ class Window(QMainWindow):
         return page
 
     def name_tab(self, index):
-        """シーンか再利用する部品のタブに、種類の印と名前を示す。ID と説明は、マウスを重ねると示す。"""
+        """シーンかプレハブのタブに、種類の印と名前を示す。ID と説明は、マウスを重ねると示す。"""
         document = self.tabs.widget(index).document
-        if self.tabs.widget(index).component:
-            tip = "\n".join(filter(None, ("再利用する部品", f"ID: {document.id}", document.data["memo"])))
+        if self.tabs.widget(index).prefab:
+            tip = "\n".join(filter(None, ("プレハブ", f"ID: {document.id}", document.data["memo"])))
         else:
             tip = scene_tip(document)
             self.tabs.setTabIcon(index, kind_icon(document.kind))
@@ -777,8 +777,8 @@ class Window(QMainWindow):
                 self.open_scene(scene).locate(place["element"])
             else:
                 self.select(scene)
-        elif file.startswith("Components/"):
-            page = self.open_component(file.removeprefix("Components/").removesuffix(".json"))
+        elif file.startswith("Prefabs/"):
+            page = self.open_prefab(file.removeprefix("Prefabs/").removesuffix(".json"))
             if place.get("element"):
                 page.locate(place["element"])
         elif file == "Assets.json":

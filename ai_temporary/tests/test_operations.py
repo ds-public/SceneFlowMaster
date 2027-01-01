@@ -122,12 +122,12 @@ def test_values_are_merged(root):
     (dict(op="SetElement", scene="Title", id="Start", values=dict(opacity=2)), "INVALID_VALUE", dict(scene="Title", element="Start", path="opacity")),
     (dict(op="SetElement", scene="Title", id="Start", values=dict(id="x")), "INVALID_VALUE", dict(path="values.id")),
     (dict(op="SetElement", scene="Title", id="Start", values=dict(locked=True)), "INVALID_VALUE", dict(path="values.locked")),
-    (dict(op="SetElement", scene="Title", component="ShopItem", id="Start", values={}), "INVALID_VALUE", {}),
+    (dict(op="SetElement", scene="Title", prefab="ShopItem", id="Start", values={}), "INVALID_VALUE", {}),
     (dict(op="AddElement", scene="Title", element=dict(id="start", type="Panel", rect=RECT)), "DUPLICATE_ID", dict(value="start")),
     (dict(op="AddElement", scene="Title", element=button("A", []) | dict(children=[])), "INVALID_VALUE", dict(element="A")),
     (dict(op="AddElement", scene="Title", parent="Start", element=dict(id="A", type="Panel", rect=RECT)), "INVALID_VALUE", {}),
-    (dict(op="AddElement", component="ShopItem", element=dict(id="A", type="Panel", rect=RECT)), "INVALID_VALUE", {}),
-    (dict(op="DeleteElement", component="ShopItem", id="Root"), "INVALID_VALUE", {}),
+    (dict(op="AddElement", prefab="ShopItem", element=dict(id="A", type="Panel", rect=RECT)), "INVALID_VALUE", {}),
+    (dict(op="DeleteElement", prefab="ShopItem", id="Root"), "INVALID_VALUE", {}),
     (dict(op="MoveElement", scene="Title", id="Menu", parent="Menu"), "INVALID_VALUE", {}),
     (dict(op="SetScreenLayout", screen="Footer", layout="Goods"), "INVALID_VALUE", {}),
     (dict(op="SetScreenLayout", screen="Title", layout="Shop"), "INVALID_VALUE", {}),
@@ -137,10 +137,10 @@ def test_values_are_merged(root):
     (dict(op="DeleteInteraction", scene="Footer", element="Back", interaction="Back_Click"), "REFERENCE_IN_USE",
      dict(scene="Title", path="layouts[0].overrides.Back_Click")),
     (dict(op="DeleteElement", scene="Footer", id="Back"), "REFERENCE_IN_USE", dict(scene="Title")),
-    (dict(op="DeleteElement", component="ShopItem", id="Buy"), "REFERENCE_IN_USE", dict(file="Components/ShopItem.json")),
+    (dict(op="DeleteElement", prefab="ShopItem", id="Buy"), "REFERENCE_IN_USE", dict(file="Prefabs/ShopItem.json")),
     (dict(op="DeleteScene", id="Footer"), "REFERENCE_IN_USE", {}),
     (dict(op="DeleteScene", id="Title"), "REFERENCE_IN_USE", dict(file="Game.sfm.json", path="startScreen")),
-    (dict(op="DeleteComponent", id="ShopItem"), "REFERENCE_IN_USE", {}),
+    (dict(op="DeletePrefab", id="ShopItem"), "REFERENCE_IN_USE", {}),
     (dict(op="DeleteStyle", id="Basic"), "REFERENCE_IN_USE", dict(scene="Title", element="Start", path="style")),
     (dict(op="DeleteAsset", id="Frame"), "REFERENCE_IN_USE", dict(file="Styles.json")),
 ])
@@ -189,12 +189,12 @@ def test_rename_element_updates_every_reference(root):
           dict(op="SetElement", scene="Shop", id="Item", values=dict(navigation=dict(up="Tab"))),
           dict(op="AddElement", scene="Footer", element=dict(id="Box", type="CheckBox", rect=RECT, navigation=dict(up=dict(scene="Shop", element="Tab")))),
           dict(op="RenameElement", scene="Shop", id="Tab", to="Page"),
-          dict(op="RenameElement", component="ShopItem", id="Name", to="Label"))
+          dict(op="RenameElement", prefab="ShopItem", id="Name", to="Label"))
     shop = screen(root, "Shop")
     assert shop["focus"]["initial"] == "Page" and shop["suppressedWarnings"][0]["element"] == "Page"
     assert shop["elements"][1]["navigation"]["up"] == "Page"
     assert saved(root, "Scenes/Layouts/Footer.json")["elements"][1]["navigation"]["up"]["element"] == "Page"
-    assert saved(root, "Components/ShopItem.json")["properties"]["name"]["element"] == "Label"
+    assert saved(root, "Prefabs/ShopItem.json")["properties"]["name"]["element"] == "Label"
     assert execute(["validate", "--project", str(root)])["success"]
 
 
@@ -218,7 +218,7 @@ def test_duplicates(root):
     assert copy["id"] == "Menu2" and [item["id"] for item in copy["children"]] == ["Start_2", "Box_2"]
     assert copy["children"][1]["navigation"]["up"] == "Start_2" and copy["children"][0]["interactions"][0]["id"] == "Start_2_Click"
     assert dict(operation=1, scene="Title", **{"from": "Start", "to": "Start_2"}) in data["renamed"]
-    apply(root, dict(op="DuplicateScene", id="Goods", to="Goods2"), dict(op="DuplicateComponent", id="ShopItem", to="Item2"),
+    apply(root, dict(op="DuplicateScene", id="Goods", to="Goods2"), dict(op="DuplicatePrefab", id="ShopItem", to="Item2"),
           dict(op="DuplicateStyle", id="Basic", to="Other"))
     assert saved(root, "Scenes/Layouts/Goods2.json") == saved(root, "Scenes/Layouts/Goods.json")
     assert {"Basic", "Other"} == saved(root, "Styles.json")["styles"].keys()
@@ -234,15 +234,15 @@ def test_move_elements(root):
     assert screen(root, "Shop")["elements"][2]["children"][0]["id"] == "Menu_2" == data["renamed"][0]["to"]
 
 
-def test_components(root):
-    apply(root, dict(op="CreateComponent", id="Entry", fromElement=dict(scene="Title", element="Menu"), values=dict(name="入口")),
-          dict(op="SetComponent", id="Entry", values=dict(events=dict(Go=dict(element="Start", event="Click")))),
-          dict(op="RenameComponent", id="ShopItem", to="Goods"))
-    entry = saved(root, "Components/Entry.json")
+def test_prefabs(root):
+    apply(root, dict(op="CreatePrefab", id="Entry", fromElement=dict(scene="Title", element="Menu"), values=dict(name="入口")),
+          dict(op="SetPrefab", id="Entry", values=dict(events=dict(Go=dict(element="Start", event="Click")))),
+          dict(op="RenamePrefab", id="ShopItem", to="Goods"))
+    entry = saved(root, "Prefabs/Entry.json")
     assert entry["name"] == "入口" and "interactions" not in entry["root"]["children"][0]
-    assert screen(root, "Shop")["elements"][1]["component"] == "Goods"
-    apply(root, dict(op="DeleteComponent", id="Entry"), confirm=True)
-    assert not (root / "Components/Entry.json").exists()
+    assert screen(root, "Shop")["elements"][1]["prefab"] == "Goods"
+    apply(root, dict(op="DeletePrefab", id="Entry"), confirm=True)
+    assert not (root / "Prefabs/Entry.json").exists()
 
 
 def test_layouts_triggers_and_presets(root):
@@ -322,16 +322,16 @@ def test_locked_scene(root, item):
 
 
 def test_locked_elements(root):
-    apply(root, dict(op="Lock", scene="Title", element="Start"), dict(op="Lock", component="ShopItem", element="Root"))
-    for item in CHANGES[2:3] + CHANGES[4:6] + CHANGES[7:11] + [dict(op="SetElement", component="ShopItem", id="Name", values=dict(name="x"))]:
+    apply(root, dict(op="Lock", scene="Title", element="Start"), dict(op="Lock", prefab="ShopItem", element="Root"))
+    for item in CHANGES[2:3] + CHANGES[4:6] + CHANGES[7:11] + [dict(op="SetElement", prefab="ShopItem", id="Name", values=dict(name="x"))]:
         assert refused(root, item, confirm=True)["code"] == "ELEMENT_LOCKED", item
     # 親や、参照しているだけの対象は変えられる。ID の変更による参照の書き換えは、ロックした部品にも行う
     apply(root, dict(op="SetElement", scene="Title", id="Menu", values=dict(name="x")), dict(op="RenameStyle", id="Basic", to="Other"),
           dict(op="DuplicateElement", scene="Title", id="Start", to="Copy"))
     start, copy = screen(root, "Title")["elements"][0]["children"]
     assert start["style"] == "Other" and start["locked"] and "locked" not in copy
-    apply(root, dict(op="CreateComponent", id="Free", values=dict(root=dict(id="R", type="Panel", rect=RECT, locked=True))))
-    assert refused(root, dict(op="DeleteComponent", id="Free"), confirm=True)["code"] == "ELEMENT_LOCKED"
+    apply(root, dict(op="CreatePrefab", id="Free", values=dict(root=dict(id="R", type="Panel", rect=RECT, locked=True))))
+    assert refused(root, dict(op="DeletePrefab", id="Free"), confirm=True)["code"] == "ELEMENT_LOCKED"
 
 
 def test_undo_does_not_break_locks(root):

@@ -223,7 +223,7 @@ def _scene(document, problem):
             yield problem("DUPLICATE_ID", f"結果 {name} が重複しています。", ("results",), value=name)
         if data["cancelResult"] is not None and data["cancelResult"] not in names:
             yield problem("UNKNOWN_ID", f"結果 {data['cancelResult']} は存在しません。", ("cancelResult",), value=data["cancelResult"])
-    elif document.kind == "Component":
+    elif document.kind == "Prefab":
         yield from _published(data, {element["id"]: element for _, element in found}, problem)
 
 

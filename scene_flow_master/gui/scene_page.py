@@ -1,4 +1,4 @@
-"""シーン編集の画面。1 つのシーンか、再利用する部品の UI デザインを編集する。
+"""シーン編集の画面。1 つのシーンか、プレハブの UI デザインを編集する。
 
 documents/05-GuiSpecification.md 第 3 章。編集は、すべて操作列に直して host に渡す。
 """
@@ -27,8 +27,8 @@ from .problem_list import ProblemList
 from .rooms import Rooms
 from .scene_canvas import SceneCanvas
 from .scene_dialogs import NameDialog, id_problem
-from .scene_settings import ComponentPanel, ManyPanel, SettingPanel, align_buttons
-from .scene_tree import Palette, SceneTree, part_tip, part_words
+from .scene_settings import PrefabPanel, ManyPanel, SettingPanel, align_buttons
+from .scene_tree import PartTabs, SceneTree, part_tip, part_words
 from .schema_fields import choices
 from .shelves import Shelves
 from .tips import attach
@@ -42,11 +42,11 @@ TYPING = QLineEdit, QPlainTextEdit, QAbstractSpinBox
 
 
 class ScenePage(QWidget):
-    """component なら、再利用する部品を編集する。"""
+    """prefab なら、プレハブを編集する。"""
 
-    def __init__(self, host, id, component=False):
+    def __init__(self, host, id, prefab=False):
         super().__init__()
-        self.host, self.id, self.component = host, id, component
+        self.host, self.id, self.prefab = host, id, prefab
         # 背後のスクリーン、一緒に示すレイアウト、広さ。シーンのデータには残さない
         self.screen, self.layouts, self.area = None, None, None
         self.moment = self.start = self.moving = None
@@ -67,13 +67,14 @@ class ScenePage(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         column.addLayout(self._build_tools())
-        self.tree, self.palette_list = SceneTree(), Palette()
+        self.tree, self.palette_list = SceneTree(), PartTabs()
         self.tree.chosen_changed.connect(self.canvas.choose)
         self.tree.moved.connect(self.move_into)
         self.tree.dropped.connect(self.drop_row)
         self.tree.menu_wanted.connect(lambda spot: self.show_menu(None, spot))
         self.tree.veil_wanted.connect(self.veil)
         self.palette_list.wanted.connect(self.add_part)
+        self.palette_list.switched.connect(lambda name: settings.save(scenePartTab=name))
         self.shelves = left = Shelves((
             ("Parts", "UI", "追加できる UI の一覧を、開くか折り畳みます", self.palette_list, 230),
             ("Tree", "ヒエラルキー", "このシーンに置いた UI の一覧を、開くか折り畳みます", self.tree, 400)))
@@ -151,7 +152,7 @@ class ScenePage(QWidget):
 
     def _build_inspector(self):
         self.element_panel, self.many_panel = ElementPanel(self), ManyPanel(self)
-        self.setting_panel = ComponentPanel(self) if self.component else SettingPanel(self)
+        self.setting_panel = PrefabPanel(self) if self.prefab else SettingPanel(self)
         self.start_panel = StartPanel(self)
         self.panels = self.element_panel, self.many_panel, self.setting_panel, self.start_panel
         body = QWidget(objectName="panel")
@@ -174,7 +175,7 @@ class ScenePage(QWidget):
 
     @property
     def table(self):
-        return self.project.model.components if self.component else self.project.model.scenes
+        return self.project.model.prefabs if self.prefab else self.project.model.scenes
 
     @property
     def document(self):
@@ -209,9 +210,7 @@ class ScenePage(QWidget):
             # 初めて開いたときは、表示されるスクリーンの 1 つを、背後に示す
             self.screen = next(iter(sorted(flowing.shown_on(model, self.id))), None)
             self.layouts = {}
-        kinds = composing.kinds(model, document)
-        if self.palette_list.count() != len(kinds):
-            self.palette_list.show_kinds(kinds)
+        self.palette_list.show_parts(composing.kinds(model, document), model)
         self.moment = None
         self.tween_panel.stop()
         self.canvas.still = False
@@ -233,7 +232,8 @@ class ScenePage(QWidget):
         self.canvas.redraw()
 
     def show_folds(self):
-        """ほかのタブで変えた開閉と、領域の大きさに合わせる。"""
+        """ほかのタブで変えた開閉、「UI」のタブ、領域の大きさに合わせる。"""
+        self.palette_list.show_tab(settings.scene_part_tab(self.palette_list.NAMES))
         for name in self.shelves.folds:
             self.shelves.show_opened(name, settings.scene_shelf(name))
         self.side_box.show_opened(settings.scene_shelf("Side"))
@@ -252,7 +252,7 @@ class ScenePage(QWidget):
                 self.behind_box.addItem(text, value)
             self.behind_box.setCurrentIndex(max(0, self.behind_box.findData(self.screen)))
         self.layout_button.setVisible(kind == "Screen" and bool(self.document.data["layouts"]) or below and self.screen is not None)
-        variable = resolution["mode"] == "Variable" and not self.component
+        variable = resolution["mode"] == "Variable" and not self.prefab
         for widget in (self.area_label, self.width_box, self.height_box, self.area_button):
             widget.setVisible(variable)
         for box, value, low in zip((self.width_box, self.height_box), self.area or resolution["size"], resolution.get("minSize", (1, 1))):
@@ -261,7 +261,7 @@ class ScenePage(QWidget):
             box.setValue(value)
             box.blockSignals(False)
         self.area_button.setEnabled(self.area is not None)
-        self.play_button.setVisible(not self.component)
+        self.play_button.setVisible(not self.prefab)
         self.show_bar()
 
     def show_chosen(self, forced=False):
@@ -279,8 +279,8 @@ class ScenePage(QWidget):
         elif chosen:
             self.many_panel.show_elements(chosen)
             shown = self.many_panel
-        elif self.component:
-            self.setting_panel.show_component(self.document)
+        elif self.prefab:
+            self.setting_panel.show_prefab(self.document)
             shown = self.setting_panel
         else:
             port = self.start and next((port for port in graph.ports(self.project.model, self.document) if port.element is None and not port.path and
@@ -308,7 +308,7 @@ class ScenePage(QWidget):
     def recolor(self):
         """配色が変わった。"""
         self.element_panel.key = None
-        self.palette_list.clear()
+        self.palette_list.forget()
         if self.exists:
             self.refresh()
         self.problems.fill()
@@ -319,7 +319,7 @@ class ScenePage(QWidget):
         """一緒に示すレイアウト。選んでいなければ、最初から表示するものとする。"""
         model, kind = self.project.model, self.document.kind
         base = self.id if kind == "Screen" else self.screen
-        if self.component or base is None:
+        if self.prefab or base is None:
             return []
         group = self.document.data.get("group")
         found = []
@@ -408,12 +408,12 @@ class ScenePage(QWidget):
         file = self.document.file
 
         def own(items):
-            return [item for item in items if (item.place.get("scene") == self.id if not self.component else item.place.get("file") == file)]
+            return [item for item in items if (item.place.get("scene") == self.id if not self.prefab else item.place.get("file") == file)]
         errors, warnings = own(self.errors), own(self.warnings)
         self.canvas.marked = {item.place["element"]: "warning" for item in warnings if item.place.get("element")} | {
             item.place["element"]: "error" for item in errors if item.place.get("element")}
         self.canvas.update()
-        entries = [] if self.component else [entry for entry in library.suppressions(self.project.model, self.hidden) if entry[0] == self.id]
+        entries = [] if self.prefab else [entry for entry in library.suppressions(self.project.model, self.hidden) if entry[0] == self.id]
         self.problems.show_problems(errors, warnings, entries)
         self.below.setTabText(1, f"検証（エラー {len(errors)}、警告 {len(warnings)}）" if errors or warnings else "検証")
 
@@ -436,7 +436,7 @@ class ScenePage(QWidget):
                 return True
             self.start = before
             return False
-        return self.host.edit(items, label, merge and (self.component, self.id, merge), confirm)
+        return self.host.edit(items, label, merge and (self.prefab, self.id, merge), confirm)
 
     def tell(self, text):
         self.host.ask("できませんでした", text, ["閉じる"])
@@ -465,16 +465,16 @@ class ScenePage(QWidget):
         return size, -size
 
     def _source(self, kind):
-        """画像の素材か、再利用する部品を選ぶ。(進めるか, ID)"""
-        if kind not in ("Image", "ListView", "Component"):
+        """画像の素材か、リストビューの項目に使うプレハブを選ぶ。(進めるか, ID)"""
+        if kind not in ("Image", "ListView"):
             return True, None
-        found = choices(self.project.model, "asset:Image" if kind == "Image" else "component")
+        found = choices(self.project.model, "asset:Image" if kind == "Image" else "prefab")
         if not found:
-            self.tell("画像の素材がありません。先に、素材を取り込んでください。" if kind == "Image" else "再利用する部品がありません。先に、フロー編集の一覧から作ってください。")
+            self.tell("画像の素材がありません。先に、素材を取り込んでください。" if kind == "Image" else "プレハブがありません。先に、フロー編集の一覧から作ってください。")
             return False, None
         if len(found) == 1:
             return True, found[0][0]
-        index = self.pick("表示する画像" if kind == "Image" else "使う部品", [label for _, label in found])
+        index = self.pick("表示する画像" if kind == "Image" else "項目に使うプレハブ", [label for _, label in found])
         return (True, found[index][0]) if index is not None else (False, None)
 
     def drop_part(self, kind, source, point):
@@ -484,26 +484,26 @@ class ScenePage(QWidget):
 
     def drop_row(self, kind, source, parent, index):
         """一覧からヒエラルキーへドラッグした部品を、その行の親のピボットの位置に加える。"""
-        if parent is None and self.component:
+        if parent is None and self.prefab:
             parent, index = self.document.data["root"]["id"], None
         node = self.canvas.node(parent) if parent else None
         if node and node.element["type"] not in composing.HOLDERS:
             node = None
         self._add(kind, source or None, node, None, index)
 
-    def add_part(self, kind):
+    def add_part(self, kind, source=""):
         """一覧でダブルクリックした部品を、選んでいる部品の中か、画面の中央に加える。"""
         chosen = self.canvas.nodes()
         parent = next((node for node in chosen if node.element["type"] in composing.HOLDERS), None) if len(chosen) == 1 else None
         stage = self.canvas.easel.stage
-        if parent is None and self.component:
+        if parent is None and self.prefab:
             parent = composing.holder_at(stage, (-1, -1))
         matrix, area = parent.inner if parent else (stage.matrix, stage.area)
-        self._add(kind, None, parent, composing.layout.apply(matrix, [value / 2 for value in area]))
+        self._add(kind, source or None, parent, composing.layout.apply(matrix, [value / 2 for value in area]))
 
     def _add(self, kind, source, parent, point, index=None):
         """point は、仮想画面の位置。None なら、親のピボットの位置に置く。"""
-        if self.component and parent is None:
+        if self.prefab and parent is None:
             self.tell("根の部品が、子を置ける種類ではありません。")
             return
         if source is None:
@@ -550,7 +550,7 @@ class ScenePage(QWidget):
 
     def usable(self):
         """写せる部品。根の部品は除く。"""
-        root = self.document.data["root"]["id"] if self.component else None
+        root = self.document.data["root"]["id"] if self.prefab else None
         return [id for id in self.canvas.chosen if id != root]
 
     def copy(self):
@@ -597,7 +597,7 @@ class ScenePage(QWidget):
         if chosen and parent is None:
             parent, index = composing.place(document, chosen[-1])
             index += 1
-        if self.component and parent is None:
+        if self.prefab and parent is None:
             parent, index = document.data["root"]["id"], None
         same = found["source"] == [self.project.root.name, document.kind, self.id, parent]
         self.pastes += 1
@@ -651,7 +651,7 @@ class ScenePage(QWidget):
 
     def linkable(self):
         """移動先に選べる、ほかのシーン。"""
-        if self.component or self.document.kind not in ("Screen", "Layout"):
+        if self.prefab or self.document.kind not in ("Screen", "Layout"):
             return []
         scenes = self.project.model.scenes
         found = [scenes[id] for id in self.shown_layouts() if scenes[id].data["focusable"] and not scenes[id].data["blocksInput"]]
@@ -687,8 +687,8 @@ class ScenePage(QWidget):
     def rename_scene(self, id):
         self._rename_document(id, "RenameScene", "シーン")
 
-    def rename_component(self, id):
-        self._rename_document(id, "RenameComponent", "再利用する部品")
+    def rename_prefab(self, id):
+        self._rename_document(id, "RenamePrefab", "プレハブ")
 
     def _rename_document(self, id, op, label):
         dialog = NameDialog(self, f"{label}の ID を変える", label, id, self.table.keys() - {id}, "参照している箇所も、すべて直します。")
@@ -698,14 +698,14 @@ class ScenePage(QWidget):
             if not self.host.edit([dict(op=op, id=id, to=self.id)], f"{id} の ID を変える"):
                 self.id = id
 
-    def duplicate_component(self, id):
-        self.host.flow.duplicate_component(id)
+    def duplicate_prefab(self, id):
+        self.host.flow.duplicate_prefab(id)
 
-    def delete_component(self, id):
-        self.host.flow.delete_component(id)
+    def delete_prefab(self, id):
+        self.host.flow.delete_prefab(id)
 
-    def open_component(self, id):
-        self.host.open_component(id)
+    def open_prefab(self, id):
+        self.host.open_prefab(id)
 
     def add_start(self, scene, element, event):
         items, place = flowing.add_start(self.project, scene, element, event)
@@ -732,15 +732,15 @@ class ScenePage(QWidget):
         self.canvas.choose([])
         self.show_chosen(True)
 
-    def make_component(self):
-        """選んだ部品から、再利用する部品を作る。"""
+    def make_prefab(self):
+        """選んだ部品から、プレハブを作る。"""
         id = self.canvas.chosen[0]
-        known = self.project.model.components
-        dialog = NameDialog(self, "再利用する部品を作る", "再利用する部品", composing.numbered(id, {name.casefold() for name in known}), known, "元の部品は変わりません。動作は含めません。")
+        known = self.project.model.prefabs
+        dialog = NameDialog(self, "プレハブを作る", "プレハブ", composing.numbered(id, {name.casefold() for name in known}), known, "元の部品は変わりません。動作は含めません。")
         if self.run(dialog):
             name = dialog.result_id
-            if self.apply([dict(op="CreateComponent", id=name, fromElement=dict(scene=self.id, element=id))], f"再利用する部品 {name} を作る"):
-                self.open_component(name)
+            if self.apply([dict(op="CreatePrefab", id=name, fromElement=dict(scene=self.id, element=id))], f"プレハブ {name} を作る"):
+                self.open_prefab(name)
 
     # ---- メニューとキー
 
@@ -775,9 +775,9 @@ class ScenePage(QWidget):
         add("最も奥へ", "同じ親の中で、最も奥に描きます", lambda: self.reorder(-10 ** 6), one)
         menu.addSeparator()
         add("ロックの切り替え\tCtrl+L", "ロックすると、画面からも AI からも、変更と削除ができなくなります", self.switch_lock)
-        if not self.component:
+        if not self.prefab:
             kind = one and next(element["type"] for _, element in elements(self.document) if element["id"] == chosen[0])
-            add("再利用する部品を作る…", "選んだ部品と同じ内容の、再利用する部品を作ります", self.make_component, bool(one and kind != "Component"))
+            add("プレハブを作る…", "選んだ部品と同じ内容の、プレハブを作ります", self.make_prefab, bool(one and kind != "Prefab"))
         attach(menu)
         self.host.hold(lambda: menu.exec(spot if isinstance(spot, QPoint) else QCursor.pos()))
         menu.deleteLater()

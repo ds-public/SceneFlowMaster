@@ -11,7 +11,7 @@ MyGame/
 │  ├─ Screens/{ID}.json
 │  ├─ Layouts/{ID}.json
 │  └─ Dialogs/{ID}.json
-├─ Components/{ID}.json       再利用する部品
+├─ Prefabs/{ID}.json          プレハブ
 ├─ Styles.json                共通のスタイルと、登録した Tween
 ├─ Assets.json                素材の一覧
 ├─ Assets/
@@ -26,7 +26,7 @@ MyGame/
 
 - 管理ファイルのあるフォルダを、制作プロジェクトとみなす。フォルダの名前を変えても、直下の `*.sfm.json` が 1 つなら使う。複数あれば、フォルダと同じ名前のものを使い、なければエラーとする。
 - 遷移は、きっかけになる部品とシーンの JSON だけに書く。フロー編集の線と、指示書の `Flow.json` は、そこから作る。
-- 仕様にないファイルは、変更も削除もしない。検証の警告 `UNKNOWN_FILE` で示すのは、直下の JSON、`Scenes/` と `Components/` の中、`Assets/` の登録していないファイルとする。
+- 仕様にないファイルは、変更も削除もしない。検証の警告 `UNKNOWN_FILE` で示すのは、直下の JSON、`Scenes/` と `Prefabs/` の中、`Assets/` の登録していないファイルとする。
 
 ## 2. 共通の規則
 
@@ -41,14 +41,14 @@ MyGame/
 - 大文字と小文字は保持する。大文字と小文字だけが違う ID は、同じ範囲に共存できない。
 - ファイル名から分かる ID は、JSON の中に書かない。
 - UI 部品ときっかけの ID には、`navigation` の値と区別するため、`Auto` と `None` も使えない。
-- 再利用する部品が公開する項目と操作の名前、プルダウンの選択肢の `id`、ダイアログの結果の `id` も、同じ書き方とする。
+- プレハブが公開する項目と操作の名前、プルダウンの選択肢の `id`、ダイアログの結果の `id` も、同じ書き方とする。
 
 | 対象 | 一意である範囲 |
 | --- | --- |
 | シーン | プロジェクト。4 種類を通して一意とする |
-| 再利用する部品、スタイル、登録した Tween、素材、論理的な入力 | プロジェクトの、それぞれの種別 |
-| UI 部品 | シーン、または再利用する部品 |
-| きっかけ（`interactions` と `triggers`） | シーン、または再利用する部品 |
+| プレハブ、スタイル、登録した Tween、素材、論理的な入力 | プロジェクトの、それぞれの種別 |
+| UI 部品 | シーン、またはプレハブ |
+| きっかけ（`interactions` と `triggers`） | シーン、またはプレハブ |
 
 ### 2.2 値の書き方
 
@@ -331,7 +331,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `Panel` | `arrange`（`None`）: `None`、`Horizontal`、`Vertical`、`Grid`。`padding`（すべて 0）、`spacing`（`[0, 0]`）、`columns`（1。`Grid` だけ）、`childAlign`（`TopLeft`） |
 | `Image` | `image`（必須）、`fit`（`Stretch`）: `Stretch`、`Contain`、`Cover`、`Slice`、`Tile`。`tint`（`#FFFFFFFF`） |
 | `Placeholder` | `content`（`Sprite`）: `Sprite`、`Video`、`Model3D`、`Other` |
-| `InputGuide` | `source`（`Input`）: `Input`、`Directions`、`Pointer`、`Scroll`。`input`（`Submit`）: `source` が `Input` のときに示す論理的な入力。`button`（`null`）: 入力を合わせる `Button` か `Component`。あれば `source` と `input` より優先する。`tint`（`#FFFFFFFF`） |
+| `InputGuide` | `source`（`Input`）: `Input`、`Directions`、`Pointer`、`Scroll`。`input`（`Submit`）: `source` が `Input` のときに示す論理的な入力。`button`（`null`）: 入力を合わせる `Button` か `Prefab`。あれば `source` と `input` より優先する。`tint`（`#FFFFFFFF`） |
 | `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数。`input`（`null`）: 対応する論理的な入力。`Submit`、`Cancel`、方向は指定できない |
 | `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`） |
 | `CheckBox` | `checked`（`false`） |
@@ -341,8 +341,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `TextInput` | `inputType`（`Text`）: `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 で制限なし）、`multiline`（`false`）、`hint`、`value` |
 | `DropDown` | `options`（`[ { "id", "text" } ]`）、`selected`（`null`）、`visibleRows`（5） |
 | `ScrollArea` | `horizontal`（`false`）、`vertical`（`true`）、`contentSize`（必須）、`showScrollBar`（`true`） |
-| `ListView` | `itemComponent`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`fitItems`（`false`）: 項目の幅をリストに合わせる。`direction` が `Vertical` のときだけ使う。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
-| `Component` | `component`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
+| `ListView` | `itemPrefab`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`fitItems`（`false`）: 項目の幅をリストに合わせる。`direction` が `Vertical` のときだけ使う。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
+| `Prefab` | `prefab`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
 
 - `childAlign` は、`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`MiddleCenter`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight` とする。
 - 同じグループで `selected` を `true` にできる `TabButton` と `RadioButton` は、1 つだけとする。グループの範囲は、シーンの中とする。
@@ -378,7 +378,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	"name": "販売品",
 	"memo": "所持金が足りない項目は、暗くして選べなくする",
 	"rect": { "sizeDelta": [160, 120] },
-	"itemComponent": "ShopItem",
+	"itemPrefab": "ShopItem",
 	"spacing": [0, 2],
 	"data": { "key": "shop.goods", "valueType": "List" },
 	"sampleItems": [
@@ -543,11 +543,11 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 
 `stateDuration` は、状態が変わるときに、色、倍率、不透明度を変える時間とする。既定は 0 とする。
 
-## 9. 再利用する部品
+## 9. プレハブ
 
 ```json
 {
-	"type": "Component",
+	"type": "Prefab",
 	"formatVersion": 1,
 	"name": "販売品の項目",
 	"root": {
@@ -567,10 +567,10 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 }
 ```
 
-- `root` は、1 つの部品とする。`type` に `Component` は使えない。
+- `root` は、1 つの部品とする。`type` に `Prefab` は使えない。
 - `properties` は、公開する項目の名前をキーとし、対象の部品と、その項目の場所を書く。
 - `events` は、公開する操作の名前をキーとし、`{ "element", "event" }` を書く。置いた側の `interactions` の `event` に、この名前を使う。
-- 部品の中には、`interactions` を書けない。動作は、置いた側に書く。
+- プレハブの中には、`interactions` を書けない。動作は、置いた側に書く。
 
 ## 10. 素材
 

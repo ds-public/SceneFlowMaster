@@ -16,7 +16,7 @@ from scene_flow_master.cli import execute  # noqa: E402
 
 STATES = ("Normal", "Selected", "Focused", "Hover", "Pressed", "Disabled")
 PAGES = (("Label", "Image", "Panel", "Placeholder", "Button", "TabButton", "CheckBox", "RadioButton"),
-         ("Slider", "ProgressBar", "TextInput", "DropDown", "ScrollArea", "ListView", "Component"))
+         ("Slider", "ProgressBar", "TextInput", "DropDown", "ScrollArea", "ListView", "Prefab"))
 
 
 def run(*args):
@@ -83,12 +83,12 @@ def make(folder, size, unit, font, font_size):
             Label=words, Button=words, Placeholder=words, Image=dict(image="Picture", fit="Contain"), Panel={}, ProgressBar={},
             TabButton=words | dict(group=id, selected=False), CheckBox=words | dict(checked=False), Slider=dict(value=0.4),
             RadioButton=words | dict(group=id, value="a"), TextInput=dict(value="名前"),
-            DropDown=dict(options=[dict(id="A", text="ABC")], selected="A"), Component=dict(component="Item", overrides={"name": "項目"}),
+            DropDown=dict(options=[dict(id="A", text="ABC")], selected="A"), Prefab=dict(prefab="Item", overrides={"name": "項目"}),
             ScrollArea=dict(contentSize=[48 * unit, 40 * unit], children=[label(f"{id}_In", 4, 3, 40, 14, "中身")]),
-            ListView=dict(itemComponent="Item", sampleItems=[dict(values={"name": f"項{n}"}) for n in range(3)]))[kind]
+            ListView=dict(itemPrefab="Item", sampleItems=[dict(values={"name": f"項{n}"}) for n in range(3)]))[kind]
         if kind in ("Slider", "ProgressBar"):
             item["rect"] = rect(x, y + 4, 48, 10)
-        if kind in ("ListView", "Component"):
+        if kind in ("ListView", "Prefab"):
             del item["style"]  # 見た目は、中の部品が持つ
         chosen = dict(TabButton="selected", CheckBox="checked", RadioButton="selected").get(kind)
         if chosen and id.endswith("_Selected"):
@@ -102,7 +102,7 @@ def make(folder, size, unit, font, font_size):
             Normal=dict(image="Frame", tint="#FF6080B0", textColor="#FFFFFFFF", fillColor="#FF80E0FF"),
             Selected=dict(tint="#FF50C080"), Focused=dict(tint="#FFE0B040"), Hover=dict(textColor="#FFFFE040", tint="#FF90B0E8"),
             Pressed=dict(tint="#FF304060", scale=0.9), Disabled=dict(opacity=0.4, tint="#FF808080")))),
-        dict(op="CreateComponent", id="Item", values=dict(
+        dict(op="CreatePrefab", id="Item", values=dict(
             root=dict(id="Root", type="Button", style="Parts", rect=dict(sizeDelta=[48 * unit, 18 * unit]), text=dict(value="")),
             properties={"name": dict(element="Root", path="text.value", valueType="Text")}))]
     renders = []

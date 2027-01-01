@@ -245,7 +245,7 @@ COMMANDS = {
                       (argument("kind", "種別か、JSON の type", metavar="種別"),)),
     "info": Command("プロジェクトの設定、件数、照合値、指示書の新旧を示す", reads(lambda project, args, warnings: queries.info(project)), "",
                     (PROJECT,)),
-    "list": Command("シーン、再利用する部品、スタイル、素材などの一覧を示す",
+    "list": Command("シーン、プレハブ、スタイル、素材などの一覧を示す",
                     reads(lambda project, args, warnings: queries.listing(project, args.kind)), "[--kind 種別]",
                     (PROJECT, argument("--kind", "種別", choices=[kind for kind in queries.KINDS if kind != "project"], metavar="種別"))),
     "get": Command("定義を示す", reads(lambda project, args, warnings: queries.get(project, args.kind, args.id, args.element)),

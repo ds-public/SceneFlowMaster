@@ -20,10 +20,10 @@ SPOTS = {(low, high): name for name, (low, high, _) in composing.SPOTS.items()}
 
 
 class Artist(Hand):
-    """1 つのシーンか再利用する部品の画面を動かす。"""
+    """1 つのシーンかプレハブの画面を動かす。"""
 
-    def open(self, id, component=False):
-        self.sheet = self.window.open_component(id) if component else self.window.open_scene(id)
+    def open(self, id, prefab=False):
+        self.sheet = self.window.open_prefab(id) if prefab else self.window.open_scene(id)
         self.canvas = self.sheet.canvas
         return self.sheet
 
@@ -96,14 +96,18 @@ class Artist(Hand):
 
     # ---- 部品
 
+    def listed(self):
+        """「UI」の 2 つのタブに並ぶ、(種類, プレハブの ID か空)。"""
+        found = self.sheet.palette_list
+        return [tuple(palette.item(row).data(Qt.ItemDataRole.UserRole)) for palette in (found.basic, found.prefabs) for row in range(palette.count())]
+
     def element(self, id):
         return next(element for _, element in elements(self.sheet.document) if element["id"] == id)
 
     def add(self, item, parent=None):
         """部品を加え、内容を item に合わせる。"""
-        source = item.get("image") if item["type"] == "Image" else item.get("itemComponent") or item.get("component")
-        kinds = [self.sheet.palette_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(self.sheet.palette_list.count())]
-        assert item["type"] in kinds, PARTS[item["type"]]
+        source = item.get("image") if item["type"] == "Image" else item.get("itemPrefab") or item.get("prefab")
+        assert (item["type"], item.get("prefab", "")) in self.listed(), PARTS[item["type"]]
         spot, before = self.spot_in(parent), set(composing.names(self.sheet.document))
         self.drop(item["type"], spot or QPointF(self.canvas.width() / 2, self.canvas.height() / 2), source)
         made, = set(composing.names(self.sheet.document)) - before
@@ -241,14 +245,14 @@ class Artist(Hand):
             self.add(item)
         self.settings(data)
 
-    def component(self, id, data):
-        """再利用する部品を作り、項目と操作を公開する。"""
+    def prefab(self, id, data):
+        """プレハブを作り、項目と操作を公開する。"""
         self.window.tabs.setCurrentIndex(0)
         self.answers.append(lambda dialog: dialog.line.setText(id))
-        self.click(self.page, "部品を作る")
+        self.click(self.page, "プレハブを作る")
         self.sheet = self.window.tabs.currentWidget()
         self.canvas = self.sheet.canvas
-        assert (self.sheet.id, self.sheet.component) == (id, True)
+        assert (self.sheet.id, self.sheet.prefab) == (id, True)
         self.shape("Root", data["root"])
         for item in data["root"].get("children", ()):
             self.add(item, data["root"]["id"])

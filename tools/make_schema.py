@@ -163,7 +163,7 @@ ELEMENTS = dict(
     DropDown=(dict(options=default(array(obj(dict(id=ID, text=text()))), []), selected=default(nullable(ID), None),
                    visibleRows=default(number(1, kind="integer"), 5)), VALUE_CHANGED),
     ScrollArea=(dict(horizontal=OFF, vertical=ON, contentSize=vector(number(0)), showScrollBar=ON), None),
-    ListView=(dict(itemComponent=target("component"), direction=default(enum("Vertical", "Horizontal"), "Vertical"),
+    ListView=(dict(itemPrefab=target("prefab"), direction=default(enum("Vertical", "Horizontal"), "Vertical"),
                    columns=default(number(1, kind="integer"), 1), spacing=default(vector(), [0, 0]),
                    padding=default(EDGES, [0, 0, 0, 0]), showScrollBar=ON,
                    sizeMode=default(enum("Fixed", "Grow", "Shrink"), "Fixed"), fitItems=OFF,
@@ -172,7 +172,7 @@ ELEMENTS = dict(
                        values=default(table(dict(type=["string", "number", "boolean", "null"])), {}),
                        state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), [])),
               ("ItemFocused", "ItemSubmit")),
-    Component=(dict(component=target("component"), overrides=default(table(
+    Prefab=(dict(prefab=target("prefab"), overrides=default(table(
         dict(type=["string", "number", "boolean", "null"])), {})), ()),
 )
 CONTAINERS = ("Panel", "ScrollArea")
@@ -191,7 +191,7 @@ def elements(names, interactive):
             data=default(dict(DATA, type=["object", "null"]), None), tweens=default(ref("Tweens"), {}))
         if events is not None:
             if interactive:
-                event = ID if name == "Component" else enum(*events, "Focused")
+                event = ID if name == "Prefab" else enum(*events, "Focused")
                 parts["interactions"] = default(array(obj(dict(id=ID, event=event, memo=MEMO, actions=default(ref("Actions"), [])))), [])
             parts["navigation"] = default(obj({key: default(MOVE, "Auto") for key in ("up", "down", "left", "right")}), {})
             parts["focusable"] = ON
@@ -345,7 +345,7 @@ def assets():
             for name, parts in found.items()}
 
 
-ELEMENT_FIELD = dict(scene=optional(ID), component=optional(ID))
+ELEMENT_FIELD = dict(scene=optional(ID), prefab=optional(ID))
 ANY = dict(type="object")
 POSITION = dict(parent=optional(nullable(ID)), index=optional(number(0, kind="integer")))
 TO = dict(id=ID, to=ID)
@@ -377,8 +377,8 @@ OPERATIONS = dict(
     SetTrigger=dict(scene=ID, trigger=ANY),
     DeleteTrigger=dict(scene=ID, trigger=ID),
     ApplyTweenPreset=ELEMENT_FIELD | dict(id=ID, preset=ID),
-    CreateComponent=dict(id=ID, values=optional(ANY), fromElement=optional(obj(dict(scene=ID, element=ID)))),
-    SetComponent=VALUES, DuplicateComponent=TO, RenameComponent=TO, DeleteComponent=ONE,
+    CreatePrefab=dict(id=ID, values=optional(ANY), fromElement=optional(obj(dict(scene=ID, element=ID)))),
+    SetPrefab=VALUES, DuplicatePrefab=TO, RenamePrefab=TO, DeletePrefab=ONE,
     SetStyle=VALUES, DuplicateStyle=TO, RenameStyle=TO, DeleteStyle=ONE,
     SetTweenPreset=VALUES, RenameTweenPreset=TO, DeleteTweenPreset=ONE,
     SetAsset=VALUES, RenameAsset=TO, DeleteAsset=ONE,
@@ -451,13 +451,13 @@ def build():
     yield scene("Dialog", dict(
         backdrop=default(COLOR, "#80000000"), results=default(array(obj(dict(id=ID, name=NAME))), []),
         cancelResult=default(nullable(ID), None), closeOnBackdrop=OFF))
-    yield document("Component", COMMON | dict(
+    yield document("Prefab", COMMON | dict(
         root=ref("Element"),
         properties=default(table(obj(dict(element=target("element"), path=dict(
             type="string", pattern=f"^[A-Za-z]+(\\.[A-Za-z]+)*{END}"), valueType=enum(*VALUE_TYPES),
             format=default(text(200), "{value}")))), {}),
         events=default(table(obj(dict(element=target("element"), event=KEY))), {})),
-        elements([name for name in ALL if name != "Component"], False))
+        elements([name for name in ALL if name != "Prefab"], False))
     style = obj(ALIGNED | dict(states=default(STATES, {}), stateDuration=default(SECONDS, 0)))
     yield document("StyleList", dict(
         styles=default(table(style), {}), tweenPresets=default(table(obj(ALIGNED | dict(tweens=ref("Tweens")))), {})),
@@ -485,7 +485,7 @@ def build():
 
 # 指示書の文書と、元になる制作データの文書
 RUNTIME = dict(RuntimeProject="SceneFlowProject", RuntimeScreen="Screen", RuntimeLayout="Layout", RuntimeDialog="Dialog",
-               RuntimeComponent="Component", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
+               RuntimePrefab="Prefab", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
 # 指示書に含めない、制作用の項目
 LEFT_OUT = {"locked", "suppressedWarnings", "tweenPresets"}
 

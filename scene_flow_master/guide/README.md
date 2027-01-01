@@ -11,7 +11,7 @@ SceneFlowMaster が出力した、画面の UI デザイン、動き、遷移の
 | `Project.json` | 解像度、開始スクリーン（`startScreen`）、既定のフォント、フェード、共通の SE、カーソル、入力の割り当て、共通の入力ガイド、トーストと汎用ダイアログの見た目 |
 | `Flow.json` | どのシーンの、どのきっかけで、どこへ移るかの一覧。スクリーンごとの上書きを反映済み |
 | `Scenes/{Screens,Layouts,Dialogs}/{ID}.json` | シーンごとの、部品の配置、動作、動き。ファイル名がシーンの ID |
-| `Components/{ID}.json` | 再利用する部品 |
+| `Prefabs/{ID}.json` | プレハブ |
 | `Styles.json` | 状態ごとの見た目 |
 | `Assets.json`、`Assets/` | 使う素材の一覧と、ファイル |
 | `InputGuides/` | キーとボタンの図柄（6.4）。使わないプロジェクトには、ありません |
@@ -135,11 +135,11 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `DropDown` | 一覧から 1 つを選ぶ。`options` の `id` と `text`、`selected`、`visibleRows`（一度に見せる行の数） | `ValueChanged` |
 | `ScrollArea` | 広い内容の一部を見せる。`children` は `contentSize` の広さを親として配置し、部品の範囲で切り抜く。初めは内容の左上を見せる。`horizontal`、`vertical` は動かせる向き、`showScrollBar` | なし |
 | `ListView` | 同じ形の項目を並べる。第 10 章 | `ItemFocused`、`ItemSubmit` |
-| `Component` | 再利用する部品を置いたもの。`component` は `Components/` の ID。その `root` を、置いた部品の範囲の全体に広げて表示する。`root` の `rect` は、`pivot` のほかを使わない | 部品が `events` で公開した操作 |
+| `Prefab` | プレハブを置いたもの。`prefab` は `Prefabs/` の ID。その `root` を、置いた部品の範囲の全体に広げて表示する。`root` の `rect` は、`pivot` のほかを使わない | プレハブが `events` で公開した操作 |
 
 タブとラジオボタンの `group` の範囲は、シーンの中です。
 
-**再利用する部品（`Components/`）**
+**プレハブ（`Prefabs/`）**
 
 - `properties` は、置いた側から変えられる項目です。置いた側の `overrides` のキーがこの名前で、`element` の部品の `path` の値を、`format` の `{value}` に当てはめたものに置き換えます。
 - `events` は、置いた側が受け取れる操作です。置いた側の `interactions` の `event` がこの名前なら、中の `element` で `event` が起きたときに実行します。
@@ -316,7 +316,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 1. 文字の入力中か、プルダウンを開いている間は、まずそれを閉じます。
 2. 次に、操作を受け付けるシーンを、手前から順に調べます。1 つのシーンでは、`cancelElement` のボタン、`Input` のきっかけ、`cancelResult` の順に調べ、最初に見つかったものだけを使います。
 3. `cancelElement` のボタンは、ポインター操作では、カーソルを移さずに `Click` を直接実行します。コンソール操作では、カーソルがなければ移し、すでにあれば `Click` を実行します。ポインター操作からコンソール操作へ移ったこの入力では、すでにあっても実行しません。
-4. ボタンが無効なら、`disabled` の音だけを鳴らします。表示していなければ、指定がないものとします。`focusable` が `false` などでカーソルを移せなければ、直接実行します。再利用する部品を指定していれば、その中の最初の `Button` を使います。
+4. ボタンが無効なら、`disabled` の音だけを鳴らします。表示していなければ、指定がないものとします。`focusable` が `false` などでカーソルを移せなければ、直接実行します。プレハブを指定していれば、その中の最初の `Button` を使います。
 
 系統ごとの操作
 
@@ -377,7 +377,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - 範囲は、最も手前のダイアログの中です。ダイアログがなければ、スクリーンと、`focusable` が `true` のレイアウトの全体です。`blocksInput` が `true` のレイアウトがあれば、それより奥を除きます。
 - 部品の `navigation` の `up`、`down`、`left`、`right` に従います。`Auto` は次の計算、`None` は移動しない、部品の ID はその部品、`{ "scene", "element" }` は別のシーンの部品です。指定した先が、表示されていないか、無効か、範囲の外なら、`Auto` とします。
 - 選ぶものが 2 つ以上並ぶ所では、端で止めず、反対の端へ移します（部品、タブ、プルダウンの一覧、リストの項目）。`Slider` の値は、端で止めます。
-- リストの中の移動を先に行い、端では `edge`（第 10 章）に従います。外へ移るときの「今の部品」は、リストの全体です。開いたプルダウンでは、一覧の外へ移りません。外からリストに入ると、前にいた項目か、最初の項目に置きます。再利用する部品の中も、先に移動します。
+- リストの中の移動を先に行い、端では `edge`（第 10 章）に従います。外へ移るときの「今の部品」は、リストの全体です。開いたプルダウンでは、一覧の外へ移りません。外からリストに入ると、前にいた項目か、最初の項目に置きます。プレハブの中も、先に移動します。
 
 シーンの表示を始めるときの位置は、`focus.remember` が `true` で前の位置があればその位置、なければ `focus.initial`、それもなければ、上端が最も高い（同じなら左端が最も左の）部品です。前の位置は、アプリケーションの起動中、シーンごとに覚えます。スクリーンでは、一緒に表示するレイアウトの部品も含めますが、使う `focus` はスクリーンのものだけです。`OpenLayout` で開いたレイアウトには、`focus.initial` があるか、今の位置がないときだけ移します。閉じるレイアウトの中に位置があれば、開く前の位置に戻します。同じ `group` のものと入れ替えるときは、先に前のレイアウトを閉じて位置を戻し、その位置を「開く前の位置」とします。`blocksInput` が `true` のレイアウトは、`focus.initial` がなくても、開くと（スクリーンと同時に表示するときも）必ずその中へ移します。移せる部品がなければ、手前のレイアウトに置き、それもなければ、表示中はカーソルを隠し、閉じるときに元の位置へ戻します。それより奥に開いたレイアウトには、移しません。戻る先がなければ、スクリーンを開いたときと同じように決めます。位置のある部品が後から無効になっても、位置は残し、次の方向の入力で、上端が最も高い部品に移します。
 
@@ -405,7 +405,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - `Touch` では示しません。割り当てのない入力も示しません。
 - 図柄の名前は、マウスは `Mouse_Left` と `Mouse_Right`、キーは `Key_{キーの名前}`、ゲームパッドは `{種類}_{ボタンの名前}` です。種類は `Xbox`、`DualShock4`、`DualSense`、`Switch` です。
 - ゲームパッドの種類は、最後に使ったものに合わせます。判別できなければ `Xbox` とします。
-- `button` があれば、`source` と `input` の代わりに、同じシーンのその部品（再利用する部品なら、その中の最初の `Button`）の入力を示します。シーンの `cancelElement` なら `Cancel`、ほかは `Button` の `input` です。ボタンが無効なら、図柄も 0.4 倍の濃さにします。ボタンを表示していないか、入力がなければ、何も示しません。
+- `button` があれば、`source` と `input` の代わりに、同じシーンのその部品（プレハブなら、その中の最初の `Button`）の入力を示します。シーンの `cancelElement` なら `Cancel`、ほかは `Button` の `input` です。ボタンが無効なら、図柄も 0.4 倍の濃さにします。ボタンを表示していないか、入力がなければ、何も示しません。
 - 図柄は、部品の範囲に、縦横比を保って収まる最大の大きさで、中央に置きます。高さ 16 の図柄はドット絵なので、補間せず、整数倍で示します。範囲が 1 倍より小さいときだけ縮めます。
 
 **共通のガイド**（`Project.json` の `guideBar`）: `enabled` が `true` なら、すべてのシーンとトーストより手前に、今使える操作を、図柄と文の横の列で示します。スクリーンの切り替えでは、画面と一緒にフェードの色で覆います。
@@ -527,7 +527,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `format` | 表示の書式。`{value}` に値を入れる |
 | `memo` | 更新する時期や、条件 |
 
-**リスト**（`ListView`）: `itemComponent` をひな形として、項目の数だけ並べます。`direction` が `Vertical` なら縦に動かし、`columns` 列ごとに折り返します。`Horizontal` なら横に動かし、`columns` 行ごとに折り返します。`spacing` は間、`padding` は内側の余白です。項目の大きさは、ひな形の `root` の `sizeDelta` です。`fitItems` が `true` で、`direction` が `Vertical` なら、項目の幅だけを `(リストの幅 - padding の左右 - (columns - 1) × spacing の横) ÷ columns`（0 未満なら 0）に替え、中の部品を、その幅を親として配置し直します。リストの幅が変わるたびに計算します。`Horizontal` では `fitItems` を使いません。どちらでも、項目の内容に合わせてリストの幅を変えることはありません。`sampleItems` は見本で、`values` のキーはひな形の `properties` の名前、`state` は `Normal`、`Selected`、`Disabled` です。`Disabled` の項目は、カーソルを合わせられますが、決められません。どの項目を `Disabled` と `Selected` にするかは `memo` に従います。
+**リスト**（`ListView`）: `itemPrefab` をひな形として、項目の数だけ並べます。`direction` が `Vertical` なら縦に動かし、`columns` 列ごとに折り返します。`Horizontal` なら横に動かし、`columns` 行ごとに折り返します。`spacing` は間、`padding` は内側の余白です。項目の大きさは、ひな形の `root` の `sizeDelta` です。`fitItems` が `true` で、`direction` が `Vertical` なら、項目の幅だけを `(リストの幅 - padding の左右 - (columns - 1) × spacing の横) ÷ columns`（0 未満なら 0）に替え、中の部品を、その幅を親として配置し直します。リストの幅が変わるたびに計算します。`Horizontal` では `fitItems` を使いません。どちらでも、項目の内容に合わせてリストの幅を変えることはありません。`sampleItems` は見本で、`values` のキーはひな形の `properties` の名前、`state` は `Normal`、`Selected`、`Disabled` です。`Disabled` の項目は、カーソルを合わせられますが、決められません。どの項目を `Disabled` と `Selected` にするかは `memo` に従います。
 
 | `sizeMode` | リストの、動かす向きの大きさ |
 | --- | --- |

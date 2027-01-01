@@ -1,4 +1,4 @@
-"""何も選んでいないときの右側。シーンの設定と、再利用する部品の公開。複数を選んだときの欄も置く。"""
+"""何も選んでいないときの右側。シーンの設定と、プレハブの公開。複数を選んだときの欄も置く。"""
 
 import copy
 
@@ -139,10 +139,10 @@ class SettingPanel(QWidget):
         attach(self.form)
 
     def build_focus(self, document):
-        found = [(None, "最も上の部品"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in focusing.OPERABLE | {"Component"})]
+        found = [(None, "最も上の部品"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in focusing.OPERABLE | {"Prefab"})]
         self.add("initial", "最初のカーソル", Choice(found, None, lambda value: self.set("最初のカーソルを変える", focus=dict(initial=value)), "表示したときに、カーソルを置く部品です"),
                  lambda data: data["focus"]["initial"])
-        buttons = [(None, "なし"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in ("Button", "Component"))]
+        buttons = [(None, "なし"), *((element["id"], element["id"]) for _, element in elements(document) if element["type"] in ("Button", "Prefab"))]
         self.add("cancelElement", "キャンセルのボタン", Choice(buttons, None, lambda value: self.set("キャンセルのボタンを変える", cancelElement=value),
                  "キャンセルの入力と、マウスの右ボタンで使うボタンです。マウスではすぐに実行し、キーボードとゲームパッドでは、カーソルを移してから、もう一度の入力で実行します"),
                  lambda data: data["cancelElement"])
@@ -234,8 +234,8 @@ class SettingPanel(QWidget):
         return self.set("BGM を変える", bgm=dict(asset=song, mode="Play") if song else dict(asset=None, mode="Keep"))
 
 
-class ComponentPanel(QWidget):
-    """再利用する部品の設定と、公開する項目と操作。"""
+class PrefabPanel(QWidget):
+    """プレハブの設定と、公開する項目と操作。"""
 
     def __init__(self, desk):
         super().__init__(objectName="group")
@@ -249,9 +249,9 @@ class ComponentPanel(QWidget):
         self.form.add("memo", "説明", Memo("", lambda value: self.set("説明を変える", memo=value), "使う目的を、AI に伝えます"))
         self.form.add("locked", "", Check("ロックする", False, self.desk.lock_document, "ロックすると、画面からも AI からも、変更と削除ができなくなります"))
         column.addWidget(self.form)
-        column.addWidget(line(button("ID を変える", "ID を変え、使っている箇所もすべて直します", lambda: self.desk.rename_component(self.desk.document.id)),
-                              button("複製", "同じ内容の、新しい部品を作ります", lambda: self.desk.duplicate_component(self.desk.document.id)),
-                              button("削除", "この部品を削除します。使われていると、削除できません", lambda: self.desk.delete_component(self.desk.document.id))))
+        column.addWidget(line(button("ID を変える", "ID を変え、使っている箇所もすべて直します", lambda: self.desk.rename_prefab(self.desk.document.id)),
+                              button("複製", "同じ内容の、新しいプレハブを作ります", lambda: self.desk.duplicate_prefab(self.desk.document.id)),
+                              button("削除", "このプレハブを削除します。使われていると、削除できません", lambda: self.desk.delete_prefab(self.desk.document.id))))
         column.addWidget(head("公開する項目と操作"))
         column.addWidget(plain("置いた側から変えられる項目と、受け取れる操作です。公開していないものは、置いた側で変えられません。", objectName="weak"))
         self.list = QListWidget(toolTip="押すと、下で内容を変えられます")
@@ -272,8 +272,8 @@ class ComponentPanel(QWidget):
     def set(self, label, /, **values):
         return self.desk.apply([composing.set_document(self.desk.document, **values)], label)
 
-    def show_component(self, document):
-        self.title.setText(f"再利用する部品　{document.id}")
+    def show_prefab(self, document):
+        self.title.setText(f"プレハブ　{document.id}")
         self.form.load({name: document.data[name] for name in ("name", "memo", "locked")})
         self.list.blockSignals(True)
         self.list.clear()
@@ -298,13 +298,13 @@ class ComponentPanel(QWidget):
             for path, kind in composing.paths_of(model, element):
                 entry = menu.addAction(f"項目　{path}")
                 entry.setEnabled((element["id"], path) not in taken)
-                entry.setToolTip("この部品を置いた側から、値を変えられるようにします" if entry.isEnabled() else "すでに公開しています")
+                entry.setToolTip("このプレハブを置いた側から、値を変えられるようにします" if entry.isEnabled() else "すでに公開しています")
                 entry.triggered.connect(lambda _, element=element["id"], path=path, kind=kind: self.publish("properties", element, path, kind))
             for event in composing.events_of(model, element):
                 if event != "Focused":
                     entry = menu.addAction(f"操作　{graph.EVENTS.get(event, event)}")
                     entry.setEnabled((element["id"], event) not in taken)
-                    entry.setToolTip("この部品を置いた側で、動作を決められるようにします" if entry.isEnabled() else "すでに公開しています")
+                    entry.setToolTip("このプレハブを置いた側で、動作を決められるようにします" if entry.isEnabled() else "すでに公開しています")
                     entry.triggered.connect(lambda _, element=element["id"], event=event: self.publish("events", element, event))
             attach(menu)
 

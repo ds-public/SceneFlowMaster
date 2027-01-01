@@ -153,7 +153,7 @@ def test_anchor_keeps_place(session, across, down):
 
 def test_every_kind_can_be_added(session):
     project = session.project
-    sources = dict(Image="Frame", ListView="ShopItem", Component="ShopItem")
+    sources = dict(Image="Frame", ListView="ShopItem", Prefab="ShopItem")
     for where in ("Title", "Confirm"):
         for kind in composing.kinds(project.model, scene(session, where)):
             found = composing.new_element(session.project, scene(session, where), kind, sources.get(kind))
@@ -189,12 +189,12 @@ def test_paste_and_duplicate(session):
     assert actions and actions[0]["id"] != "Start_Click"
 
 
-def test_paste_into_component_drops_actions(session):
+def test_paste_into_prefab_drops_actions(session):
     items = composing.copied(session.project, scene(session), ["Start"])
-    component = session.project.model.components["ShopItem"]
-    made, ids = composing.pasted(session.project, component, items, "Root")
+    prefab = session.project.model.prefabs["ShopItem"]
+    made, ids = composing.pasted(session.project, prefab, items, "Root")
     session.edit(made, "")
-    assert ids[0] in composing.names(session.project.model.components["ShopItem"])
+    assert ids[0] in composing.names(session.project.model.prefabs["ShopItem"])
 
 
 def test_delete_clears_references_first(session):
@@ -239,9 +239,9 @@ def test_tweens_and_presets(session):
 
 
 def test_rename_published(session):
-    add(session, dict(id="Goods", type="ListView", rect=dict(sizeDelta=[40, 40]), itemComponent="ShopItem", sampleItems=[dict(values=dict(name="剣"))]))
+    add(session, dict(id="Goods", type="ListView", rect=dict(sizeDelta=[40, 40]), itemPrefab="ShopItem", sampleItems=[dict(values=dict(name="剣"))]))
     for group, name, to in (("properties", "name", "title"), ("events", "Buy", "Got")):
-        session.edit(composing.rename_published(session.project, session.project.model.components["ShopItem"], group, name, to), "")
+        session.edit(composing.rename_published(session.project, session.project.model.prefabs["ShopItem"], group, name, to), "")
     assert element(session, "Item", "Shop")["overrides"] == {"title": "銅の剣"} and element(session, "Item", "Shop")["interactions"][0]["event"] == "Got"
     assert element(session, "Goods")["sampleItems"][0]["values"] == {"title": "剣"}
 
@@ -262,7 +262,7 @@ def test_same_picture_as_render(name):
             assert Easel(project, document, area=big, layouts=shown).image().tobytes() == rendering.Scenery(project, id, size=big).image().tobytes(), id
 
 
-def test_component_easel_has_size_of_root():
+def test_prefab_easel_has_size_of_root():
     project = saving.load(SAMPLES / "ForestShop")
-    easel = Easel(project, project.model.components["ShopItem"])
+    easel = Easel(project, project.model.prefabs["ShopItem"])
     assert easel.area == (192, 24) and easel.image().size == (192, 24) and len(list(easel.stage.walk())) == 4

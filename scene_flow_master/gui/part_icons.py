@@ -104,7 +104,7 @@ def _list(p):
         _fill(p, 6, y + 0.4, 8, 1.6)
 
 
-def _component(p):
+def _prefab(p):
     # 立方体
     _shape(p, (8, 1.5), (14, 4.7), (14, 11.3), (8, 14.5), (2, 11.3), (2, 4.7))
     p.drawPolyline(QPolygonF([QPointF(2, 4.7), QPointF(8, 8), QPointF(14, 4.7)]))
@@ -119,7 +119,7 @@ def _guide(p):
 
 
 DRAW = dict(InputGuide=_guide, Panel=_panel, Label=_label, Image=_image, Placeholder=_placeholder, Button=_button, TabButton=_tab, CheckBox=_check, RadioButton=_radio, Slider=_slider,
-            ProgressBar=_progress, TextInput=_input, DropDown=_drop_down, ScrollArea=_scroll, ListView=_list, Component=_component)
+            ProgressBar=_progress, TextInput=_input, DropDown=_drop_down, ScrollArea=_scroll, ListView=_list, Prefab=_prefab)
 
 
 def part_icon(kind):

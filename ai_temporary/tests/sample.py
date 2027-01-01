@@ -41,8 +41,8 @@ FILES = {
         "Main": dict(kind="Font", path="Assets/Fonts/Main.ttf", render="Bitmap", baseSize=12),
         "Frame": dict(kind="Image", path="Assets/Images/Frame.png", border=[2, 2, 2, 2]),
         "Decide": dict(kind="Se", path="Assets/Se/Decide.wav")}),
-    "Components/ShopItem.json": dict(
-        type="Component", formatVersion=1,
+    "Prefabs/ShopItem.json": dict(
+        type="Prefab", formatVersion=1,
         root=dict(id="Root", type="Panel", rect=RECT, children=[
             dict(id="Name", type="Label", rect=RECT), dict(id="Buy", type="Button", rect=RECT)]),
         properties={"name": dict(element="Name", path="text.value", valueType="Text")},
@@ -60,13 +60,13 @@ FILES = {
         type="Screen", formatVersion=1, layouts=[dict(layout="Footer", initial=True), dict(layout="Goods")],
         elements=[
             dict(id="Tab", type="TabButton", rect=at(-60, 0), group="Tabs", layout="Goods"),
-            dict(id="Item", type="Component", component="ShopItem", rect=RECT, overrides={"name": "銅の剣"},
+            dict(id="Item", type="Prefab", prefab="ShopItem", rect=RECT, overrides={"name": "銅の剣"},
                  interactions=[dict(id="Item_Buy", event="Buy", actions=[dialog("Confirm")])])]),
     "Scenes/Layouts/Footer.json": dict(
         type="Layout", formatVersion=1, elements=[button("Back", [dict(action="GoBack")], at(0, -60))]),
     "Scenes/Layouts/Goods.json": dict(
         type="Layout", formatVersion=1, elements=[
-            dict(id="List", type="ListView", itemComponent="ShopItem", rect=at(0, 60), sampleItems=[dict(values={"name": "鋼の剣"})]),
+            dict(id="List", type="ListView", itemPrefab="ShopItem", rect=at(0, 60), sampleItems=[dict(values={"name": "鋼の剣"})]),
             button("Close", [dict(action="CloseLayout")], at(60, 60))]),
     "Scenes/Dialogs/Confirm.json": dict(
         type="Dialog", formatVersion=1, results=[dict(id="Yes"), dict(id="No")], cancelResult="No",

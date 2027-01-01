@@ -9,7 +9,7 @@ from scene_flow_master.cli import execute
 
 TITLE, SHOP = "Scenes/Screens/Title.json", "Scenes/Screens/Shop.json"
 FOOTER, GOODS, CONFIRM = "Scenes/Layouts/Footer.json", "Scenes/Layouts/Goods.json", "Scenes/Dialogs/Confirm.json"
-ITEM, GAME = "Components/ShopItem.json", "Game.sfm.json"
+ITEM, GAME = "Prefabs/ShopItem.json", "Game.sfm.json"
 
 
 def run(root, *argv):
@@ -116,7 +116,7 @@ ERRORS = {
     "スクリーンで省いた相手": (actions(TITLE, dict(action="CloseLayout")), "INVALID_VALUE", dict(element="New", path="interactions[0].actions[0]")),
     "子を持てない部品": (add(TITLE, id="A", type="Label", children=[]), "INVALID_VALUE", dict(element="A")),
     "部品の中の動作": (edit(ITEM, lambda d: d["root"]["children"][1].update(interactions=[])), "INVALID_VALUE", dict(file=ITEM, element="Buy")),
-    "部品の入れ子": (edit(ITEM, lambda d: d.update(root=dict(id="R", type="Component", component="X", rect=RECT))),
+    "部品の入れ子": (edit(ITEM, lambda d: d.update(root=dict(id="R", type="Prefab", prefab="X", rect=RECT))),
                "INVALID_VALUE", dict(file=ITEM, element="R", path="type")),
     "アンカーの逆転": (rect(anchorMin=[1, 0], anchorMax=[0, 1]), "INVALID_VALUE", dict(element="Menu", path="rect")),
     "固定での最小": (edit(GAME, lambda d: d["resolution"].update(minSize=[10, 10])), "INVALID_VALUE", dict(file=GAME, path="resolution.minSize")),
@@ -221,13 +221,13 @@ def test_queries(tmp_path):
     build(tmp_path)
     info = run(tmp_path, "info")["data"]
     assert info["name"] == "試験" and info["startScreen"] == "Title"
-    assert info["counts"] == dict(screen=2, layout=2, dialog=1, component=1, style=1, asset=3, input=11) | {"tween-preset": 1}
+    assert info["counts"] == dict(screen=2, layout=2, dialog=1, prefab=1, style=1, asset=3, input=11) | {"tween-preset": 1}
     assert [item["id"] for item in run(tmp_path, "list", "--kind", "screen")["data"]["items"]] == ["Title", "Shop"]
     assert len(run(tmp_path, "list")["data"]["items"]) == sum(info["counts"].values())
     title = run(tmp_path, "get", "screen", "Title")["data"]
     assert title["elements"][0]["children"][0] == run(tmp_path, "get", "screen", "Title", "--element", "Start")["data"]
     assert run(tmp_path, "get", "project")["data"]["name"] == "試験"
-    for kind, id in (("style", "Basic"), ("asset", "Frame"), ("tween-preset", "Fade"), ("input", "Submit"), ("component", "ShopItem")):
+    for kind, id in (("style", "Basic"), ("asset", "Frame"), ("tween-preset", "Fade"), ("input", "Submit"), ("prefab", "ShopItem")):
         assert run(tmp_path, "get", kind, id)["exitCode"] == 0
     for argv, code in ((("get", "screen"), 2), (("get", "layout", "Title"), 3), (("get", "screen", "Title", "--element", "X"), 3),
                        (("get", "bogus", "X"), 2), (("flow", "--from", "X"), 3), (("refs", "style", "X"), 3), (("validate", "X"), 3)):
@@ -244,7 +244,7 @@ def test_refs(tmp_path):
     assert places("layout", "Footer") == [("Shop", None, "layouts[0].layout"), ("Title", None, "layouts[0].layout")]
     assert places("asset", "Frame") == [("Styles.json", None, "styles.Basic.states.Normal.image")]
     assert places("asset", "Decide") == [(GAME, None, "se.submit"), ("Title", "Start", "interactions[0].actions[0].asset")]
-    assert places("component", "ShopItem") == [("Shop", "Item", "component"), ("Goods", "List", "itemComponent")]
+    assert places("prefab", "ShopItem") == [("Shop", "Item", "prefab"), ("Goods", "List", "itemPrefab")]
     assert places("screen", "Title") == [(GAME, None, "startScreen")]
 
 

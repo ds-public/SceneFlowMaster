@@ -25,7 +25,7 @@ class Spot:
 
 
 def holder(node):
-    """再利用する部品の中の部品を、シーンに置いたもの。直接置いた部品なら、それ自身。"""
+    """プレハブの中の部品を、シーンに置いたもの。直接置いた部品なら、それ自身。"""
     while not node.direct:
         node = node.parent
     return node
@@ -68,7 +68,7 @@ def first(found):
 
 
 def named(found, scene, name):
-    """部品の ID で指定した場所。再利用する部品なら、その中の最初のもの。"""
+    """部品の ID で指定した場所。プレハブなら、その中の最初のもの。"""
     return next((spot for spot in found if spot.scene == scene and (spot.key == name or spot.key.startswith(f"{name}/"))), None)
 
 
@@ -107,7 +107,7 @@ def move(found, now, direction, wrap=False):
     way, outer = now.node.element["navigation"][direction.lower()], holder(now.node)
     prefix = now.key.rpartition("/")[0]
     if way == "Auto" and outer is not now.node:
-        # 再利用する部品の中に移動先があれば、それを使う。端では、置いた側の指定に従う
+        # プレハブの中に移動先があれば、それを使う。端では、置いた側の指定に従う
         inside = auto([spot for spot in found if spot.scene == now.scene and spot.key.startswith(prefix + "/")], now, direction)
         if inside:
             return inside

@@ -45,8 +45,8 @@ def plain(data, arranged=False):
 def test_same_sample(name, qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(window_module, "PreviewWindow", lambda parent: preview.PreviewWindow(parent, audio=Silent, clock=Clock(), pad=Pad()))
     root = flow_samples.empty(name, tmp_path / name)
-    components = {path.stem: json.loads(path.read_bytes()) for path in sorted((SAMPLES / name / "Components").glob("*.json"))}
-    shutil.rmtree(root / "Components")
+    prefabs = {path.stem: json.loads(path.read_bytes()) for path in sorted((SAMPLES / name / "Prefabs").glob("*.json"))}
+    shutil.rmtree(root / "Prefabs")
     wanted = {path: data | dict(id=Path(path).stem) for path, data in flow_samples.scenes(SAMPLES / name).items()}
     window = Window()
     qtbot.addWidget(window)
@@ -56,8 +56,8 @@ def test_same_sample(name, qtbot, tmp_path, monkeypatch):
     window.open_project(root)
     window.flow.painter.stop()
     hand = Artist(window, monkeypatch)
-    for id, data in components.items():
-        hand.component(id, data)
+    for id, data in prefabs.items():
+        hand.prefab(id, data)
     window.tabs.setCurrentIndex(0)
     for data in wanted.values():
         hand.scene(data["type"], data["id"], data.get("name", ""))
@@ -72,6 +72,6 @@ def test_same_sample(name, qtbot, tmp_path, monkeypatch):
     if window.flow.inspector.scene_panel.first_button.isEnabled():
         hand.click(window.flow.inspector.scene_panel, "開始スクリーンに設定する")
     assert window.save()
-    paths = [*wanted, *(f"Components/{id}.json" for id in components), f"{name}.sfm.json"]
+    paths = [*wanted, *(f"Prefabs/{id}.json" for id in prefabs), f"{name}.sfm.json"]
     gaps = [gap for path in paths for gap in differences(plain(json.loads((root / path).read_bytes())), plain(json.loads((SAMPLES / name / path).read_bytes())), path)]
     assert not gaps, "\n".join(gaps)

@@ -129,13 +129,13 @@ class Hand:
         boxes = [item.mapRectToScene(item.frame()) for item in self.view.node_items.values()]
         return any(a.intersects(b) for index, a in enumerate(boxes) for b in boxes[:index])
 
-    def part(self, scene, kind, id, component=None):
+    def part(self, scene, kind, id, prefab=None):
         def answer(dialog):
             dialog.kinds.setCurrentIndex(dialog.kinds.findData(kind))
             dialog.line.setText(id)
-            if component:
+            if prefab:
                 dialog.check()
-                dialog.item.setCurrentText(component)
+                dialog.item.setCurrentText(prefab)
         self.answers.append(answer)
         self.page.select(scene)
         self.click(self.page.inspector.scene_panel, "部品を追加")

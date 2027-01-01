@@ -71,7 +71,7 @@
 					"memo": "期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする",
 					"rect": { "anchorMin": [0, 0], "anchorMax": [1, 1], "pivot": [0.5, 1], "position": [0, -16], "sizeDelta": [-32, -32] },
 					"styleOverrides": { "Normal": { "fillColor": "#FF9AA8BC" } },
-					"itemComponent": "TaskItem",
+					"itemPrefab": "TaskItem",
 					"spacing": [0, 8],
 					"sizeMode": "Shrink",
 					"fitItems": true,

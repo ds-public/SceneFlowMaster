@@ -22,7 +22,7 @@ SMALLEST = 1.0
 
 def key_of(document):
     """操作の対象を示す項目。"""
-    return dict(component=document.id) if document.kind == "Component" else dict(scene=document.id)
+    return dict(prefab=document.id) if document.kind == "Prefab" else dict(scene=document.id)
 
 
 def set_element(document, id, **values):
@@ -30,7 +30,7 @@ def set_element(document, id, **values):
 
 
 def set_document(document, **values):
-    return dict(op="SetComponent" if document.kind == "Component" else "SetScene", id=document.id, values=values)
+    return dict(op="SetPrefab" if document.kind == "Prefab" else "SetScene", id=document.id, values=values)
 
 
 def saved_element(project, document, id):
@@ -58,7 +58,7 @@ def replaced(document, rects):
             if any(new is not old for new, old in zip(children, element["children"])):
                 result = result | dict(children=children)
         return result
-    if document.kind == "Component":
+    if document.kind == "Prefab":
         data = document.data | dict(root=changed(document.data["root"]))
     else:
         data = document.data | dict(elements=[changed(item) for item in document.data["elements"]])
@@ -85,7 +85,7 @@ def locked(stage, node=None):
 
 
 def is_root(stage, node):
-    return stage.document.kind == "Component" and node.parent is None
+    return stage.document.kind == "Prefab" and node.parent is None
 
 
 def movable(stage, node):
@@ -279,7 +279,7 @@ def holder_at(stage, point, hidden=()):
     for node in stage.walk():
         if node.direct and node.element["type"] in HOLDERS and node.element["visible"] and contains(node, point) and not locked(stage, node) and not veiled(node, hidden):
             found = node
-    return found or (stage.nodes[0] if stage.document.kind == "Component" and stage.nodes[0].element["type"] in HOLDERS else None)
+    return found or (stage.nodes[0] if stage.document.kind == "Prefab" and stage.nodes[0].element["type"] in HOLDERS else None)
 
 
 def contains(node, point):
@@ -300,24 +300,24 @@ def names(document):
 
 SHARES = dict(Panel=(0.4, 0.4), Label=(0.25, 0.08), Image=(0.15, 0.25), Placeholder=(0.3, 0.3), InputGuide=(0.06, 0.07), Button=(0.2, 0.08), TabButton=(0.2, 0.08),
               CheckBox=(0.2, 0.08), RadioButton=(0.2, 0.08), Slider=(0.25, 0.06), ProgressBar=(0.25, 0.04), TextInput=(0.25, 0.08),
-              DropDown=(0.2, 0.08), ScrollArea=(0.4, 0.4), ListView=(0.4, 0.4), Component=(0.3, 0.1))
+              DropDown=(0.2, 0.08), ScrollArea=(0.4, 0.4), ListView=(0.4, 0.4), Prefab=(0.3, 0.1))
 WORDS = dict(Label="文字", Button="ボタン", TabButton="タブ", CheckBox="項目", RadioButton="項目")
 
 
 def new_size(model, kind, source=None, grid=1):
-    """加えるときの大きさ。画像は元の大きさ、再利用する部品は根の部品の大きさとする。グリッドに揃える。"""
+    """加えるときの大きさ。画像は元の大きさ、プレハブは根の部品の大きさとする。グリッドに揃える。"""
     area = model.project.data["resolution"]["size"]
-    if kind == "Component" and source in model.components:
-        return [exact(float(value)) for value in model.components[source].data["root"]["rect"]["sizeDelta"]]
+    if kind == "Prefab" and source in model.prefabs:
+        return [exact(float(value)) for value in model.prefabs[source].data["root"]["rect"]["sizeDelta"]]
     edge = grid if grid > 1 else 4
     return [exact(float(max(edge, round(length * share / edge) * edge))) for length, share in zip(area, SHARES[kind])]
 
 
 def new_element(project, document, kind, source=None, size=None, grid=1):
-    """加える部品の、最初の内容。source は、画像の素材か、再利用する部品の ID。"""
+    """加える部品の、最初の内容。source は、画像の素材か、プレハブの ID。"""
     model = project.model
     used = {name.casefold() for name in names(document)}
-    base, number = source if kind in ("Image", "Component") and source else kind, 1
+    base, number = source if kind in ("Image", "Prefab") and source else kind, 1
     while f"{base[:60]}{number}".casefold() in used:
         number += 1
     id = f"{base[:60]}{number}"
@@ -331,10 +331,10 @@ def new_element(project, document, kind, source=None, size=None, grid=1):
         element["value"] = id
     if kind == "ScrollArea":
         element["contentSize"] = [size[0], exact(float(size[1]) * 2)]
-    if kind in ("Image", "ListView", "Component"):
+    if kind in ("Image", "ListView", "Prefab"):
         if source is None:
-            raise Problem("INVALID_VALUE", "画像の素材がありません。" if kind == "Image" else "再利用する部品がありません。")
-        element[dict(Image="image", ListView="itemComponent", Component="component")[kind]] = source
+            raise Problem("INVALID_VALUE", "画像の素材がありません。" if kind == "Image" else "プレハブがありません。")
+        element[dict(Image="image", ListView="itemPrefab", Prefab="prefab")[kind]] = source
     return element
 
 
@@ -392,11 +392,11 @@ def pasted(project, document, items, parent=None, index=None, shift=(0, 0)):
     # まとめて付け直し、互いの参照を保つ
     whole = dict(id="_", type="Panel", children=items)
     edit = Edit(project, fixed=True)
-    target = (edit.model.components if document.kind == "Component" else edit.model.scenes)[document.id]
+    target = (edit.model.prefabs if document.kind == "Prefab" else edit.model.scenes)[document.id]
     edit.rename_inside(whole, target)
     known = {name for item in items for name in [part["id"] for part in walk(item)]} | set(names(document))
     for item in walk(whole):
-        if document.kind == "Component":
+        if document.kind == "Prefab":
             item.pop("interactions", None)
         for side, move in list(item.get("navigation", {}).items()):
             # 写した先にない移動先は、自動に戻す
@@ -453,7 +453,7 @@ def delete(document, ids):
         back = {side: None for side, move in element.get("navigation", {}).items() if isinstance(move, str) and move in gone}
         if back and element["id"] not in gone:
             result.append(set_element(document, element["id"], navigation=back))
-    if document.kind == "Component":
+    if document.kind == "Prefab":
         for group in ("properties", "events"):
             lost = {name: None for name, item in document.data[group].items() if item["element"] in gone}
             if lost:
@@ -488,7 +488,7 @@ def can_hold(document, ids, parent):
     """自分の子孫の中へは、動かせない。"""
     paths = {element["id"]: path for path, element in elements(document)}
     if parent is None:
-        return document.kind != "Component"
+        return document.kind != "Prefab"
     return not any(paths[parent][:len(paths[id])] == paths[id] for id in ids)
 
 
@@ -506,7 +506,7 @@ def select_one(document, id, on):
     return [*result, set_element(document, id, selected=on)]
 
 
-# ---- 再利用する部品
+# ---- プレハブ
 
 
 def paths_of(model, element):
@@ -579,24 +579,24 @@ def set_navigation(document, id, side, target, scene=None):
     return [set_element(document, id, navigation={side: None if value == "Auto" else value})]
 
 
-def rename_published(project, component, group, name, to):
+def rename_published(project, prefab, group, name, to):
     """公開する名前を変える操作。置いた側の値、リストの見本、受け取る操作も直す。"""
     # 並びの順を保つため、後ろのものも置き直す
-    table = component.data[group]
+    table = prefab.data[group]
     order = list(table)
     later = order[order.index(name):]
-    result = [set_document(component, **{group: {key: None for key in later}}),
-              set_document(component, **{group: {to if key == name else key: table[key] for key in later}})]
+    result = [set_document(prefab, **{group: {key: None for key in later}}),
+              set_document(prefab, **{group: {to if key == name else key: table[key] for key in later}})]
     for document in project.model.scenes.values():
         for _, element in elements(document):
-            if component.id not in (element.get("component"), element.get("itemComponent")):
+            if prefab.id not in (element.get("prefab"), element.get("itemPrefab")):
                 continue
             values = {}
             if group == "properties" and name in element.get("overrides", {}):
                 values["overrides"] = {name: None, to: element["overrides"][name]}
             if group == "properties" and any(name in item["values"] for item in element.get("sampleItems", ())):
                 values["sampleItems"] = [item | dict(values={to if key == name else key: value for key, value in item["values"].items()}) for item in element["sampleItems"]]
-            if group == "events" and element["type"] == "Component" and any(item["event"] == name for item in element["interactions"]):
+            if group == "events" and element["type"] == "Prefab" and any(item["event"] == name for item in element["interactions"]):
                 saved = saved_element(project, document, element["id"])["interactions"]
                 values["interactions"] = [item | dict(event=to) if item["event"] == name else item for item in saved]
             if values:

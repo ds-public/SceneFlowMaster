@@ -57,7 +57,7 @@ def make(hand, wanted, create=True):
         if data.get("results"):
             hand.results(data["id"], data["results"], data["cancelResult"])
         for item in parts(data.get("elements", ())):
-            hand.part(data["id"], item["type"], item["id"], item.get("itemComponent"))
+            hand.part(data["id"], item["type"], item["id"], item.get("itemPrefab"))
         if data.get("layouts"):
             hand.layouts(data["id"], data["layouts"])
     hand.click(hand.page, "並べ直す")

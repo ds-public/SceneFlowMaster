@@ -64,7 +64,7 @@ def _points(model):
         for start in document.data.get("triggers", ()):
             if start["event"] == "RuntimeEvent":
                 events.append((start["name"], document.id, start["memo"]))
-    for document in (*sorted(model.scenes.values(), key=lambda item: item.id), *sorted(model.components.values(), key=lambda item: item.id)):
+    for document in (*sorted(model.scenes.values(), key=lambda item: item.id), *sorted(model.prefabs.values(), key=lambda item: item.id)):
         for _, element in elements(document):
             if data := element["data"]:
                 shown.append((data["key"], data["valueType"], f"{document.id} / {element['id']}", data["memo"]))

@@ -283,7 +283,7 @@ class SceneCanvas(QWidget):
 
     def edges(self):
         """広さを変えられるときの、仮想画面の端のつまみ。"""
-        if self.document is None or self.document.kind == "Component" or self.easel.model.project.data["resolution"]["mode"] != "Variable":
+        if self.document is None or self.document.kind == "Prefab" or self.easel.model.project.data["resolution"]["mode"] != "Variable":
             return []
         frame = self.frame()
         return [((1, 0), QPointF(frame.right() + 10, frame.center().y())), ((0, 1), QPointF(frame.center().x(), frame.bottom() + 10)),
@@ -460,7 +460,7 @@ class SceneCanvas(QWidget):
         kept = self.easel
         self.redraw(composing.replaced(self.document, rects))
         self.preview, self.easel = self.easel, kept
-        if self.document.kind == "Component":
+        if self.document.kind == "Prefab":
             # 根の大きさが変わると、広さも変わる
             self.easel.area = self.preview.area
 
@@ -586,7 +586,7 @@ class SceneCanvas(QWidget):
         """動かせない理由。"""
         if composing.locked(self.easel.stage, node):
             return f"{node.key} は、ロックしているため動かせません"
-        return f"{node.key} の位置は、親が自動で整列しています" if node.arranged else "再利用する部品の根は、動かせません"
+        return f"{node.key} の位置は、親が自動で整列しています" if node.arranged else "プレハブの根は、動かせません"
 
     # ---- 一覧からのドラッグ
 

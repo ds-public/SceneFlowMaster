@@ -222,7 +222,7 @@ def make_game(place, folder):
             Hover=dict(borderColor=WHITE), Focused=dict(borderColor="#FFFFE060", fillColor="#FFFFE060")))),
         dict(op="SetStyle", id="Check", values=dict(name="選ぶ部品", states=dict(
             Normal=dict(textColor=WHITE, fillColor="#FF9AD0A8"), Hover=dict(textColor="#FFFFF4C8"), Focused=dict(textColor="#FFFFE060", fillColor="#FFFFE060")))),
-        dict(op="CreateComponent", id="ShopItem", values=dict(
+        dict(op="CreatePrefab", id="ShopItem", values=dict(
             name="販売品の項目",
             root=dict(
                 id="Root", type="Panel", style="Row", rect=dict(sizeDelta=[192, 24]), children=[
@@ -280,7 +280,7 @@ def make_game(place, folder):
                   data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))],
              tweens=dict(enter=[tween("position", [0, 40], 0.2), tween("opacity", 0, 0.2, ease="Linear")])),
         dict(id="GoodsBack", type="Panel", style="Window", rect=rect(8, 48, 208, 136), children=[
-            dict(id="Goods", type="ListView", name="販売品", itemComponent="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"), edge="Loop",
+            dict(id="Goods", type="ListView", name="販売品", itemPrefab="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"), edge="Loop",
                  memo="所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
                  styleOverrides=dict(Normal=dict(fillColor="#FF9AD0A8")),
                  sampleItems=[dict(values=dict(icon="Potion", name="傷薬", price=50)), dict(values=dict(icon="Sword", name="銅の剣", price=300)),
@@ -378,7 +378,7 @@ def make_tool(place, folder):
         dict(op="SetStyle", id="Line", values=dict(name="一覧の行", states=dict(
             Normal=dict(background="#FFF7F9FC", cornerRadius=8), Hover=dict(background="#FFE6EEFC"), Selected=dict(background="#FFD8E5FD"),
             Focused=dict(borderColor=accent, borderWidth=2), Disabled=dict(opacity=0.5)))),
-        dict(op="CreateComponent", id="TaskItem", values=dict(name="作業の 1 行", root=dict(
+        dict(op="CreatePrefab", id="TaskItem", values=dict(name="作業の 1 行", root=dict(
             id="Root", type="Panel", style="Line", rect=dict(sizeDelta=[640, 56]), children=[
                 label("Name", across(0, 56, 20, 240), "作業", styleOverrides=color(text), overflow="Ellipsis"),
                 label("Limit", corner(-20, 0, 200, 56, [1, 1]), "期限", align="Right", styleOverrides=color(quiet))]), properties={
@@ -427,7 +427,7 @@ def make_tool(place, folder):
         "TaskList", label("Heading", across(24, 48, 264, 400), "作業", size=28, styleOverrides=color(text)),
         button("New", corner(-24, -24, 160, 48, [1, 1]), "＋ 新しい作業", [edit("入力した内容で、新しい作業を作る")], "Primary"),
         body | dict(children=[
-            dict(id="Tasks", type="ListView", name="作業の一覧", itemComponent="TaskItem", spacing=[0, 8],
+            dict(id="Tasks", type="ListView", name="作業の一覧", itemPrefab="TaskItem", spacing=[0, 8],
                  rect=inside(16, 16, 16, 16) | dict(pivot=[0.5, 1], position=[0, -16]),
                  memo="期限の近い順に並べる。終わった作業は Disabled とし、最後に置く。最後に開いた作業を Selected とする", sizeMode="Shrink", fitItems=True, data=info("tasks", "List"),
                  styleOverrides=dict(Normal=dict(fillColor="#FF9AA8BC")),

@@ -1,4 +1,4 @@
-"""シーン編集の表示。編集するものと、背後と手前のシーンを、描く順に組み立てる。再利用する部品も扱う。"""
+"""シーン編集の表示。編集するものと、背後と手前のシーンを、描く順に組み立てる。プレハブも扱う。"""
 
 import math
 
@@ -21,7 +21,7 @@ class Easel:
         self.model, self.painter, self.document = project.model, images.painter(project), document
         self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
         self.only, self.device = only, device
-        if document.kind == "Component":
+        if document.kind == "Prefab":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
             self.area = tuple(max(1, math.ceil(value - 1e-6)) for value in size)
@@ -32,7 +32,7 @@ class Easel:
         scenes = self.model.scenes
         shown = sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])
         self.behind = []
-        if document.kind not in ("Screen", "Component") and screen in scenes:
+        if document.kind not in ("Screen", "Prefab") and screen in scenes:
             self.behind = [scenes[screen], *(item for item in shown if item is not document and item.id != document.id)]
         self.above = shown if document.kind == "Screen" else []
 
@@ -72,7 +72,7 @@ class Easel:
     def items(self):
         """編集するものと、その手前のレイアウト、共通のガイド。描く順の一覧とする。"""
         documents = [self.document, *self.above]
-        guides = [] if self.document.kind == "Component" else assembling.guide_views(self.model, self.painter.fonts, documents, self.area, self.device)
+        guides = [] if self.document.kind == "Prefab" else assembling.guide_views(self.model, self.painter.fonts, documents, self.area, self.device)
         return showing.items(self.painter, self.area, [*map(self._view, documents), *guides])
 
     def behind_items(self):
@@ -87,7 +87,7 @@ class Easel:
 
     def focus_stages(self):
         """カーソルを移れる範囲のシーン。"""
-        if self.document.kind in ("Dialog", "Component"):
+        if self.document.kind in ("Dialog", "Prefab"):
             return [self._stage(self.document)]
         # 奥への入力を止めるレイアウトと、その奥の間は、移れない
         own = self.document

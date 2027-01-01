@@ -7,7 +7,7 @@ SCENE_KINDS = ("Screen", "Layout", "Dialog")
 
 @dataclass(frozen=True)
 class Document:
-    """1 つの JSON ファイル。id は、シーンと再利用する部品だけが持つ。"""
+    """1 つの JSON ファイル。id は、シーンとプレハブだけが持つ。"""
 
     kind: str
     file: str
@@ -24,7 +24,7 @@ class Document:
 class Model:
     project: Document
     scenes: dict = field(default_factory=dict)
-    components: dict = field(default_factory=dict)
+    prefabs: dict = field(default_factory=dict)
     styles: Document = None
     assets: Document = None
     view: Document = None
@@ -34,7 +34,7 @@ class Model:
     def documents(self):
         yield self.project
         yield from self.scenes.values()
-        yield from self.components.values()
+        yield from self.prefabs.values()
         yield from (self.styles, self.assets, self.view)
 
     def exists(self, kind, name):
@@ -48,8 +48,8 @@ class Model:
                 return name in self.styles.data["styles"]
             case "tween-preset":
                 return name in self.styles.data["tweenPresets"]
-            case "component":
-                return name in self.components
+            case "prefab":
+                return name in self.prefabs
             case "input":
                 return name in self.project.data["inputs"]
             case "scene":
@@ -66,7 +66,7 @@ def ordered(model, kind):
 
 def elements(document):
     """UI 部品を、階層の順に (場所, 部品) で返す。"""
-    if document.kind == "Component":
+    if document.kind == "Prefab":
         yield from _tree(("root",), document.data["root"])
     else:
         for index, item in enumerate(document.data.get("elements", ())):

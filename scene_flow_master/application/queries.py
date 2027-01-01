@@ -13,7 +13,7 @@ from . import rendering
 SCENES = {kind.lower(): kind for kind in SCENE_KINDS}
 # 種別と、それを定める JSON の type
 KINDS = dict(project="SceneFlowProject") | SCENES | {
-    "component": "Component", "style": "StyleList", "tween-preset": "StyleList", "asset": "AssetList", "input": "SceneFlowProject"}
+    "prefab": "Prefab", "style": "StyleList", "tween-preset": "StyleList", "asset": "AssetList", "input": "SceneFlowProject"}
 
 
 def items(project, kind):
@@ -21,7 +21,7 @@ def items(project, kind):
     model = project.model
     if kind in SCENES:
         return {name: item.data for name, item in model.scenes.items() if item.kind == SCENES[kind]}
-    return dict(component={name: item.data for name, item in model.components.items()}, style=model.styles.data["styles"],
+    return dict(prefab={name: item.data for name, item in model.prefabs.items()}, style=model.styles.data["styles"],
                 asset=model.assets.data["assets"], input=model.project.data["inputs"],
                 project={}).get(kind, model.styles.data["tweenPresets"])
 
@@ -64,14 +64,14 @@ def get(project, kind, id=None, element=None):
         raise Problem("INVALID_ARGUMENT", "ID を指定してください。")
     if id not in items(project, kind):
         raise Problem("UNKNOWN_ID", f"{kind} {id} は存在しません。", value=id)
-    if kind not in SCENES and kind != "component":
+    if kind not in SCENES and kind != "prefab":
         if element is not None:
-            raise Problem("INVALID_ARGUMENT", "--element は、シーンと再利用する部品だけで使えます。")
+            raise Problem("INVALID_ARGUMENT", "--element は、シーンとプレハブだけで使えます。")
         if kind == "input":
             return items(project, kind)[id]
         document, group = dict(style=(model.styles, "styles"), asset=(model.assets, "assets")).get(kind, (model.styles, "tweenPresets"))
         return project.saved(document)[group][id]
-    document = (model.components if kind == "component" else model.scenes)[id]
+    document = (model.prefabs if kind == "prefab" else model.scenes)[id]
     if element is None:
         return project.saved(document)
     for path, item in elements(document):
