@@ -120,6 +120,7 @@
 			},
 			"longPress": 0.5,
 			"input": null,
+			"scaleFromCenter": true,
 			"data": null,
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [
@@ -166,6 +167,7 @@
 			},
 			"longPress": 0.5,
 			"input": null,
+			"scaleFromCenter": true,
 			"data": null,
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [

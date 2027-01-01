@@ -736,7 +736,7 @@ class ScenePage(QWidget):
         """選んだ部品から、プレハブを作る。"""
         id = self.canvas.chosen[0]
         known = self.project.model.prefabs
-        dialog = NameDialog(self, "プレハブを作る", "プレハブ", composing.numbered(id, {name.casefold() for name in known}), known, "元の部品は変わりません。動作は含めません。")
+        dialog = NameDialog(self, "プレハブを作成", "プレハブ", composing.numbered(id, {name.casefold() for name in known}), known, "元の部品は変わりません。動作は含めません。")
         if self.run(dialog):
             name = dialog.result_id
             if self.apply([dict(op="CreatePrefab", id=name, fromElement=dict(scene=self.id, element=id))], f"プレハブ {name} を作る"):
@@ -777,7 +777,7 @@ class ScenePage(QWidget):
         add("ロックの切り替え\tCtrl+L", "ロックすると、画面からも AI からも、変更と削除ができなくなります", self.switch_lock)
         if not self.prefab:
             kind = one and next(element["type"] for _, element in elements(self.document) if element["id"] == chosen[0])
-            add("プレハブを作る…", "選んだ部品と同じ内容の、プレハブを作ります", self.make_prefab, bool(one and kind != "Prefab"))
+            add("プレハブを作成…", "選んだ部品と同じ内容の、プレハブを作ります", self.make_prefab, bool(one and kind != "Prefab"))
         attach(menu)
         self.host.hold(lambda: menu.exec(spot if isinstance(spot, QPoint) else QCursor.pos()))
         menu.deleteLater()

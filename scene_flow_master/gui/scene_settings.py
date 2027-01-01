@@ -9,13 +9,15 @@ from ..application import composing
 from ..core import focusing, graph, guiding
 from ..core.model import elements
 from .element_panel import Table, shift
-from .fields import Check, Choice, Form, Line, Memo, Real, head
+from .fields import Caption, Check, Choice, Form, Line, Memo, Real, head
 from .flow_inspector import ScenePanel, button, line
 from .guide_view import SOURCES, inputs
+from .part_icons import part_icon
+from .scene_list import kind_icon
 from .scene_names import FIELDS, VALUES
 from .schema_fields import choices, field, put
 from .tips import attach
-from .widgets import plain
+from .widgets import LABELS, plain
 
 ROLE = Qt.ItemDataRole.UserRole
 OWN = dict(Screen=("background",), Layout=("order", "group", "focusable", "blocksInput"), Dialog=("backdrop", "closeOnBackdrop"))
@@ -57,7 +59,9 @@ class ManyPanel(QWidget):
         old, self.body = self.body, QWidget(objectName="group")
         column = QVBoxLayout(self.body)
         column.setContentsMargins(0, 0, 0, 0)
-        column.addWidget(head(f"{len(ids)} 個の部品"))
+        self.caption = Caption()
+        self.caption.show_words(None, f"{len(ids)} 個の部品のプロパティ")
+        column.addWidget(self.caption)
         column.addWidget(plain("、".join(ids), objectName="weak"))
         column.addWidget(align_buttons(self.desk, ids))
         found = [element for _, element in elements(self.desk.document) if element["id"] in ids]
@@ -94,6 +98,8 @@ class SettingPanel(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         self.room = QVBoxLayout()
         self.common = ScenePanel(desk, inside=True)
+        self.caption = Caption()
+        column.addWidget(self.caption)
         column.addLayout(self.room)
         self.form = Form()
         self.room.addWidget(self.form)
@@ -102,6 +108,7 @@ class SettingPanel(QWidget):
     def show_scene(self, id):
         self.common.show_scene(id)
         document, model = self.desk.document, self.desk.project.model
+        self.caption.show_words(kind_icon(document.kind), f"{LABELS[document.kind]}のプロパティ")
         key = id, document.kind, repr(composing.names(document)), repr(sorted(model.assets.data["assets"])), repr(inputs(model.project.data)), repr(document.data["guides"] is None)
         if key != self.key:
             self.key = key
@@ -242,6 +249,8 @@ class PrefabPanel(QWidget):
         self.desk, self.key, self.picked = desk, None, None
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
+        self.caption = Caption()
+        column.addWidget(self.caption)
         self.title = head("")
         column.addWidget(self.title)
         self.form = Form()
@@ -273,6 +282,7 @@ class PrefabPanel(QWidget):
         return self.desk.apply([composing.set_document(self.desk.document, **values)], label)
 
     def show_prefab(self, document):
+        self.caption.show_words(part_icon("Prefab"), "プレハブのプロパティ")
         self.title.setText(f"プレハブ　{document.id}")
         self.form.load({name: document.data[name] for name in ("name", "memo", "locked")})
         self.list.blockSignals(True)

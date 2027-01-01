@@ -15,7 +15,7 @@ from .guide_view import DEVICES
 from .part_icons import part_icon
 from .rooms import Rooms
 from .scene_canvas import SceneCanvas
-from .scene_dialogs import NameDialog
+from .scene_dialogs import NameDialog, WordsDialog
 from .scene_names import PHASES
 from .tips import attach
 from .tween_panel import TweenPanel
@@ -191,6 +191,7 @@ class PrefabPage(Desk):
             return
         id, menu = item.data(ROLE), QMenu(self)
         for text, tip, action in (("編集", "プレハブを編集するタブを開きます", self.open),
+                                  ("名前と説明を設定…", "一覧に示す名前と、AI に伝える説明を変えます", self.describe),
                                   ("使っている場所…", "このプレハブを置いている場所の一覧を示します", lambda id: show_places(self.host, "prefab", id)),
                                   ("ID を変える…", "使っている箇所も、すべて直します", self.change_id),
                                   ("複製…", "同じ内容の、新しいプレハブを作ります", self.duplicate), ("削除", "このプレハブを削除します。使われていると、削除できません", self.delete)):
@@ -198,8 +199,9 @@ class PrefabPage(Desk):
             entry.setToolTip(tip)
             entry.triggered.connect(lambda _, action=action: action(id))
         attach(menu)
-        self.host.hold(lambda: menu.exec(self.list.viewport().mapToGlobal(spot)))
-        menu.deleteLater()
+        # 開いている間を「確認の表示中」とすると、タブを開けないため、hold は使わない
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(self.list.viewport().mapToGlobal(spot))
 
     def create(self):
         known = self.model.prefabs
@@ -209,6 +211,15 @@ class PrefabPage(Desk):
             root = dict(id="Root", type="Panel", rect=dict(sizeDelta=[max(8, round(area[0] * 0.3 / 8) * 8), max(8, round(area[1] * 0.12 / 8) * 8)]))
             if self._follow(dialog.result_id, dict(op="CreatePrefab", id=dialog.result_id, values=dict(root=root)), f"プレハブ {dialog.result_id} を作る"):
                 self.open(dialog.result_id)
+
+    def describe(self, id):
+        data = self.model.prefabs[id].data
+        dialog = WordsDialog(self, f"{id} の名前と説明", "決定", data["name"], data["memo"],
+                             ("一覧に示す名前です。日本語を使えます。空にすると、ID を示します", "使う目的を、AI に伝えます。一覧にマウスを重ねると示します"))
+        if self.run(dialog):
+            values = {name: value for name, value in dialog.answer.items() if value != data[name]}
+            if values:
+                self.apply([dict(op="SetPrefab", id=id, values=values)], f"{id} の名前と説明を変える")
 
     def change_id(self, id):
         dialog = NameDialog(self, "プレハブの ID を変える", "プレハブ", id, self.model.prefabs.keys() - {id}, "使っている箇所も、すべて直します。")

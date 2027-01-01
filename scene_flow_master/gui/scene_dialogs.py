@@ -202,7 +202,7 @@ class SuppressDialog(Asking):
 
 
 class WordsDialog(Asking):
-    """コンテナかシーンの、名前と説明。"""
+    """コンテナ、シーン、プレハブなどの、名前と説明。"""
 
     def __init__(self, parent, title, accept, name="", memo="", tips=("見出しに示す名前です。日本語を使えます。後からも変えられます", "まとめた目的などのメモです。マウスを重ねると示します")):
         super().__init__(parent, title, accept)

@@ -293,6 +293,45 @@ def test_eye_hides_while_editing(shop):
     assert canvas.chosen == ["Quit"] and not page.veiled
 
 
+@pytest.mark.parametrize("id, text", [("Title", "スクリーン"), ("Footer", "レイアウト"), ("ConfirmBuy", "ダイアログ")])
+def test_caption_tells_whose_settings(shop, id, text):
+    """何も選んでいないときは、画面そのものの情報であることを、一番上に示す。"""
+    page = shop.open(id)
+    page.canvas.choose([])
+    QApplication.processEvents()
+    caption = page.setting_panel.caption
+    assert caption.isVisible() and caption.label.text() == f"{text}のプロパティ" and not caption.mark.pixmap().isNull()
+    assert caption.mapTo(page.inspector.widget(), QPoint(0, 0)).y() < page.setting_panel.form.mapTo(page.inspector.widget(), QPoint(0, 0)).y() < 80
+    page.canvas.choose([composing.names(page.document)[0]])
+    assert not caption.isVisible()
+
+
+def test_caption_of_parts(shop):
+    """部品を選ぶと、種類の印と、名前（なければ ID）を示す。"""
+    page = shop.open("Title")
+    page.canvas.choose(["Start"])
+    QApplication.processEvents()
+    panel = page.element_panel
+    element = panel.element
+    assert panel.caption.words == f"ボタン　{element['name'] or 'Start'}のプロパティ" == panel.caption.label.text()
+    assert panel.caption.mark.pixmap().toImage() == part_icon("Button").pixmap(16, 16).toImage()
+    width = page.inspector.widget().width()
+    for name in ("決定のボタン", "とても長い名前" * 12, ""):
+        assert panel.set("名前を変える", name=name)
+        QApplication.processEvents()
+        text = panel.caption.label.text()
+        assert panel.caption.words == f"ボタン　{name or 'Start'}のプロパティ" and text.endswith("のプロパティ")
+        assert ("…" in text) == (len(name) > 50) == bool(panel.caption.label.toolTip()) and page.inspector.widget().width() == width
+    page.canvas.choose(["Start", "Setting"])
+    assert page.many_panel.caption.label.text() == "2 個の部品のプロパティ" and not page.many_panel.caption.mark.isVisible()
+
+
+def test_caption_of_prefab(shop):
+    page = shop.window.open_prefab("ShopItem") or shop.window.tabs.currentWidget()
+    page.canvas.choose([])
+    assert page.setting_panel.caption.isVisible() and page.setting_panel.caption.label.text() == "プレハブのプロパティ"
+
+
 def test_tight_inspector(shop):
     """右側の 1 行の欄は、ほかの場所より低い。アンカーを選ぶボタンは、形を保つ。"""
     page = shop.open("Title")

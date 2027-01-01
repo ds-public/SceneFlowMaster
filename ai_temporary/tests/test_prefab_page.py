@@ -9,10 +9,11 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QMenu, QPushButton
 
 from gui_sample import Clock
 from scene_flow_master.application import composing
+from scene_flow_master.gui.part_icons import part_icon
 from test_scene_page import hand, window  # noqa: F401
 
 LEFT = Qt.MouseButton.LeftButton
@@ -152,3 +153,41 @@ def test_reach_is_limited(page):
     assert page.apply([composing.set_tweens(page.project.model.prefabs["ShopItem"], "Root", "enter", far)], "x")
     click(page, 1)
     assert page.edge == (0, page.model.project.data["resolution"]["size"][1])
+
+
+def choose(page, row, text):
+    """右クリックのメニューを実際に開き、項目を選ぶ。"""
+    spot = page.list.visualItemRect(page.list.item(row)).center()
+    page.list.customContextMenuRequested.emit(spot)
+    menu = [found for found in page.findChildren(QMenu) if found.isVisible()][-1]
+    entry = next(entry for entry in menu.actions() if entry.text() == text)
+    QTest.mouseClick(menu, LEFT, pos=menu.actionGeometry(entry).center())
+
+
+def test_menu_opens_editor(page):
+    choose(page, 1, "編集")
+    opened = page.host.tabs.currentWidget()
+    assert opened is not page and (opened.id, opened.prefab) == ("ShopItem", True)
+    # 名前の左に、プレハブの印を示す
+    tabs = page.host.tabs
+    assert tabs.tabIcon(tabs.currentIndex()).pixmap(16, 16).toImage() == part_icon("Prefab").pixmap(16, 16).toImage()
+
+
+def test_name_and_memo(page, hand):  # noqa: F811
+    window = page.host
+
+    def write(name, memo):
+        def answer(dialog):
+            dialog.name.setText(name)
+            dialog.memo.setPlainText(memo)
+        hand.answers.append(answer)
+        choose(page, 0, "名前と説明を設定…")
+    write("並べる品", "店で使う\n2 行目")
+    data = hand.model.prefabs["Another"].data
+    assert (data["name"], data["memo"]) == ("並べる品", "店で使う\n2 行目")
+    assert page.list.item(0).text() == "並べる品" and page.list.item(0).toolTip() == "ID: Another\n店で使う\n2 行目"
+    # 空なら、ID を示す
+    write("", "")
+    assert page.list.item(0).text() == "Another" and page.list.item(0).toolTip() == "ID: Another"
+    window.undo()
+    assert page.list.item(0).text() == "並べる品"

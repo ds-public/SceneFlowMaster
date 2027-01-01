@@ -63,6 +63,12 @@ def local(rect, size, origin):
     return turned(origin, [p * s for p, s in zip(rect["pivot"], size)], rect["rotation"], rect["scale"])
 
 
+def centered(size, scale):
+    """部品の中央を中心に、拡大する行列。"""
+    middle = [value / 2 for value in size]
+    return turned(middle, middle, 0.0, (scale, scale))
+
+
 def anchor_point(name):
     """TopLeft などを、左下を (0, 0) とする割合にする。"""
     side = next(key for key in VERTICAL if name.startswith(key))

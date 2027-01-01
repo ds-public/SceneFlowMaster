@@ -38,7 +38,10 @@ def keep(edit, document, element, old):
     if back is None:
         raise edit.problem("INVALID_VALUE", "親の倍率が 0 のため、見た目の位置を保てません。", document, element=element["id"])
     full = layout.numbers(now.element["rect"])
-    wanted = layout.multiply(back, old.matrix)
+    wanted, shape = layout.multiply(back, old.matrix), float(now.look["scale"]) or 1
+    if now.element.get("scaleFromCenter"):
+        # 中央を中心に掛けた倍率は、配置の計算から除く
+        wanted, shape = layout.multiply(wanted, layout.centered(old.size, 1 / shape)), 1
     low, high, pivot = full["anchorMin"], full["anchorMax"], full["pivot"]
     rect["sizeDelta"] = [exact(size - p * (b - a)) for size, p, a, b in zip(old.size, area, low, high)]
     at = layout.apply(wanted, [p * s for p, s in zip(pivot, old.size)])
@@ -46,7 +49,7 @@ def keep(edit, document, element, old):
     # 親の角度と倍率が違うときは、差を部品に移す
     scale = math.hypot(*wanted[:2]), math.hypot(*wanted[2:4])
     if min(scale) > 0:
-        angle, shape = math.degrees(math.atan2(wanted[1], wanted[0])), float(now.look["scale"]) or 1
+        angle = math.degrees(math.atan2(wanted[1], wanted[0]))
         if abs((angle - full["rotation"] + 180) % 360 - 180) > 0.001:
             rect["rotation"] = exact(angle)
         if any(abs(value / shape - before) > 0.001 for value, before in zip(scale, full["scale"])):

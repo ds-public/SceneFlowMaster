@@ -79,6 +79,7 @@
 					},
 					"longPress": 0.5,
 					"input": null,
+					"scaleFromCenter": true,
 					"data": null,
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [ { "id": "Back_Click", "event": "Click", "memo": "", "actions": [ { "action": "GoBack" } ] } ],

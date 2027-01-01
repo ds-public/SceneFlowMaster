@@ -1938,6 +1938,10 @@
 					"x-ref": "input",
 					"default": null
 				},
+				"scaleFromCenter": {
+					"type": "boolean",
+					"default": true
+				},
 				"data": {
 					"type": [
 						"object",
@@ -2436,6 +2440,10 @@
 					"x-id": true,
 					"x-ref": "layout",
 					"default": null
+				},
+				"scaleFromCenter": {
+					"type": "boolean",
+					"default": true
 				},
 				"data": {
 					"type": [

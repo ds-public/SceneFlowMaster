@@ -179,6 +179,8 @@ class Driver:
                     QTest.keyPress(target, CODES[item["keys"][0]])
                     QTest.keyRelease(self.window.canvas, CODES[item["keys"][0]])
                 else:
+                    # ゲームパッドは、ウィンドウが操作の対象の間だけ働く
+                    assert QTest.qWaitForWindowActive(self.window)
                     self.pad.down.add(item["buttons"][0])
                     self.window.tick()
                     self.pad.down.clear()

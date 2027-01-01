@@ -1759,6 +1759,9 @@
 					"x-id": true,
 					"x-ref": "input"
 				},
+				"scaleFromCenter": {
+					"type": "boolean"
+				},
 				"data": {
 					"type": [
 						"object",
@@ -1997,6 +2000,7 @@
 				"text",
 				"longPress",
 				"input",
+				"scaleFromCenter",
 				"data",
 				"tweens",
 				"interactions",
@@ -2236,6 +2240,9 @@
 					"x-id": true,
 					"x-ref": "layout"
 				},
+				"scaleFromCenter": {
+					"type": "boolean"
+				},
 				"data": {
 					"type": [
 						"object",
@@ -2474,6 +2481,7 @@
 				"group",
 				"selected",
 				"layout",
+				"scaleFromCenter",
 				"data",
 				"tweens",
 				"interactions",

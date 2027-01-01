@@ -35,6 +35,8 @@ class FlowPage(QWidget):
     # 開くシーン
     opened = Signal(str)
     preview_wanted = Signal(str)
+    # 選んでいるシーンが変わった
+    choice_changed = Signal()
 
     def __init__(self, host):
         super().__init__()
@@ -118,6 +120,7 @@ class FlowPage(QWidget):
         line.addStretch(1)
         self.play_button = button("最初からプレビュー", "開始スクリーンから再生します  F5", self.host.preview_start)
         self.play_here_button = button("ここからプレビュー", "選んでいるシーンから再生します  Shift+F5", self.host.preview_scene)
+        self.play_here_button.setEnabled(False)
         line.addWidget(self.play_button)
         line.addWidget(self.play_here_button)
         line.addStretch(1)
@@ -137,6 +140,7 @@ class FlowPage(QWidget):
         column.addWidget(self.search)
         self.list = SceneList()
         self.list.picked.connect(self.pick_listed)
+        self.list.currentItemChanged.connect(lambda *_: self.show_playable())
         self.list.opened.connect(self.opened.emit)
         self.list.moved.connect(lambda id, group, index: self.apply([dict(op="MoveScene", id=id, group=group, index=index)], "シーンの一覧の順を変える"))
         self.list.group_moved.connect(lambda id, parent, index: self.apply([dict(op="MoveSceneGroup", id=id, parent=parent, index=index)], "グループを動かす"))
@@ -243,6 +247,13 @@ class FlowPage(QWidget):
         found, now = self.list.shown(), self.selected()
         if found:
             self.select(found[(found.index(now) + 1) % len(found) if now in found else 0])
+
+    def show_playable(self):
+        """シーンを 1 つ選んでいるときだけ、そこから再生できる。"""
+        on = bool(self.project and self.selected())
+        self.play_here_button.setEnabled(on)
+        self.play_here_button.setToolTip("選んでいるシーンから再生します  Shift+F5" if on else "シーンを 1 つ選ぶと、そこから再生できます  Shift+F5")
+        self.choice_changed.emit()
 
     def selected(self):
         return self.list.current()
@@ -400,10 +411,12 @@ class FlowPage(QWidget):
             self.inspector.show_nothing(f"{len(view.chosen_nodes)} 個のノードを選んでいます。ドラッグで、まとめて動かせます。")
         else:
             self.inspector.show_nothing()
-        if scene:
+        # 選んでいなければ、一覧のシーンの行も外す。見出しとグループの行は、そのままにする
+        if scene or self.list.current():
             self.quiet = True
             self.list.show_current(scene)
             self.quiet = False
+        self.show_playable()
 
     def _kept_screen(self, scene, port):
         """同じきっかけを編集し続けている間は、上書きの選択を保つ。"""

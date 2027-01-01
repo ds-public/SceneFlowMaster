@@ -19,6 +19,8 @@ from .stage import SELECTED, Stage
 from .tweening import milliseconds
 
 INSTANT = {"ShowToast", "PlaySe"}
+# 部品を操作したときに起きること
+EVENTS = ("Click", "LongPress", "Selected", "ValueChanged", "Submit", "ItemFocused", "ItemSubmit")
 POSITIONAL = {*DIRECTIONS, "Submit"}
 SCROLLS = {"Up": ("Message", -1), "Down": ("Message", 1), "ScrollUp": ("Title", -1), "ScrollDown": ("Title", 1)}
 REPEAT_FIRST, REPEAT_NEXT = 400, 100
@@ -183,6 +185,41 @@ class Player:
     def idle(self):
         """動作と Tween がすべて終わったか。人間の操作、トーストの表示時間、タイマーは待たない。"""
         return self.ended or not self.changing and all(process.quiet for process in self.processes)
+
+    def halted(self):
+        """時間を進めても、画面を操作しても、これ以上進まないときの (理由, 区別する印)。進めるなら None。
+
+        理由は、Branch（行き先を待つ）、RuntimeCall（完了を待つ）、RuntimeEvent（知らせを待つ）、End（動作がない）。
+        """
+        if self.ended or not self.idle or self.queue:
+            return None
+        if not self.operable:
+            return ("Branch", self.question) if self.question else ("RuntimeCall", self.calls[0]) if self.calls else None
+        if self.top and self.top.document.data.get("cancelResult") is not None or any(map(self._leads, self.scope())):
+            return None
+        scenes = [self.top] if self.top else self.base()
+        waiting = any(trigger["event"] == "RuntimeEvent" and self._actions(shown, trigger)
+                      for shown in scenes for trigger in shown.document.data.get("triggers", ()))
+        return "RuntimeEvent" if waiting else "End", tuple(shown.serial for shown in scenes)
+
+    def _leads(self, shown):
+        """シーンに、動作を起こせる部品、入力、タイマーが残っているか。"""
+        if any(timer["left"] is not None and self._actions(shown, timer["trigger"]) for timer in shown.timers):
+            return True
+        if any(trigger["event"] == "Input" and self._actions(shown, trigger) for trigger in shown.document.data.get("triggers", ())):
+            return True
+        for node in self.stage(shown).walk():
+            element, kind = node.element, node.element["type"]
+            if kind not in OPERABLE or not node.enabled or focusing.in_list(node):
+                continue
+            # 選ばれているものは、もう一度選んでも何も起きない
+            done = kind in ("TabButton", "RadioButton") and element["selected"]
+            if kind == "TabButton" and element["layout"] and not done:
+                return True
+            found = (self._interaction(node, event) for event in ("Focused", *(() if done else EVENTS)))
+            if any(item and self._actions(shown, item) for item in found):
+                return True
+        return False
 
     def settle(self, limit=600_000):
         """落ち着くまで進める。"""

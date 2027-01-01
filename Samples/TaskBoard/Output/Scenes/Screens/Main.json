@@ -135,6 +135,7 @@
 					"group": "Page",
 					"selected": true,
 					"layout": "TaskList",
+					"scaleFromCenter": true,
 					"data": null,
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
@@ -175,6 +176,7 @@
 					"group": "Page",
 					"selected": false,
 					"layout": "Preference",
+					"scaleFromCenter": true,
 					"data": null,
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
@@ -214,6 +216,7 @@
 					},
 					"longPress": 0.5,
 					"input": null,
+					"scaleFromCenter": true,
 					"data": null,
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [

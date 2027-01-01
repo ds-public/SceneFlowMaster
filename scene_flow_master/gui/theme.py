@@ -62,6 +62,8 @@ QWidget#panel QStackedWidget { background:$panel; }
 QWidget#panel { border-radius:6px; }
 QLabel { padding:2px; }
 QLabel#title { color:$title; font-weight:600; }
+QWidget#panel QWidget#caption { background:$checked; border-left:4px solid $accent; border-radius:4px; }
+QWidget#panel QWidget#caption QLabel { background:transparent; font-size:15px; font-weight:700; }
 QPushButton#side { padding:0; border-radius:3px; color:$title; }
 QPushButton#fold { color:$title; font-weight:600; text-align:left; }
 QPushButton#primary:enabled { background:$primary; color:$primary_text; border-color:$accent; font-weight:600; }

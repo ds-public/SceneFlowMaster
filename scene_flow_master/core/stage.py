@@ -183,13 +183,17 @@ class Stage:
         tween = live.get("tween", {})
         origin = [o + t for o, t in zip(origin, tween.get("position", (0, 0)))]
         rect["rotation"] += tween.get("rotation", 0)
-        rect["scale"] = [s * t * float(shape["scale"]) for s, t in zip(rect["scale"], tween.get("scale", (1, 1)))]
+        grown, middle = float(shape["scale"]), element.get("scaleFromCenter", False)
+        rect["scale"] = [s * t * (1 if middle else grown) for s, t in zip(rect["scale"], tween.get("scale", (1, 1)))]
+        place = layout.local(rect, size, origin)
+        if middle and grown != 1:
+            place = layout.multiply(place, layout.centered(size, grown))
         opacity = float(element["opacity"]) * float(shape["opacity"]) * tween.get("opacity", 1) * (parent.opacity if parent else 1) * (not live.get("veiled"))
         colors = (parent.colors if parent else ()) + ((tween["color"],) if "color" in tween else ())
         clips = parent.clips if parent else ()
         if parent is not None and parent.content is not None:
             clips += ((parent.matrix, parent.size),)
-        node = Node(key, element, size, layout.multiply(matrix, layout.local(rect, size, origin)), shape, opacity, enabled, clips,
+        node = Node(key, element, size, layout.multiply(matrix, place), shape, opacity, enabled, clips,
                     parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
         if element["type"] == "InputGuide":
             self.guides.append(node)

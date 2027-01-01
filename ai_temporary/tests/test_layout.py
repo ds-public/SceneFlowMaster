@@ -1,5 +1,7 @@
 """配置の計算。期待値は、Unity の RectTransform の計算式から手で求めた。"""
 
+import json
+
 import pytest
 
 from sample import build
@@ -104,3 +106,39 @@ def test_size_is_checked(tmp_path):
         rects(tmp_path / "1", size=[640, 360])
     with pytest.raises(Problem, match="最小の広さ"):
         rects(tmp_path / "2", change=variable, size=[319, 180])
+
+
+TAB = dict(type="TabButton", group="G")
+# 左下から 100×40。倍率 0.5
+SHRINK = {
+    "中央": (dict(type="Button"), 0, [50, 35], [50, 20]),
+    "指定なら左上のピボット": (dict(type="Button", scaleFromCenter=False), 0, [25, 45], [50, 20]),
+    "タブも中央": (TAB, 0, [50, 35], [50, 20]),
+    "ほかの種類はピボット": (dict(type="CheckBox"), 0, [25, 45], [50, 20]),
+    # ピボット (25, 65) の周りに 90 度回した、x 25〜65、y 65〜165 の中央
+    "回していても中央": (dict(type="Button"), 90, [35, 90], [20, 50]),
+}
+
+
+@pytest.mark.parametrize("kind, rotation, position, size", SHRINK.values(), ids=SHRINK)
+def test_state_scale_center(tmp_path, kind, rotation, position, size):
+    """状態の倍率は、ボタンでは部品の中央を中心に掛ける。"""
+    place = rect([0, 0], [0, 0], [0, 1], [25, 65], [100, 40], rotation=rotation)
+    part = dict(id="A", rect=place, styleOverrides=dict(Normal=dict(scale=0.5))) | kind
+    assert rects(tmp_path, part)["A"] == (position, size)
+
+
+@pytest.mark.parametrize("middle", [True, False])
+def test_arranging_keeps_scaled_button(tmp_path, middle):
+    """倍率を掛けたボタンも、親を変えたときに、見た目の位置と大きさを保つ。"""
+    part = dict(id="A", type="Button", scaleFromCenter=middle, rect=rect([0, 0], [0, 0], [0, 1], [25, 65], [100, 40]), styleOverrides=dict(Normal=dict(scale=0.5)))
+    outer = panel("P", rect([1, 1], [1, 1], [1, 1], [-10, -10], [80, 60], scale=[2, 2]))
+    root = build(tmp_path / "Game", lambda files: files["Scenes/Screens/Title.json"].update(elements=[part, outer], triggers=[]))
+
+    def now():
+        return next(item for item in queries.rects(saving.load(root), "Title")["elements"] if item["id"] == "A")
+    before = now()
+    raw = json.dumps(dict(type="Operations", formatVersion=1, operations=[dict(op="MoveElement", scene="Title", id="A", parent="P")]))
+    saving.apply(root, raw.encode(), [])
+    after = now()
+    assert (after["position"], after["size"]) == (before["position"], before["size"])

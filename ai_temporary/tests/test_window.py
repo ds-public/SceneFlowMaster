@@ -154,6 +154,32 @@ def test_scene_list_and_preview(window):
     assert window.selected() == "Shop"
 
 
+def test_play_here_needs_a_scene(window):
+    """シーンを選んでいないときは、「ここからプレビュー」を押せない。"""
+    flow, page = window.flow, window.flow.view
+
+    def state():
+        assert window.scene_action.isEnabled() == flow.play_here_button.isEnabled()
+        return flow.play_here_button.isEnabled()
+    page.choose()
+    assert not state() and "選ぶと" in flow.play_here_button.toolTip()
+    window.select("Shop")
+    assert state()
+    page.choose(["Shop", "Title"])
+    assert not state()
+    window.scenes.setCurrentItem(window.scenes.rows["Title"])
+    assert state()
+    window.scenes.setCurrentItem(window.scenes.groups["Screen"])
+    assert state() == bool(window.selected())
+    # シーン編集のタブでは、そのシーンから再生できる
+    page.choose()
+    assert not state()
+    window.open_scene("Title")
+    assert window.scene_action.isEnabled()
+    window.tabs.setCurrentIndex(0)
+    assert not window.scene_action.isEnabled()
+
+
 def test_theme(window):
     window.set_theme(theme.LIGHT)
     assert theme.current == theme.LIGHT == settings.theme() and "#E9EDF2" in window.styleSheet()

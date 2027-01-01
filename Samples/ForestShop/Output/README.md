@@ -156,7 +156,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `Image` | 画像。`image`、`tint`（掛ける色）、`fit` | なし |
 | `InputGuide` | 操作に使うキーやボタンの図柄。`source`、`input`、`button`、`tint`（掛ける色）。6.4 に従う | なし |
 | `Placeholder` | ランタイムが別のものを表示する場所。`content` は `Sprite`、`Video`、`Model3D`、`Other`。表示するものは `memo` に従う。PNG の枠と文は目印なので、実装しない | なし |
-| `Button` | ボタン。`longPress` は `LongPress` になるまでの秒数。`input` があれば、その論理的な入力でも `Click` を起こす（6.1） | `Click`、`LongPress` |
+| `Button` | ボタン。`longPress` は `LongPress` になるまでの秒数。`input` があれば、その論理的な入力でも `Click` を起こす（6.1）。`scaleFromCenter` は、状態の `scale` の中心（4.2 の表の `scale`） | `Click`、`LongPress` |
 | `TabButton` | タブ。同じ `group` で 1 つだけが選ばれる。`selected` は最初の選択。`layout` があれば、選んだときにそのレイアウトを開いてから、`Selected` の動作を実行する | `Selected` |
 | `CheckBox` | オンとオフ。`checked` | `ValueChanged` |
 | `RadioButton` | 同じ `group` から 1 つを選ぶ。`value` は選んだときの値、`selected` は最初の選択 | `ValueChanged` |
@@ -287,7 +287,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `markImage` | `null` | チェックの印、つまみ、プルダウンの矢印 |
 | `borderColor`、`borderWidth` | `#00000000`、0 | 内側に描く枠 |
 | `cornerRadius` | 0 | 角の丸み。背景の色、枠と、`Slider`、`ProgressBar` の溝、満ちた部分、つまみに使う。画像と、`CheckBox` の四角には使わない |
-| `scale`、`opacity` | 1、1 | ピボットを中心とする倍率と、不透明度。部品と子の全体に掛ける |
+| `scale`、`opacity` | 1、1 | 倍率と、不透明度。部品と子の全体に掛ける。倍率の中心はピボット。ただし `Button` と `TabButton` は、`scaleFromCenter` が `true` なら、ピボットに関わらず部品の中央。`rect` と Tween の倍率は、常にピボットを中心とする |
 
 `stateDuration` が 0 より大きければ、状態が変わるときに、色、倍率、不透明度をその秒数で一定の速さで変えます。
 

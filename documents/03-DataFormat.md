@@ -332,8 +332,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `Image` | `image`（必須）、`fit`（`Stretch`）: `Stretch`、`Contain`、`Cover`、`Slice`、`Tile`。`tint`（`#FFFFFFFF`） |
 | `Placeholder` | `content`（`Sprite`）: `Sprite`、`Video`、`Model3D`、`Other` |
 | `InputGuide` | `source`（`Input`）: `Input`、`Directions`、`Pointer`、`Scroll`。`input`（`Submit`）: `source` が `Input` のときに示す論理的な入力。`button`（`null`）: 入力を合わせる `Button` か `Prefab`。あれば `source` と `input` より優先する。`tint`（`#FFFFFFFF`） |
-| `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数。`input`（`null`）: 対応する論理的な入力。`Submit`、`Cancel`、方向は指定できない |
-| `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`） |
+| `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数。`input`（`null`）: 対応する論理的な入力。`Submit`、`Cancel`、方向は指定できない。`scaleFromCenter`（`true`）: 状態の `scale` を、ピボットではなく、部品の中央を中心に掛ける |
+| `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`）、`scaleFromCenter`（`true`） |
 | `CheckBox` | `checked`（`false`） |
 | `RadioButton` | `group`（必須）、`value`（必須）、`selected`（`false`） |
 | `Slider` | `min`（0）、`max`（1）、`step`（0.1）、`value`（0）、`direction`（`Horizontal`）、`handleSize` |
@@ -538,7 +538,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `markImage` | `null` | チェックの印、つまみ、プルダウンの矢印 |
 | `borderColor`、`borderWidth` | `#00000000`、0 | 枠の色と太さ |
 | `cornerRadius` | 0 | 角の丸み |
-| `scale` | 1 | 倍率 |
+| `scale` | 1 | 倍率。中心はピボット。`Button` と `TabButton` は `scaleFromCenter` で選ぶ |
 | `opacity` | 1 | 不透明度 |
 
 `stateDuration` は、状態が変わるときに、色、倍率、不透明度を変える時間とする。既定は 0 とする。

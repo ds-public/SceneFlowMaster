@@ -389,6 +389,89 @@ def test_manual_call(preview):
     assert preview.playback.player.ended
 
 
+# ---- これ以上進まないとき
+
+def press_box(preview, text):
+    next(button for button in preview.box.buttons() if button.text() == text).click()
+
+
+def test_halt_at_branch(preview):
+    """つづきから始めると、分岐で待つ。理由を示し、閉じても、最後の状態から続けられる。"""
+    player = preview.start(SAMPLES / "ForestShop")
+    preview.driver.wait(1)
+    assert preview.box is None
+    preview.driver.perform(dict(do="Click", element="Continue"))
+    assert "分岐の行き先（セーブデータあり、セーブデータなし）" in preview.box.text() and "停止しますか" in preview.box.informativeText()
+    assert [button.text() for button in preview.box.buttons()] == ["停止する", "キャンセル"]
+    assert preview.box.defaultButton().text() == preview.box.escapeButton().text() == "キャンセル"
+    press_box(preview, "キャンセル")
+    preview.driver.wait(0.5)
+    # 閉じた後は、同じ所では示さない
+    assert preview.box is None and preview.isVisible() and player.question
+    preview.question_buttons.itemAt(1).widget().click()
+    preview.driver.wait(1)
+    assert player.question is None and player.operable and preview.box is None
+    # もう一度止まれば、また示す。右で選ぶと、自動で閉じる
+    preview.driver.perform(dict(do="Click", element="Continue"))
+    assert preview.box
+    preview.question_buttons.itemAt(0).widget().click()
+    assert preview.box is None
+    preview.driver.wait(2)
+    assert player.screen.id == "Shop" and preview.box is None
+
+
+def test_halt_after_buying(preview):
+    """品を買った後の分岐。「停止する」で、プレビューを閉じる。"""
+    player = preview.start(SAMPLES / "ForestShop", "Shop")
+    preview.driver.wait(1)
+    preview.driver.perform(dict(do="Click", element="Goods", item=0))
+    preview.driver.wait(1)
+    assert player.top and preview.box is None
+    preview.driver.perform(dict(do="Click", element="ConfirmBuy/Yes"))
+    preview.driver.wait(1)
+    assert "買えた" in preview.box.text()
+    press_box(preview, "停止する")
+    assert not preview.isVisible() and preview.box is None and preview.playback is None
+
+
+def test_halt_at_call_and_event(preview):
+    preview.start(SAMPLES / "TaskBoard")
+    preview.driver.wait(1)
+    assert "ランタイムからの知らせ" in preview.box.text()
+    preview.event_button.click()
+    assert preview.box is None
+    preview.start(SAMPLES / "TaskBoard", "Main")
+    preview.manual.setChecked(True)
+    preview.driver.wait(1)
+    preview.driver.perform(dict(do="Click", element="Exit"))
+    preview.driver.wait(1)
+    assert "SaveAll" in preview.box.text()
+    preview.call_button.click()
+    # Quit で終わったときは、示さない
+    assert preview.playback.player.ended and preview.box is None
+    preview.manual.setChecked(False)
+
+
+@pytest.mark.parametrize("more, halted", [
+    (dict(elements=[button("A", [])]), True),
+    (dict(elements=[dict(id="C", type="CheckBox", rect={"sizeDelta": [20, 20]})]), True),
+    (dict(elements=[button("A", [go("Title")]) | dict(enabled=False)]), True),
+    (dict(elements=[button("A", [go("Title")])]), False),
+    (dict(elements=[], triggers=[dict(id="T", event="Timer", seconds=60, actions=[go("Title")])]), False),
+    (dict(elements=[], triggers=[dict(id="I", event="Input", input="Submit", actions=[go("Title")])]), False)])
+def test_halt_at_dead_end(preview, tmp_path, more, halted):
+    root = build(tmp_path / "Game", lambda files: files["Scenes/Screens/Title.json"].update(dict(layouts=[], triggers=[]) | more))
+    preview.start(root)
+    preview.driver.wait(1)
+    assert bool(preview.box) == halted and (not halted or "先へ進む動作がありません" in preview.box.text())
+    if halted:
+        press_box(preview, "キャンセル")
+        preview.driver.wait(1)
+        assert preview.box is None
+        preview.restart()
+        assert preview.box
+
+
 # ---- 文字の入力
 
 def test_typing(preview):

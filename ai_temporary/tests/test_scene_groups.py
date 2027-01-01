@@ -99,7 +99,9 @@ def test_wrong_files(window, groups):  # noqa: F811
 
 
 def drag(scenes, item, spot):
-    scenes.show_current(item.data(0, ROLE)) if item.data(0, ROLE) else scenes._point(item)
+    # 押したときと同じく、シーンなら、ノードも選ぶ
+    scenes._point(item)
+    scenes._pick()
     place = scenes.target(spot)
     scenes.drop(place)
     return place

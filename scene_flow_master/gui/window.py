@@ -25,6 +25,7 @@ from .desk import Audition
 from .flow_page import FlowPage
 from .help import MANUAL, NOTES, AboutDialog, open_page
 from .notice_pages import CommonDialogPage, NoticePage, ToastPage
+from .part_icons import part_icon
 from .prefab_page import PrefabPage
 from .preview import PreviewWindow
 from .record_dialogs import AutosaveDialog, HistoryDialog
@@ -104,6 +105,7 @@ class Window(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.flow = FlowPage(self)
         self.flow.opened.connect(lambda id: self.guard(lambda: self.open_scene(id)))
+        self.flow.choice_changed.connect(self.show_playable)
         self.flow.preview_wanted.connect(lambda id: self.guard(lambda: self.play(id)))
         self.scenes = self.flow.list
         self.tabs.addTab(self.flow, "フロー編集")
@@ -435,7 +437,7 @@ class Window(QMainWindow):
         for action in (self.deploy_action, self.autosave_action, self.history_action):
             action.setEnabled(project is not None)
         self.start_action.setEnabled(usable)
-        self.scene_action.setEnabled(usable)
+        self.show_playable()
 
     # ---- 検証と退避
 
@@ -755,6 +757,7 @@ class Window(QMainWindow):
         document = self.tabs.widget(index).document
         if self.tabs.widget(index).prefab:
             tip = "\n".join(filter(None, ("プレハブ", f"ID: {document.id}", document.data["memo"])))
+            self.tabs.setTabIcon(index, part_icon("Prefab"))
         else:
             tip = scene_tip(document)
             self.tabs.setTabIcon(index, kind_icon(document.kind))
@@ -762,11 +765,16 @@ class Window(QMainWindow):
         self.tabs.setTabText(index, scene_name(document).replace("&", "&&"))
         self.tabs.setTabToolTip(index, tip)
 
+    def show_playable(self):
+        """選んでいるシーンがあるときだけ、メニューから再生できる。"""
+        self.scene_action.setEnabled(bool(self.project and self.selected()))
+
     def show_tab(self):
         """開いているタブだけを、今の内容に合わせる。"""
         page = self.tabs.currentWidget()
         if page is not self.flow and getattr(page, "exists", True):
             page.refresh()
+        self.show_playable()
 
     def go(self, place):
         """データの場所を、編集画面で示す。"""

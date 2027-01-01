@@ -4,7 +4,7 @@ from time import monotonic
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
+    QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from ..adapters import settings, sounds
 from ..application import rendering, simulating, viewing
@@ -46,6 +46,8 @@ class PreviewWindow(QWidget):
         self.answers, self.buttons, self.memos = {}, set(), {}
         self.paused, self.last, self.rest, self.size_wanted = False, 0.0, 0.0, None
         self.logged, self.waiting, self.state, self.problem = 0, [], None, ""
+        # 進まなくなったことを示すダイアログ、示した理由、調べたときの状態
+        self.box = self.halt = self.seen = None
         self.setWindowTitle("プレビュー　SceneFlowMaster")
         self.resize(1280, 800)
         self.canvas = PreviewCanvas()
@@ -282,6 +284,8 @@ class PreviewWindow(QWidget):
             return
         if self.project is None:
             return
+        self._close_box()
+        self.halt = self.seen = None
         self.audio.stop()
         self.canvas.edit(None)
         self.logs.clear()
@@ -529,6 +533,77 @@ class PreviewWindow(QWidget):
                                  else "一時停止中" if self.paused else "")
         self._show_editor()
         self._show_state(force)
+        self._show_halt()
+
+    def _show_halt(self):
+        """これ以上進まなくなったら、理由を示し、停止するかを尋ねる。同じ所では、1 回だけ示す。"""
+        player, error = self.playback.player, self.playback.error
+        if error:
+            found = "Error", error
+        elif self.paused or player is None:
+            return
+        else:
+            # 部品をすべて調べるため、状態が変わったときだけ行う
+            seen = player.idle, player.operable, len(player.log), self.state
+            if seen == self.seen:
+                return
+            self.seen, found = seen, player.halted()
+        if found == self.halt:
+            return
+        self._close_box()
+        self.halt = found
+        if found:
+            self._open_box(*self._reason(*found))
+
+    def _reason(self, kind, mark):
+        """(進めない理由, 続ける方法)。"""
+        match kind:
+            case "Branch":
+                return f"分岐の行き先（{'、'.join(mark.names)}）が選ばれるのを待っています。実際のゲームでは、プログラムが決めます。", \
+                    "続けるには、右の「分岐の選択」で、行き先を選んでください。"
+            case "RuntimeCall":
+                return f"ランタイムの処理「{mark[0]}」が終わるのを待っています。", "続けるには、右の「ランタイムの処理」で、「完了したことにする」を押してください。"
+            case "RuntimeEvent":
+                return "ランタイムからの知らせを待っています。画面の操作では進みません。", "続けるには、右の「ランタイムの処理」で、出来事を選んで発生させてください。"
+            case "Error":
+                return f"制作データに誤りがあるため、再生を止めました。\n{mark}", ""
+        return "この画面には、先へ進む動作がありません。ボタンなどの動作が、まだ決まっていない可能性があります。", ""
+
+    def _open_box(self, reason, way):
+        """右の欄を操作できるように、ほかの操作を止めずに示す。"""
+        box = self.box = QMessageBox(self)
+        box.setWindowTitle("これ以上進めません")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"これ以上進めません。\n{reason}")
+        box.setInformativeText("\n\n".join(filter(None, (way, "プレビューを停止しますか？"))))
+        stop = box.addButton("停止する", QMessageBox.ButtonRole.AcceptRole)
+        stop.setToolTip("プレビューを終え、ウィンドウを閉じます")
+        keep = box.addButton("キャンセル", QMessageBox.ButtonRole.RejectRole)
+        keep.setToolTip("このダイアログを閉じ、今の画面を残します")
+        box.setDefaultButton(keep)
+        box.setEscapeButton(keep)
+        box.setModal(False)
+        attach(box)
+
+        def decided(_):
+            stopped = box.clickedButton() is stop
+            self._close_box()
+            if stopped:
+                self.close()
+        box.finished.connect(decided)
+        box.show()
+
+    def _close_box(self):
+        if self.box:
+            box, self.box = self.box, None
+            active = box.isActiveWindow()
+            box.blockSignals(True)
+            box.close()
+            box.deleteLater()
+            if active:
+                # 閉じたら、すぐにキーボードとゲームパッドで続けられるようにする
+                self.activateWindow()
+            self.canvas.setFocus()
 
     def _show_editor(self):
         player = self.playback.player
@@ -635,6 +710,7 @@ class PreviewWindow(QWidget):
 
     def closeEvent(self, event):
         self.timer.stop()
+        self._close_box()
         self.audio.stop()
         self.canvas.edit(None)
         self.playback = self.newer = None
