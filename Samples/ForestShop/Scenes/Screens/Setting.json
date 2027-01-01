@@ -2,10 +2,16 @@
 	"type": "Screen",
 	"formatVersion": 1,
 	"name": "設定",
-	"memo": "タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映して保存する",
+	"memo": "タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映し、戻るときに保存する",
 	"background": "#FF1A2C28",
 	"layouts": [
-		{ "layout": "Footer", "initial": true },
+		{
+			"layout": "Footer",
+			"initial": true,
+			"overrides": {
+				"Back_Click": [ { "action": "RuntimeCall", "name": "SaveSettings", "memo": "設定を保存する" }, { "action": "GoBack" } ]
+			}
+		},
 		{ "layout": "SettingSound", "initial": true },
 		{ "layout": "SettingGame" }
 	],

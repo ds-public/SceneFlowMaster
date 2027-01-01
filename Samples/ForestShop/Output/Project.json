@@ -170,6 +170,8 @@
 		"TabNext": { "name": "次のタブ", "keys": ["E"], "buttons": ["RightShoulder"] },
 		"ScrollUp": { "name": "文を上へ送る", "keys": ["PageUp"], "buttons": ["LeftShoulder"] },
 		"ScrollDown": { "name": "文を下へ送る", "keys": ["PageDown"], "buttons": ["RightShoulder"] },
-		"Menu": { "name": "メニュー", "keys": ["Tab"], "buttons": ["Start"] }
+		"Menu": { "name": "メニュー", "keys": ["Tab"], "buttons": ["Start"] },
+		"WearerPrevious": { "name": "前の人", "keys": ["Z"], "buttons": ["LeftTrigger"] },
+		"WearerNext": { "name": "次の人", "keys": ["X"], "buttons": ["RightTrigger"] }
 	}
 }

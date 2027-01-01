@@ -1,6 +1,6 @@
 # 受け入れ試験
 
-初版が、[要件定義](01-Requirements.md) と [仕様書](02-Specification.md) を満たしているかを確かめる方法と、残った問題を示す。実施した結果は [M10 実施記録](records/M10Results.md) に示す。
+初版が、[要件定義](01-Requirements.md) と [仕様書](02-Specification.md) を満たしているかを確かめる方法と、残った問題を示す。実施した結果は [M10 実施記録](records/M10Results.md) と、ステートを加えた後の [ステートの実施記録](records/StateResults.md) に示す。
 
 ## 1. 全体の流れ
 
@@ -9,8 +9,8 @@
 | 順 | 行う側 | 内容 | 確かめる方法 |
 | --- | --- | --- | --- |
 | 1 | AI | CLI だけで、何もないフォルダから下書きを作る | `ai_temporary/tools/make_samples.py` |
-| 2 | 人間 | 画面で新しいシーンと部品を加え、つなぎ、ロックする | `test_acceptance.py`。画面の部品への入力を、試験が代わりに行う |
-| 3 | AI | ロックしたシーンを変えられず、ほかは変えられることを確かめて、作業を続ける | `test_acceptance.py` |
+| 2 | 人間 | 画面で新しいシーンと部品を加え、つなぎ、ロックする。`ForestShop` では、お店に新しいステートも加え、ステートグラフでつなぐ | `test_acceptance.py`。画面の部品への入力を、試験が代わりに行う |
+| 3 | AI | ロックしたシーンを変えられず、ほかは変えられることを確かめて、作業を続ける。加えたステートは、CLI で調べて直し、`simulate` で進める | `test_acceptance.py` |
 | 4 | 人間 | 画面から指示書を出力し、描き比べる | `test_acceptance.py` |
 | 5 | AI | 指示書のとおりに Unity で実装し、遷移と画像を比べる | 下の手順 |
 
@@ -18,7 +18,7 @@
 
 1. `SFM_ACCEPTANCE` に空のフォルダを指定して `test_acceptance.py` を実行し、できた指示書を `ai_temporary/unity/Specification/` に置く。
 2. Unity 6000.7.1f1 を画面なしで起動し、`SceneFlowSample.Editing.SampleFinish.All` を実行する。
-3. `Result/` の `play.json`、`finish.json`、`compare.json` を調べる。
+3. `Result/` の `play.json`、`finish.json`、`compare.json` を調べる。`compare.json` には、ステートごとの画像も含む。
 
 ## 2. 仕様書と試験の対応
 
@@ -36,6 +36,8 @@
 | 3.3 | `test_player.py::test_dialog_stack`、`test_player.py::test_dialog_closes_before_new_layout`、`test_player.py::test_cancel_result`、`test_player.py::test_backdrop_click` | |
 | 3.4 | `test_player.py::test_toast_queue`、`test_player.py::test_toast_replace_and_stack`、`test_notice_pages.py::test_every_toast_setting` | |
 | 3.5 | `test_common_dialog.py`、`test_notice_pages.py` | |
+| 3.6 | `test_states.py::test_show_rules`、`test_states.py::test_place_and_tweens`、`test_states.py::test_hidden_keeps_the_arrangement`、`test_states.py::test_frozen_parts`、`test_states.py::test_state_triggers`、`test_states.py::test_cancel_and_guides`、`test_states.py::test_state_problems` | |
+| 3.7 | `test_states.py::test_shop_from_start_to_end`、`test_states.py::test_leave_then_enter`、`test_states.py::test_overlap`、`test_states.py::test_first_state_and_leaving`、`test_states.py::test_call_stack`、`test_states.py::test_go_back`、`test_states.py::test_focus_rules`、`test_states.py::test_layout_and_dialog` | |
 | 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
@@ -67,8 +69,8 @@
 | 文書 | 試験 |
 | --- | --- |
 | [データ形式](03-DataFormat.md) | `test_format.py`。文書の中の JSON の例を、すべて照合する |
-| [CLI 仕様](04-CliSpecification.md) | `test_cli.py`、`test_deploy.py::test_every_command_and_operation_is_documented_and_tested` |
-| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_list.py`、`test_scene_groups.py`、`test_containers.py`、`test_scene_page.py`、`test_prefab_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
+| [CLI 仕様](04-CliSpecification.md) | `test_cli.py`、`test_states.py::test_shop_commands`、`test_states.py::test_state_operations`、`test_deploy.py::test_every_command_and_operation_is_documented_and_tested` |
+| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_list.py`、`test_scene_groups.py`、`test_containers.py`、`test_scene_page.py`、`test_state_page.py`、`test_state_flow.py`、`test_prefab_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
 | [イージングの計算仕様](06-Easing.md) | `test_player.py::test_easing_matches_table` |
 | [説明書](../Manual/index.html) | `test_manual.py`。リンクと、画面の言葉、コマンドを照合する |
 
@@ -108,5 +110,5 @@
 | 12 | リストの項目を、リストの幅に合わせて伸ばせない。解像度可変で広げると、右側が空く | 後の版 | 対応した。`fitItems` で選べる（2026-12-30） |
 | 13 | スタイルの画像を、部品の側だけで「なし」にできない。画像の色を透明にすれば隠せる | このまま | このまま（2026-12-30） |
 | 14 | 自動の移動先が、少し右にある上の部品になることがある。移動先を指定すれば防げる | このまま | このまま（2026-12-30） |
-| 15 | 見本に出てこない機能（`LongPress`、`ScrollArea`、`Grid`、縦の `Slider`、トーストの `Replace` など）は、Unity での実装を確かめていない。プレビューでは試験している | 後で確認 | 後で確認（2026-12-30） |
+| 15 | 見本に出てこない機能（`LongPress`、`ScrollArea`、`Grid`、縦の `Slider`、トーストの `Replace`、ステートの `overlap` と `onReturn` の `Last` など）は、Unity での実装を確かめていない。プレビューでは試験している | 後で確認 | 後で確認（2026-12-30） |
 | 16 | Godot と Unreal Engine での実装 | 後で確認（2026-12-30 決定） | 将来行う |

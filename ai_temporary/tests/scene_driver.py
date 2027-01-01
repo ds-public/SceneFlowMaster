@@ -14,6 +14,7 @@ from scene_flow_master.core.model import elements
 from scene_flow_master.gui.fields import Maybe, Several
 from scene_flow_master.gui.scene_canvas import MIME, palette_data
 from scene_flow_master.gui.scene_names import PARTS, TWEENS
+from scene_flow_master.gui.state_list import ROLE, SHARED
 
 NO = Qt.MouseButton.NoButton
 SPOTS = {(low, high): name for name, (low, high, _) in composing.SPOTS.items()}
@@ -205,10 +206,10 @@ class Artist(Hand):
                     assert panel.form.fields["duration"].known == composing.Decimal("0.15")
         self.click(panel, "出現")
 
-    def guides(self, items):
+    def guides(self, items, panel=None):
         """共通のガイドの内容を、表で作る。"""
-        panel = self.sheet.setting_panel
-        while self.sheet.document.data["guides"]:
+        panel = panel or self.sheet.setting_panel
+        while panel.source["guides"]:
             panel.guide_table.setCurrentCell(0, 0)
             self.click(panel.form, "削除")
         for row, item in enumerate(items):
@@ -218,6 +219,87 @@ class Artist(Hand):
             box.activated.emit(box.currentIndex())
             if item.get("text"):
                 panel.guide_table.item(row, 1).setText(item["text"])
+
+    # ---- ステート
+
+    def graph(self, id=None):
+        """ステートグラフを開く。id があれば、左の一覧でそのステートを選ぶ。"""
+        page = self.sheet
+        while page.stage != "graph":
+            QTest.mouseClick(page.stage_button, LEFT)
+        # 切り替えた直後は、一覧の並びがまだ決まっていない
+        QApplication.processEvents()
+        if id:
+            QTest.mouseClick(page.state_list.list.viewport(), LEFT, NONE, self._state_row(id))
+            assert page.state == id
+        return page.flow
+
+    def _state_row(self, id):
+        box = self.sheet.state_list.list
+        item = next(item for item in map(box.item, range(box.count())) if item.data(ROLE) == id)
+        box.scrollToItem(item)
+        return box.visualItemRect(item).center()
+
+    def state(self, id):
+        """ステート編集に移る。id が None ならシーン編集、SHARED なら「共通」の編集とする。"""
+        page = self.sheet
+        if id is None:
+            while page.stage != "scene":
+                QTest.mouseClick(page.stage_button, LEFT)
+            return
+        self.graph()
+        if id == SHARED:
+            page.flow.view.choose(())
+            QTest.mouseClick(page.shared_panel.edit_button, LEFT)
+        else:
+            QTest.mouseClick(page.state_list.list.viewport(), LEFT, NONE, self._state_row(id))
+            QTest.mouseDClick(page.state_list.list.viewport(), LEFT, NONE, self._state_row(id))
+        assert page.stage == "state" and page.state == id
+
+    def mark(self, id):
+        """表示の印を押す。"""
+        tree = self.sheet.tree
+        tree.scrollToItem(tree.rows[id])
+        QTest.mouseClick(tree.viewport(), LEFT, NONE, tree.eye_rect(tree.rows[id]).center())
+
+    def dress_states(self, id, machine):
+        """作ってあるステートに、部品の表示と、そのステートだけの位置、Tween、設定を加える。"""
+        page = self.open(id)
+        self.state(SHARED)
+        # ステートを作る前からある部品は、すべて「共通」で示している
+        for element in page.document.data["elements"]:
+            if element["id"] not in machine["common"]:
+                self.canvas.choose([element["id"]])
+                Hand.fill(self, self.panel, show=None)
+        self.graph()
+        page.flow.view.choose(())
+        self.fill(page.shared_panel.form, **{name: machine[name] for name in ("initial", "onReturn") if name in machine})
+        for state in machine["states"]:
+            self.graph(state["id"])
+            if "memo" in state:
+                self.fill(page.state_card.form, memo=state["memo"])
+            self.state(state["id"])
+            for element, item in state["elements"].items():
+                self.canvas.choose([element])
+                self.fill(self.panel, show=item["show"])
+                if place := item.get("place"):
+                    self.fill(self.panel, ownPlace=True)
+                    self.fill(self.panel, **{f"place{letter}": place["position"][axis] for axis, letter in enumerate("XY")})
+                if tweens := item.get("tweens"):
+                    panel = page.tween_panel
+                    self.fill(self.panel, tweens="own")
+                    for phase, wanted in tweens.items():
+                        self.click(panel, dict(enter="出現", exit="消失")[phase])
+                        for number, tween in enumerate(wanted):
+                            panel.pick((element, number))
+                            self.fill(panel.form, **{name: value for name, value in tween.items() if name != "property"})
+                    self.click(panel, "出現")
+            self.canvas.choose([])
+            form = page.state_panel.form
+            self.fill(form, **{name: state[name] for name in ("keepCaller", "cancelElement") if name in state}, **state.get("focus", {}))
+            if state.get("guides") is not None:
+                self.fill(form, guides=True)
+                self.guides(state["guides"], page.state_panel)
 
     # ---- シーンの全体
 

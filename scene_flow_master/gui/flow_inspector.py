@@ -296,11 +296,13 @@ class StartPanel(QWidget):
     def __init__(self, desk, inside=False):
         super().__init__(objectName="group")
         self.desk, self.scene, self.port, self.screen, self.key = desk, None, None, None, None
+        self.back_button = None
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         self.title = head("")
         if not inside:
-            column.addWidget(line(self.title, button("シーンの設定へ", "このきっかけのあるシーンの設定に戻ります", lambda: self.desk.pick_node(self.scene))))
+            self.back_button = button("シーンの設定へ", "このきっかけのあるシーンの設定に戻ります", lambda: self.desk.pick_node(self.scene))
+            column.addWidget(line(self.title, self.back_button))
         self.note = plain(objectName="weak")
         column.addWidget(self.note)
         self.form = Form()
@@ -324,6 +326,10 @@ class StartPanel(QWidget):
         same = self.port is not None and (scene, port.element, port.event, port.start) == (self.scene, self.port.element, self.port.event, self.port.start)
         self.scene, self.port, self.screen = scene, port, screen
         self.title.setText(f"{scene}　{port.text}")
+        if self.back_button:
+            word = "ステート" if getattr(self.desk, "named", None) else "シーン"
+            self.back_button.setText(f"{word}の設定へ")
+            self.back_button.setToolTip(f"{'選んでいる' if word == 'ステート' else 'このきっかけのある'}{word}の設定に戻ります")
         found = flowing.start(project, self.place) if port.start else None
         used = flowing.using(project, scene) if found and project.model.scenes[scene].kind == "Layout" else []
         changed = flowing.overriding(project, scene, port.start) if used else []
@@ -339,7 +345,8 @@ class StartPanel(QWidget):
         if port.fixed is None:
             holder = "Screen" if screen else project.model.scenes[scene].kind
             path = spot if spot is not None else None if same else self._first_spot()
-            self.editor.owner = scene
+            self.editor.owner, self.editor.stage = scene, screen or scene
+            self.editor.at_state = flowing.state_of(project, self.place) or getattr(self.desk, "named", None)
             self.editor.show_actions(project, holder, flowing.actions(project, self.place), path)
 
     def _first_spot(self):
@@ -405,8 +412,8 @@ class StartPanel(QWidget):
         return self.desk.apply(flowing.store_listed(project, self.place, items), label)
 
     def set(self, name, value):
-        found = flowing.start(self.desk.project, self.place)
-        return self.desk.apply([flowing.set_start(self.place, found | {name: value})], "きっかけの設定を変える")
+        project, place = self.desk.project, self.place
+        return self.desk.apply([flowing.set_start(place, flowing.start(project, place) | {name: value}, flowing.state_of(project, place))], "きっかけの設定を変える")
 
     def rename(self, to):
         project = self.desk.project

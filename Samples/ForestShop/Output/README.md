@@ -15,15 +15,24 @@ SceneFlowMaster が出力した、画面の UI デザイン、動き、遷移の
 | 種類 | ID | 名前 | 姿 | 説明 |
 | --- | --- | --- | --- | --- |
 | スクリーン | `Opening` | オープニング | [PNG](Images/Screens/Opening.png) |  |
-| スクリーン | `Setting` | 設定 | [PNG](Images/Screens/Setting.png) | タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映して保存する |
-| スクリーン | `Shop` | お店 | [PNG](Images/Screens/Shop.png) |  |
+| スクリーン | `Setting` | 設定 | [PNG](Images/Screens/Setting.png) | タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映し、戻るときに保存する |
+| スクリーン | `Shop` | お店 | [PNG](Images/Screens/Shop.png) | 品を選んで買う。1 つの画面の中で、ステートを替えて進む |
 | スクリーン | `Title` | タイトル | [PNG](Images/Screens/Title.png) |  |
 | レイアウト | `Footer` | 下の操作の説明 | [PNG](Images/Layouts/Footer.png) | ほとんどの画面で共有する。戻る先は、スクリーンごとに変わる |
 | レイアウト | `SettingGame` | 遊び方の設定 | [PNG](Images/Layouts/SettingGame.png) |  |
 | レイアウト | `SettingSound` | 音の設定 | [PNG](Images/Layouts/SettingSound.png) |  |
-| ダイアログ | `ConfirmBuy` | 購入の確認 | [PNG](Images/Dialogs/ConfirmBuy.png) |  |
 
 全体の遷移は [遷移図](Images/Flow.png) にあります。
+
+シーンのステート（第 11 章）。遷移図は [Shop](Images/States/Shop.png) にあります。
+
+| シーン | ID | 名前 | 姿 | 説明 |
+| --- | --- | --- | --- | --- |
+| `Shop` | `Top` | トップメニュー | [PNG](Images/States/Shop/Top.png) |  |
+| `Shop` | `Category` | 大カテゴリー | [PNG](Images/States/Shop/Category.png) |  |
+| `Shop` | `GoodsList` | 品の選択 | [PNG](Images/States/Shop/GoodsList.png) | 小カテゴリーのタブ、品の一覧、装備する人を、同時に操作できる |
+| `Shop` | `ConfirmBuy` | 購入の確認 | [PNG](Images/States/Shop/ConfirmBuy.png) |  |
+| `Shop` | `ConfirmEquip` | 装備の確認 | [PNG](Images/States/Shop/ConfirmEquip.png) |  |
 
 使うトーストのスロット（文は見本）:
 
@@ -40,13 +49,13 @@ SceneFlowMaster が出力した、画面の UI デザイン、動き、遷移の
 | ファイル | 内容 |
 | --- | --- |
 | `Project.json` | 解像度、開始スクリーン（`startScreen`）、既定のフォント、フェード、共通の SE、カーソル、入力の割り当て、共通の入力ガイド、トーストと汎用ダイアログの見た目 |
-| `Flow.json` | どのシーンの、どのきっかけで、どこへ移るかの一覧。スクリーンごとの上書きを反映済み |
+| `Flow.json` | どのシーンの、どのきっかけで、どこへ移るかの一覧。スクリーンごとの上書きを反映済み。ステートの遷移も含む |
 | `Scenes/{Screens,Layouts,Dialogs}/{ID}.json` | シーンごとの、部品の配置、動作、動き。ファイル名がシーンの ID |
 | `Prefabs/{ID}.json` | プレハブ |
 | `Styles.json` | 状態ごとの見た目 |
 | `Assets.json`、`Assets/` | 使う素材の一覧と、ファイル |
 | `InputGuides/` | キーとボタンの図柄（6.4）。使わないプロジェクトには、ありません |
-| `Images/` | `Flow.png` は遷移図（見出しは表示名と ID。青はスクリーン、緑はレイアウト、橙はダイアログ。紫の枠は、作った人がシーンを整理したまとまりで、動作には関わらない）。ほかはシーンごとの、出現の動きを終えた姿と、トースト（`Toasts/{番号}.png`）、汎用ダイアログ（`CommonDialog.png`）の見本。実装した画面と見比べる |
+| `Images/` | `Flow.png` は遷移図（見出しは表示名と ID。青はスクリーン、緑はレイアウト、橙はダイアログ。紫の枠は、作った人がシーンを整理したまとまりで、動作には関わらない）。ほかはシーンごとの、出現の動きを終えた姿と、トースト（`Toasts/{番号}.png`）、汎用ダイアログ（`CommonDialog.png`）の見本。ステートを使うシーンは、`States/{シーン}/{ステート}.png` に各ステートの姿、`States/{シーン}.png` にステートの遷移図がある。実装した画面と見比べる |
 | `Schema/` | 各 JSON の JSON Schema。`x-` で始まる項目は注釈。機械的に調べるときだけ使う |
 
 次の順に進めると、手戻りが少なくなります。
@@ -63,7 +72,7 @@ SceneFlowMaster が出力した、画面の UI デザイン、動き、遷移の
 PNG を作った条件:
 
 - 出現の動きを終えた、最初の値の姿です。カーソルは描かず、どの部品にもマウスを重ねていません。
-- 大きさは `resolution.size` です。スクリーンは、`initial` のレイアウトを重ねた姿です。
+- 大きさは `resolution.size` です。スクリーンは、`initial` のレイアウトを重ねた姿です。ステートを使うシーンは、最初のステートの姿です。`keepCaller` のステートは、遷移元になりうるステートのうち、`states` で最も前のものから呼んだ姿です。
 - レイアウト、ダイアログ、トースト、汎用ダイアログは単独で描き、何もない所は透明です。ダイアログの `backdrop` も、半透明のまま描いています。
 - 入力ガイドアイコンは、`MousePointer` のものです。共通のガイドも、使う設定なら重ねています。
 - `Placeholder` の枠と文は目印です。数値で比べるときは、その範囲を除いてください。
@@ -79,7 +88,7 @@ PNG を作った条件:
 | 角度 | 度。左回りが正 |
 | `null` | 指定なし。意味は項目ごとに示す |
 
-既定値のある項目は、すべて書いてあります。書いていない項目は、スタイルの状態ごとの見た目（第 5 章）、動作の `fade`（第 8 章）、`resolution.minSize`（`size` と同じ）だけです。
+既定値のある項目は、すべて書いてあります。書いていない項目は、スタイルの状態ごとの見た目（第 5 章）、動作の `fade`（第 8 章）、`resolution.minSize`（`size` と同じ）、ステートごとの位置と動き（第 11 章）だけです。
 
 ## 2. 画面の広さ
 
@@ -123,7 +132,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `RuntimeLayout` | スクリーンに重ねる画面。複数のスクリーンで共有する。`order` の小さい順、同じなら開いた順に重ねる | 2 | `blocksInput` が `false` ならできる |
 | `RuntimeDialog` | モーダルダイアログ。開いた順に重ねる | 3 | できない |
 
-シーンのほかに、どのシーンからも出せるトースト（4.3）と汎用ダイアログ（4.4）があります。汎用ダイアログは `RuntimeDialog` と同じ順に、トーストは、すべてのダイアログの手前に重ねます。
+シーンのほかに、どのシーンからも出せるトースト（4.4）と汎用ダイアログ（4.5）があります。汎用ダイアログは `RuntimeDialog` と同じ順に、トーストは、すべてのダイアログの手前に重ねます。
 
 その手前に単色のフェード、さらに手前にカーソルを描きます。ただし、フェードで覆っている間は、コンソール操作用のカーソルを描きません（6.2）。同じレイアウトとダイアログは、同時に 1 つだけ表示します。表示中のものを開く動作は、何もしません。
 
@@ -154,7 +163,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `Panel` | 土台。`children` を持つ | なし |
 | `Label` | 文字。`text` | なし |
 | `Image` | 画像。`image`、`tint`（掛ける色）、`fit` | なし |
-| `InputGuide` | 操作に使うキーやボタンの図柄。`source`、`input`、`button`、`tint`（掛ける色）。6.4 に従う | なし |
+| `InputGuide` | 操作に使うキーやボタンの図柄。`source`、`input`、`button`。6.4 に従い、スタイルの `tint` を掛ける | なし |
 | `Placeholder` | ランタイムが別のものを表示する場所。`content` は `Sprite`、`Video`、`Model3D`、`Other`。表示するものは `memo` に従う。PNG の枠と文は目印なので、実装しない | なし |
 | `Button` | ボタン。`longPress` は `LongPress` になるまでの秒数。`input` があれば、その論理的な入力でも `Click` を起こす（6.1）。`scaleFromCenter` は、状態の `scale` の中心（4.2 の表の `scale`） | `Click`、`LongPress` |
 | `TabButton` | タブ。同じ `group` で 1 つだけが選ばれる。`selected` は最初の選択。`layout` があれば、選んだときにそのレイアウトを開いてから、`Selected` の動作を実行する | `Selected` |
@@ -194,7 +203,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - 複数の行は、全体を `verticalAlign` で寄せ、行ごとに `align` で寄せます。ピクセルの途中になる位置は、左と上へ寄せて整数にします。
 - `wrap` は、日本語では文字の間、英数字では単語の間で折り返します。句読点と閉じる括弧は行の先頭に、開く括弧は行の末尾に置きません。
 
-### 4.3 トースト
+### 4.4 トースト
 
 一定の時間で消える通知です。見た目は `Project.json` の `toast.slots` の `0`〜`3`（スロット）、文は `ShowToast` の動作にあります。`enabled` が `false` のスロットは使いません。**この動作のほかに、プログラムからも、同じ項目（文、スロットの番号、表示時間）を渡して出せるように作ってください。**
 
@@ -211,7 +220,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 
 地、枠、文字の色は、`style` の `Normal` です。`null` なら、`#E0202020` の地に白い文字とします。`font` と `size` が `null` なら既定のフォント、`align` は行の寄せ方です。`name` は、作った人が付けた呼び名です。
 
-### 4.4 汎用ダイアログ
+### 4.5 汎用ダイアログ
 
 タイトル、メッセージ、ボタンの列だけのモーダルダイアログです。見た目は `Project.json` の `commonDialog` に 1 つだけあり、文言は `OpenCommonDialog` の動作にあります。**この動作のほかに、プログラムからも、同じ項目を渡して開き、戻り値を受け取れるように作ってください。**ボタンの数も、開くときに変えられるようにします。
 
@@ -473,10 +482,11 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `OpenDialog` | `dialog` を開く。閉じた後に、`results` のうち、付いた結果をキーとする並びを実行する。なければ何もしない | ダイアログの終了と、結果の並び |
 | `CloseDialog` | 自分のダイアログを、`result` を付けて閉じる | 並びの最後 |
 | `CloseAllDialogs` | すべてのダイアログを閉じ、スクリーンに戻る | 並びの最後 |
-| `OpenCommonDialog` | 汎用ダイアログを開く（4.4）。閉じた後に、`results` のうち、戻り値をキーとする並びを実行する。なければ何もしない | 汎用ダイアログの終了と、結果の並び |
-| `ShowToast` | `text` のトーストを、`slot` に出す（4.3） | なし |
+| `OpenCommonDialog` | 汎用ダイアログを開く（4.5）。閉じた後に、`results` のうち、戻り値をキーとする並びを実行する。なければ何もしない | 汎用ダイアログの終了と、結果の並び |
+| `ShowToast` | `text` のトーストを、`slot` に出す（4.4） | なし |
 | `PlaySe` | `asset` を `volume` で鳴らす | なし |
 | `Branch` | `cases` のうち、プログラムが条件で選んだ 1 つの `actions` を実行する。条件は `name` と `memo` に書いてある | 選んだ並び |
+| `GoToState`、`CallState`、`ReturnState` | 同じシーンの中で、ステートを移る（第 11 章） | 消失と出現の動き |
 | `RuntimeCall` | 保存や購入など、`name` の処理をプログラムが行う。内容は `memo` | `wait` が `true` なら、処理の完了 |
 | `Quit` | アプリケーションを終える | 並びの最後 |
 
@@ -502,6 +512,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）です。外側から順に並びます。
 - `target` は移る先です。`GoBack` のように決まらないものは `null` です。
 - `overridden` が `true` なら、`screen` の `layouts[].overrides` で置き換えた動作です。
+- `stateTransitions` には、ステートの遷移が 1 つずつ並びます（第 11 章）。`scene` の `state` のときに、`source` のシーンの、`element` と `trigger` のきっかけで、`targets` のステートへ移ります。`source` は、ふつう `scene` と同じで、スクリーンが上書きしたレイアウトの動作だけは、そのレイアウトです。`ReturnState` の `targets` は、戻る先になりうるステートです。
 
 ## 8. スクリーンの切り替え
 
@@ -670,16 +681,26 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 | 名前 | 場所（シーン / 部品 / きっかけ） | 完了 | 内容 |
 | --- | --- | --- | --- |
+| SaveSettings | Setting / - / Footer の Back_Click | 待つ | 設定を保存する |
+| SelectCategory | Shop / Categories / Categories_Submit | 待つ | 選んだ大カテゴリーの、小カテゴリーと品を用意する |
+| ShowGoods | Shop / Small0 / Small0_Selected | 待つ | 選んだ小カテゴリーの品に替える |
+| ShowGoods | Shop / Small1 / Small1_Selected | 待つ | 選んだ小カテゴリーの品に替える |
+| ShowGoods | Shop / Small2 / Small2_Selected | 待つ | 選んだ小カテゴリーの品に替える |
 | ShowGoodsDetail | Shop / Goods / Goods_Focus | 待たない | 選んでいる品の説明を表示する |
-| BuyGoods | Shop / Goods / Goods_Submit | 待つ | 選んだ品を 1 つ買い、所持金を減らして保存する |
+| ChangeWearer | Shop / WearerPrevious / WearerPrevious_Click | 待つ | 装備する人を、前の人に替える |
+| ChangeWearer | Shop / WearerNext / WearerNext_Click | 待つ | 装備する人を、次の人に替える |
+| BuyGoods | Shop / BuyYes / BuyYes_Click | 待つ | 選んだ品を 1 つ買い、所持金を減らして保存する |
+| EquipGoods | Shop / EquipYes / EquipYes_Click | 待つ | 買った品を、今の「装備する人」に装備する |
+| ShowGoodsDetail | Shop / - / GoodsList_Shown | 待たない | 選んでいる品の説明を表示する |
 | LoadGame | Title / Continue / Continue_Click | 待つ | 最後に保存したデータを読み込む |
 
 ### プログラムが選ぶ分岐（`Branch`）
 
 | 場所（シーン / 部品 / きっかけ） | 行き先 | 条件 |
 | --- | --- | --- |
-| Shop / Goods / Goods_Submit | 買えた |  |
-| Shop / Goods / Goods_Submit | 持ちきれない | 持ち物の数が上限に達している |
+| Shop / BuyYes / BuyYes_Click | 装備できる品を買えた | 今の「装備する人」が装備できる品を買えた |
+| Shop / BuyYes / BuyYes_Click | 装備できない品を買えた |  |
+| Shop / BuyYes / BuyYes_Click | 持ちきれない | 持ち物の数が上限に達している |
 | Title / Continue / Continue_Click | セーブデータあり | 保存したデータが 1 つ以上ある |
 | Title / Continue / Continue_Click | セーブデータなし |  |
 
@@ -693,7 +714,6 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 | `key` | 型 | 場所 | 説明 |
 | --- | --- | --- | --- |
-| shop.selected.question | Text | ConfirmBuy / Question | 選んだ品の名前と値段を入れる |
 | setting.messageSpeed | Text | SettingGame / Slow | 選ばれているボタンの value を保存する |
 | setting.messageSpeed | Text | SettingGame / Normal | 選ばれているボタンの value を保存する |
 | setting.messageSpeed | Text | SettingGame / Fast | 選ばれているボタンの value を保存する |
@@ -701,10 +721,83 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 | setting.bgmVolume | Number | SettingSound / BgmVolume | 0〜1。動かすたびに、音の大きさに反映する |
 | setting.seVolume | Number | SettingSound / SeVolume | 0〜1。動かすたびに、音の大きさに反映する |
 | player.money | Integer | Shop / Money | 所持金。買った後、すぐに反映する |
+| shop.message | Text | Shop / TalkText | 店の人の言葉。ステートが替わるたびに、プログラムが替える |
+| shop.categories | List | Shop / Categories |  |
 | shop.goods | List | Shop / Goods |  |
 | shop.selected.icon | Image | Shop / DetailIcon |  |
-| shop.selected.description | Text | Shop / DetailText | 選んでいる品の説明。3 行まで |
+| shop.selected.description | Text | Shop / DetailText | 選んでいる品の説明。2 行まで |
+| shop.wearer | Text | Shop / WearerName | 装備する人の名前 |
+| shop.selected.buyQuestion | Text | Shop / BuyPanelText | 選んだ品の名前と値段を入れる |
+| shop.selected.equipQuestion | Text | Shop / EquipPanelText | 買った品の名前を入れる |
 
 ### プログラムが決める、トーストと汎用ダイアログの文（`key`）
 
 このプロジェクトにはありません。
+
+## 11. ステート
+
+シーンの `stateMachine` が `null` でなければ、そのシーンは、ステートごとに、表示する部品と操作が変わります。`null` のシーンでは、この章は要りません。同時に有効なステートは 1 つです。シーンの読み込みをやり直さず、同じ画面の中で切り替えてください。「ステート」と、`Hover` などの部品の「状態」は、別のものです。
+
+### 11.1 部品の表示
+
+| 値 | 見た目 | 操作とカーソル |
+| --- | --- | --- |
+| `Shown` | 示す | 受け付ける |
+| `Frozen` | 示す。`Disabled` の見た目にはしない | 受け付けない。カーソルも移らない |
+| `Hidden` | 示さない | 受け付けない |
+
+部品ごとに、次の順に調べ、最初に決まった値を使います。
+
+1. 今のステートの `elements[ID].show`。`null` なら次へ進む。
+2. ステートの `keepCaller` が `true` で、遷移元の記録（11.2）があれば、最後に記録した遷移元での表示。`Shown` は `Frozen` にする。遷移元も `keepCaller` なら、そのまた遷移元へ、同じようにさかのぼる。遷移元での表示には 3 も含むので、「共通」の部品も `Frozen` で残る。それでも決まらなければ、4 へ進む。
+3. `stateMachine.common[ID]`。
+4. 親のある部品は親に従う。シーンに直接置いた部品は `Hidden`。
+
+- 親が `Hidden` なら、子も示しません。親が `Frozen` なら、子も操作を受け付けません。プレハブは、全体を 1 つの部品として扱います。
+- 部品の `visible` が `false` なら、`Shown` でも示しません。
+- `Frozen` の部品を押しても、後ろの部品へは通しません（塗っていない `Panel` などは、今までどおり通します）。入力ガイドアイコンも、遷移元のときのまま示します。
+- 隠している間も、値、選択、スクロールの位置を保ちます。最初に戻すかは、プログラムの側で決めます。
+- 自動で整列する親の中で `Hidden` にした部品の場所は、空けたままにします。
+
+`elements[ID].place` は、そのステートだけの位置です。書いてある項目（`anchorMin`、`anchorMax`、`pivot`、`position`）だけを、部品の `rect` から置き換えます。`elements[ID].tweens` は、そのステートだけの動きです。`enter` と `exit` のうち、書いてあるほうだけを、丸ごと置き換えます。`[]` なら、動かしません。`keepCaller` で残す部品には、遷移元の `place` も使います。
+
+### 11.2 遷移
+
+| 動作 | 内容 | 遷移元の記録 |
+| --- | --- | --- |
+| `GoToState` | `state` へ移る | 加えない。`state` が記録の中にあれば、そこから後を取り除く。`clearCalls` が `true` なら、すべて消す |
+| `CallState` | `state` へ移り、後で戻れるようにする | 今のステートを、最後に加える |
+| `ReturnState` | 最後に記録した遷移元へ戻る。記録がなければ、何もしない | 最後の 1 つを取り出す |
+
+- 今と同じステートへの `GoToState` と `CallState` では、移りません。同じステートへの `GoToState` でも、`clearCalls` は働きます。
+- `CallState` の後に書いた動作は、移り終わった直後に実行します。戻った後に続きを実行するのではありません。
+- 移るのは、その動作を書いたシーンのステートです。スクリーンの `layouts[].overrides` に書いた動作では、スクリーンのステートを移ります。
+
+次の順に切り替えます。
+
+1. UI の操作を止める。離れるステートの `Timer` と、実行を待っているきっかけを取り消す。
+2. 示さなくなる部品の `exit` の動きを、同時に始める。部品ごとに、中の部品も含めた動きが終わったときに消す。
+3. すべてが終わったら、新しく示す部品の `enter` の動きを、同時に始める。すべての終わりを待つ。
+4. カーソルを、次のステートの位置に置く（11.3）。
+5. 動作の並びの続きを実行し、終わったら UI の操作を受け付け、次のステートの `Shown` を起こす。
+
+- 動作の `overlap` が `true` なら、2 と 3 を同時に始めます。
+- 前後のどちらでも示し、位置も同じ部品は、動かさずに残します。`Shown` と `Frozen` の間で変わるときも同じです。
+- 前後のどちらでも示し、`place` を当てはめた `rect` が違う部品は、前の位置で `exit` を行って消え、次の位置で `enter` を行って現れます。`overlap` が `true` でも、その部品の中では、消えてから現れます。
+- 示さなくなる部品には、前のステートの `tweens`、新しく示す部品には、次のステートの `tweens` を使います。シーン全体の `tweens` は、シーンの出入りだけで使います。
+
+シーンに入るときは、`initial` のステートで示す部品だけが、シーン全体の動きとともに出現します。シーンを出るときは、今のステートで示している部品の `exit` を使います。`GoBack` で戻ったときは、`onReturn` が `Initial` なら `initial` のステート、`Last` なら、離れたときのステートと遷移元の記録から始めます。一緒に復元するレイアウトにも働きます。ほかの方法で入ったときは、いつも `initial` から始めます。
+
+### 11.3 ステートごとの設定
+
+| 項目 | 内容 |
+| --- | --- |
+| `focus.initial` | ステートに移ったときの、カーソルの位置 |
+| `focus.remember` | `true` なら、シーンを開いている間、そのステートを離れたときの位置に戻す。`focus.initial` より優先する |
+| `cancelElement` | キャンセルのボタン。`null` なら、シーンの指定に従う。その部品を示していないか、`Frozen` なら、指定がないものとする |
+| `guides` | 共通のガイドの内容。`null` なら、シーンの指定に従う |
+| `triggers` | このステートの間だけ働くきっかけ。`Input` と `RuntimeEvent` では、シーンの `triggers` より先に調べる。`Timer` は、ステートに移り終わってから数える |
+
+- `focus.initial` も前の位置もなければ、今の位置が使えればそのまま、使えなければ、シーンの `focus.initial`、最も上の部品の順に選びます。
+- カーソルが、ほかのシーンの使える部品にあれば、`focus.initial` があっても動かしません。
+- シーンに入ったときの最初の位置と、前の位置の復元は、シーンの `focus` に従います。最初のステートに `focus.initial` があれば、シーンのものより優先します。

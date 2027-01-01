@@ -40,5 +40,9 @@
 		"button": { "style": "Button", "minWidth": 80, "spacing": 16 }
 	},
 	"cursor": { "hover": "Focus", "focus": { "image": "Hand", "offset": [4, 0] } },
-	"guideBar": { "enabled": true, "anchor": [1, 0], "pivot": [1, 0], "position": [-8, 4] }
+	"guideBar": { "enabled": true, "anchor": [1, 0], "pivot": [1, 0], "position": [-8, 4] },
+	"inputs": {
+		"WearerPrevious": { "name": "前の人", "keys": ["Z"], "buttons": ["LeftTrigger"] },
+		"WearerNext": { "name": "次の人", "keys": ["X"], "buttons": ["RightTrigger"] }
+	}
 }

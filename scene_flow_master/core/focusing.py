@@ -55,7 +55,7 @@ def spots(stages):
     for stage in stages:
         for node in stage.walk():
             element = node.element
-            if element["type"] in OPERABLE and node.enabled and element["focusable"] and holder(node).element["focusable"] \
+            if element["type"] in OPERABLE and node.enabled and not node.frozen and element["focusable"] and holder(node).element["focusable"] \
                     and not in_list(node) and (element["type"] != "ListView" or node.children):
                 box = tuple(round(value, 3) for value in layout.bounds(node.matrix, node.size))
                 found.append(Spot(stage.document.id, node, box, len(found)))

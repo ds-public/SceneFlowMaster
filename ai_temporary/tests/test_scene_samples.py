@@ -32,6 +32,22 @@ def differences(made, wanted, place):
         yield f"{place}: {made} / {wanted}"
 
 
+def settled(data):
+    """画面では、ステートだけの位置と Tween の、すべての項目を保存する。書いていない項目は、部品の値で補って比べる。"""
+    def walk(items):
+        for item in items:
+            yield item["id"], item
+            yield from walk(item.get("children", ()))
+    found = dict(walk(data.get("elements", ())))
+    for state in data.get("stateMachine", {}).get("states", ()):
+        for id, item in state["elements"].items():
+            if "place" in item:
+                item["place"] = {name: found[id]["rect"].get(name, [0.5, 0.5]) for name in ("anchorMin", "anchorMax", "pivot")} | item["place"]
+            if "tweens" in item:
+                item["tweens"] = {phase: found[id].get("tweens", {}).get(phase, []) for phase in ("enter", "exit")} | item["tweens"]
+    return data
+
+
 def plain(data, arranged=False):
     """自動で整列する親の子は、アンカー、ピボット、位置を使わないため、比べない。"""
     for item in data.get("elements") or data.get("children") or [data["root"]] if "root" in data or "elements" in data or "children" in data else ():
@@ -67,11 +83,15 @@ def test_same_sample(name, qtbot, tmp_path, monkeypatch):
     # 部品はすでにあるので、動作の組み立てだけを行う
     monkeypatch.setattr(hand, "part", lambda *args: None)
     flow_samples.make(hand, wanted, False)
+    for data in wanted.values():
+        if data.get("stateMachine"):
+            hand.dress_states(data["id"], data["stateMachine"])
+    window.tabs.setCurrentIndex(0)
     first = json.loads((SAMPLES / name / f"{name}.sfm.json").read_bytes())["startScreen"]
     window.flow.select(first)
     if window.flow.inspector.scene_panel.first_button.isEnabled():
         hand.click(window.flow.inspector.scene_panel, "開始スクリーンに設定する")
     assert window.save()
     paths = [*wanted, *(f"Prefabs/{id}.json" for id in prefabs), f"{name}.sfm.json"]
-    gaps = [gap for path in paths for gap in differences(plain(json.loads((root / path).read_bytes())), plain(json.loads((SAMPLES / name / path).read_bytes())), path)]
+    gaps = [gap for path in paths for gap in differences(settled(plain(json.loads((root / path).read_bytes()))), settled(plain(json.loads((SAMPLES / name / path).read_bytes()))), path)]
     assert not gaps, "\n".join(gaps)

@@ -7,7 +7,7 @@ from PIL import ImageChops
 from ..adapters import json_io, runtime
 from ..adapters.files import digest
 from ..adapters.locking import access
-from ..core import guiding, progress, tweening
+from ..core import guiding, progress, states, tweening
 from ..core.forms import encode
 from ..core.problem import Problem, Problems
 from ..core.references import references
@@ -65,6 +65,10 @@ def image_file(document):
     return f"Images/{document.kind}s/{document.id}.png"
 
 
+def state_file(document, state):
+    return f"Images/States/{document.id}/{state}.png"
+
+
 def build(project):
     """指示書のファイルの、相対パスと内容。"""
     model, chosen = project.model, used(project.model)
@@ -93,6 +97,13 @@ def build(project):
         progress.check()
         pictures[id] = rendering.Scenery(project, id).image()
         files[image_file(document)] = png(pictures[id])
+        if known := states.names(document):
+            shapes = {}
+            for state in known:
+                progress.check()
+                shapes[state] = rendering.Scenery(project, id, state=state).image()
+                files[state_file(document, state)] = png(shapes[state])
+            files[f"Images/States/{id}.png"] = png(drawing_flow.draw_states(project, id, shapes))
     for name, made in rendering.samples(project):
         files[f"Images/{name}.png"] = png(rendering.composed(project, made, rendering.area(model)))
     files["Images/Flow.png"] = png(drawing_flow.draw(project, pictures))
@@ -100,12 +111,11 @@ def build(project):
     return dict(sorted(files.items()))
 
 
-def _moments(project, id):
+def _moments(project, id, state):
     """描き比べる、出現、表示中、消失の時点。"""
-    document = project.model.scenes[id]
     yield "shown", 0
-    scenery = rendering.Scenery(project, id)
-    parts = tweening.parts(scenery.stage(document))
+    scenery = rendering.Scenery(project, id, state=state)
+    parts = tweening.parts(scenery.stage(scenery.target))
     for phase in ("enter", "exit"):
         if whole := tweening.length(parts, phase):
             yield phase, (whole // 2) / 1000
@@ -115,14 +125,16 @@ def compare(project, output):
     """指示書だけから描いた画像と、制作データから描いた画像を比べる。比べた枚数を返す。"""
     count = 0
     for id, document in project.model.scenes.items():
-        for phase, time in _moments(project, id):
-            progress.check()
-            first, second = (rendering.Scenery(source, id, phase=phase, time=time).image() for source in (project, output))
-            count += 1
-            same = png(second) == output.found[image_file(document)] if phase == "shown" else True
-            if not same or first.size != second.size or ImageChops.difference(first, second).getbbox(alpha_only=False):
-                raise Problem("IMAGE_DIFFERENCE", f"{id} の、制作データと指示書の描画の結果が一致しません。", scene=id,
-                              value=dict(phase=phase, time=time))
+        # ステートを使わないシーンでは、None だけとする
+        for state in states.names(document) or [None]:
+            for phase, time in _moments(project, id, state):
+                progress.check()
+                first, second = (rendering.Scenery(source, id, phase=phase, time=time, state=state).image() for source in (project, output))
+                count += 1
+                same = png(second) == output.found[state_file(document, state) if state else image_file(document)] if phase == "shown" else True
+                if not same or first.size != second.size or ImageChops.difference(first, second).getbbox(alpha_only=False):
+                    raise Problem("IMAGE_DIFFERENCE", f"{id} の、制作データと指示書の描画の結果が一致しません。", scene=id,
+                                  value=dict(phase=phase, time=time) | (dict(state=state) if state else {}))
     area = rendering.area(project.model)
     for (name, first), (_, second) in zip(rendering.samples(project), rendering.samples(output), strict=True):
         for phase, time in (("shown", 0), ("enter", 75), ("exit", 75)):

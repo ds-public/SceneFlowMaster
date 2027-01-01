@@ -37,6 +37,8 @@ class Node:
     arranged: bool = False
     scrolled: bool = False
     direct: bool = True
+    # ステートが、見た目を変えずに操作を止めているか
+    frozen: bool = False
     content: tuple | None = None
     offset: tuple = (0.0, 0.0)
     # 子を置く (行列, 広さ)
@@ -136,7 +138,7 @@ class Stage:
         button = next((item for item in node.walk() if item.element["type"] == "Button"), None)
         while node.parent and not node.direct:
             node = node.parent
-        if self.document.data.get("cancelElement") == node.element["id"]:
+        if node.element["id"] in self.document.data.get("cancels", (self.document.data.get("cancelElement"),)):
             return "Cancel"
         return button and button.element["input"]
 
@@ -158,7 +160,7 @@ class Stage:
         if "values" in live:
             # プレビューで変えた値は、見本の値より優先する
             element = element | live["values"] | dict(data=None)
-        if not element["visible"] and not self.hidden:
+        if not element["visible"] and not self.hidden or element.get("gate") == "Hidden":
             return None
         element = shown_values(element)
         enabled = element["enabled"] and (parent is None or parent.enabled) and "Disabled" not in states
@@ -194,7 +196,8 @@ class Stage:
         if parent is not None and parent.content is not None:
             clips += ((parent.matrix, parent.size),)
         node = Node(key, element, size, layout.multiply(matrix, place), shape, opacity, enabled, clips,
-                    parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors)
+                    parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors,
+                    frozen=element.get("gate") == "Frozen" or parent is not None and parent.frozen)
         if element["type"] == "InputGuide":
             self.guides.append(node)
         self._children(node, states, live)

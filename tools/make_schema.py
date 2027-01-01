@@ -233,6 +233,7 @@ def actions(kind):
         PlaySe=dict(asset=target("asset:Se"), volume=default(RATIO, 1)),
         Branch=dict(cases=array(obj(dict(name=KEY, memo=MEMO, actions=default(ref("Actions"), []))))),
         RuntimeCall=dict(name=KEY, memo=MEMO, wait=ON),
+        GoToState=dict(state=target("state"), overlap=OFF, clearCalls=OFF), CallState=dict(state=target("state"), overlap=OFF), ReturnState=dict(overlap=OFF),
         Quit={})
     if kind != "Dialog":
         del items["CloseDialog"]
@@ -268,15 +269,30 @@ COMMON = dict(name=NAME, memo=MEMO, locked=OFF)
 ALL = list(ELEMENTS)
 
 
+GUIDES = default(nullable(array(obj(dict(source=GUIDE_SOURCE, input=default(target("input"), "Submit"), text=default(nullable(text(100)), None))))), None)
+# ステートごとの部品の指定。書かなかった項目は、共通の指定か、部品の値に従う
+SHOW = ("Shown", "Frozen", "Hidden")
+PLACE = obj({key: optional(part) for key, part in dict(anchorMin=vector(RATIO), anchorMax=vector(RATIO), pivot=vector(), position=vector()).items()})
+STATE_TWEENS = obj({key: optional(array(union("property", [name for name in TWEENS if name != "Tweens"]))) for key in ("enter", "exit")})
+STATE_PART = obj(dict(show=default(dict(type=["string", "null"], enum=[*SHOW, None]), None), place=default(nullable(PLACE), None),
+                      tweens=default(nullable(STATE_TWEENS), None)))
+MACHINE = obj(dict(
+    initial=target("state"), onReturn=default(enum("Initial", "Last"), "Initial"), common=default(table(enum(*SHOW)), {}),
+    states=array(obj(dict(
+        id=ID, name=NAME, memo=MEMO, keepCaller=OFF, elements=default(table(STATE_PART), {}),
+        focus=default(obj(dict(initial=default(nullable(target("element")), None), remember=ON)), {}),
+        cancelElement=default(nullable(target("element")), None), guides=GUIDES,
+        triggers=default(array(union("event", list(TRIGGERS))), []))), minItems=1)))
+
+
 def scene(kind, own):
     parts = COMMON | own | dict(tweens=default(ref("Tweens"), {}))
     parts |= dict(
         focus=default(obj(dict(initial=default(nullable(target("element")), None), wrap=ON, remember=OFF if kind == "Dialog" else ON)), {}),
         cancelElement=default(nullable(target("element")), None),
-        guides=default(nullable(array(obj(dict(source=GUIDE_SOURCE, input=default(target("input"), "Submit"),
-                                               text=default(nullable(text(100)), None))))), None),
+        guides=GUIDES,
         triggers=default(array(union("event", list(TRIGGERS))), []),
-        elements=default(array(ref("Element")), []), suppressedWarnings=SUPPRESSED)
+        elements=default(array(ref("Element")), []), stateMachine=default(nullable(MACHINE), None), suppressedWarnings=SUPPRESSED)
     return document(kind, parts, elements(ALL, True) | actions(kind) | TRIGGERS)
 
 
@@ -374,8 +390,14 @@ OPERATIONS = dict(
                                          pivot=optional(vector()), keepPosition=optional(BOOL)),
     SetInteraction=dict(scene=ID, element=ID, interaction=ANY),
     DeleteInteraction=dict(scene=ID, element=ID, interaction=ID),
-    SetTrigger=dict(scene=ID, trigger=ANY),
+    SetTrigger=dict(scene=ID, trigger=ANY, state=optional(ID)),
     DeleteTrigger=dict(scene=ID, trigger=ID),
+    SetStateMachine=dict(scene=ID, values=nullable(ANY)),
+    CreateState=dict(scene=ID, id=ID, values=optional(ANY), index=POSITION["index"], keepShown=optional(BOOL)),
+    SetState=dict(scene=ID) | VALUES, SetStateElements=dict(scene=ID, state=optional(nullable(ID)), elements=ANY),
+    DuplicateState=dict(scene=ID) | TO, RenameState=dict(scene=ID) | TO, DeleteState=dict(scene=ID) | ONE,
+    MoveState=dict(scene=ID, id=ID, index=number(0, kind="integer")),
+    SetStatePosition=dict(scene=ID, id=ID, position=nullable(vector())), ArrangeStates=dict(scene=ID),
     ApplyTweenPreset=ELEMENT_FIELD | dict(id=ID, preset=ID),
     CreatePrefab=dict(id=ID, values=optional(ANY), fromElement=optional(obj(dict(scene=ID, element=ID)))),
     SetPrefab=VALUES, DuplicatePrefab=TO, RenamePrefab=TO, DeletePrefab=ONE,
@@ -408,13 +430,14 @@ STEPS = dict(
     RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
     Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), commonDialog=optional(BOOL),
                 toasts=optional(array(obj(dict(slot=number(0, SLOTS - 1, "integer"), text=text())))),
+                state=optional(nullable(ID)), calls=optional(array(ID)), states=optional(table(ID)),
                 focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL),
                 mode=optional(enum("MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"))))
 
 
 def script():
     defs = {f"Step_{name}": obj(head(name, "do") | parts | STEP) for name, parts in STEPS.items()}
-    return document("SimulationScript", dict(start=optional(ID), screen=optional(ID), gamepad=optional(enum("Xbox", "DualShock4", "DualSense", "Switch")), size=optional(vector(number(1, 8192, "integer"))),
+    return document("SimulationScript", dict(start=optional(ID), state=optional(ID), caller=optional(ID), screen=optional(ID), gamepad=optional(enum("Xbox", "DualShock4", "DualSense", "Switch")), size=optional(vector(number(1, 8192, "integer"))),
                                              steps=array(union("do", list(defs)))), defs)
 
 
@@ -464,6 +487,7 @@ def build():
         TWEENS | dict(State=STATE))
     yield document("AssetList", dict(assets=default(table(union("kind", list(assets()))), {})), assets())
     yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
+                                    stateNodes=default(table(table(obj(dict(position=vector())))), {}),
                                     notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), []),
                                     containers=default(array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
                                                                       position=default(vector(), [0, 0]), size=default(nullable(vector(number(1))), None),
@@ -478,7 +502,10 @@ def build():
         screen=ID, scene=ID, element=blank, trigger=blank, event=KEY,
         conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult"), name=KEY))),
         action=enum("GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "OpenCommonDialog", "Quit"),
-        target=blank, overridden=BOOL)))))
+        target=blank, overridden=BOOL))), stateTransitions=array(obj(dict(
+        scene=ID, state=ID, source=ID, element=blank, trigger=ID, event=KEY,
+        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult"), name=KEY))),
+        action=enum("GoToState", "CallState", "ReturnState"), targets=array(ID))))))
 
 
 # --- 指示書 ---

@@ -3,11 +3,13 @@
 import math
 
 from ..adapters import images
-from ..core import assembling, focusing, layout, showing, tweening
+from ..core import assembling, focusing, layout, showing, states as machines, tweening
 from ..core.stage import Stage
 
 # 動きの届く範囲を調べる、1 つの Tween の組の刻みの数
 STEPS = 30
+# 示さない部品を、薄く示すときの濃さ
+FAINT = 0.3
 
 
 class Easel:
@@ -19,13 +21,15 @@ class Easel:
     only は、moment で動かす Tween の (部品の ID, 番号)。None なら、手前のレイアウトも含めて、すべてを動かす。
     device は、入力ガイドアイコンに使う機器。
     edge は、area の外にも描く幅。(左右それぞれ, 上下それぞれ) とする。
+    document には、ステートを当てはめたものを渡す。faint なら、そのステートで示さない部品も、薄く示す。
     """
 
-    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None, device=None, edge=(0, 0)):
+    def __init__(self, project, document, area=None, screen=None, layouts=(), states=None, moment=None, veiled=(), only=None, device=None, edge=(0, 0), faint=False):
         self.project = project
         self.model, self.painter, self.document = project.model, images.painter(project), document
         self.moment, self.states, self.veiled = moment, states or {}, frozenset(veiled)
         self.only, self.device, self.edge = only, device, tuple(edge)
+        self.drawn = machines.faded(document, FAINT) if faint else document
         if document.kind == "Prefab":
             size = Stage(self.model, document, (0, 0)).area
             # 部品の全体が入る、整数の広さで描く
@@ -33,12 +37,13 @@ class Easel:
         else:
             self.area = tuple(area or self.model.project.data["resolution"]["size"])
         # 隠した部品も含む配置。選択と、つまみに使う
-        self.stage = Stage(self.model, document, self.area, hidden=True, device=device)
+        self.stage = Stage(self.model, self.drawn, self.area, hidden=True, device=device)
         scenes = self.model.scenes
-        shown = sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])
+        # ほかのシーンは、最初のステートの姿で示す
+        shown = [machines.first(self.model, item) for item in sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])]
         self.behind = []
         if document.kind not in ("Screen", "Prefab") and screen in scenes:
-            self.behind = [scenes[screen], *(item for item in shown if item is not document and item.id != document.id)]
+            self.behind = [machines.first(self.model, scenes[screen]), *(item for item in shown if item.id != document.id)]
         self.above = shown if document.kind == "Screen" else []
 
     def _stage(self, document, live=None):
@@ -55,9 +60,10 @@ class Easel:
         return self._view(self.document).stage
 
     def _view(self, document):
-        live = self._live() if document is self.document else {}
-        if self.moment is None or document is not self.document and (self.document.kind != "Screen" or self.only is not None):
-            return showing.View(self._stage(document, live))
+        own, live = document is self.document, self._live() if document is self.document else {}
+        drawn = self.drawn if own else document
+        if self.moment is None or not own and (self.document.kind != "Screen" or self.only is not None):
+            return showing.View(self._stage(drawn, live))
         phase, time = self.moment
         parts = tweening.only(tweening.parts(self._stage(document)), phase, self.only)
         pose, whole = tweening.pose(parts, phase, time), tweening.length(parts, phase)
@@ -68,7 +74,7 @@ class Easel:
         if document.kind == "Dialog" and self.only is None:
             share = min(1.0, time / whole) if whole else 1.0
             share = 1 - share if phase == "exit" else share
-        return showing.View(self._stage(document, live), pose, share)
+        return showing.View(self._stage(drawn, live), pose, share)
 
     def length(self, phase):
         """すべての Tween が終わるまでの、ミリ秒。"""

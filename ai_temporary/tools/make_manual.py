@@ -72,7 +72,7 @@ def main():
     shot(window, "flow", 3)
     # 2 つにまとめ、片方を折り畳み、右側も畳んだ姿
     window.edit([dict(op="SetContainers", containers=[dict(name="設定", memo="設定の画面と、そのタブ", scenes=["Setting", "SettingSound", "SettingGame"]),
-                                                      dict(name="買い物", scenes=["Shop", "ConfirmBuy"], closed=True), dict(name="これから作る", size=[600, 300], scenes=[])]), dict(op="ArrangeNodes")], "")
+                                                      dict(name="買い物", scenes=["Opening", "Shop"], closed=True), dict(name="これから作る", size=[600, 300], scenes=[])]), dict(op="ArrangeNodes")], "")
     window.flow.open_side(False)
     window.flow.view.choose(container=0)
     wait()
@@ -137,6 +137,16 @@ def main():
     chooser.show()
     shot(chooser, "start")
     chooser.close()
+    page = window.open_scene("Shop")
+    page.open_state("Category")
+    wait()
+    page.canvas.fit()
+    page.canvas.choose(["Talk"])
+    shot(window, "state", 1)
+    page.open_graph("Top")
+    wait(1500)
+    page.flow.view_all()
+    shot(window, "stategraph", 1)
     window.close()
 
 

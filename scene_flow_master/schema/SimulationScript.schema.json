@@ -16,6 +16,16 @@
 			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
 			"x-id": true
 		},
+		"state": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true
+		},
+		"caller": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true
+		},
 		"screen": {
 			"type": "string",
 			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
@@ -577,6 +587,35 @@
 							"text"
 						],
 						"additionalProperties": false
+					}
+				},
+				"state": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"calls": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					}
+				},
+				"states": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
 					}
 				},
 				"focus": {

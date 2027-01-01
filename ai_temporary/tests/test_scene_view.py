@@ -105,7 +105,7 @@ def test_shelves(shop, qtbot):
     other = shop.open("Shop")
     assert not other.palette_list.isVisible() and other.tree.isVisible()
     other.shelves.folds["Tree"].click()
-    qtbot.waitUntil(lambda: other.shelves.folds["Tree"].mapTo(other.shelves, other.shelves.rect().topLeft()).y() < 80)
+    qtbot.waitUntil(lambda: other.shelves.folds["Tree"].mapTo(other.shelves, other.shelves.rect().topLeft()).y() < 120)
     assert not other.tree.isVisible()
     for name in ("Parts", "Tree"):
         other.shelves.folds[name].click()
@@ -226,6 +226,7 @@ def test_play_while_folded(shop):
 
 def test_click_goes_deeper(shop):
     page = shop.open("Shop")
+    shop.state("GoodsList")
     canvas = page.canvas
 
     def click(spot, keys=Qt.KeyboardModifier.NoModifier):
@@ -293,9 +294,10 @@ def test_eye_hides_while_editing(shop):
     assert canvas.chosen == ["Quit"] and not page.veiled
 
 
-@pytest.mark.parametrize("id, text", [("Title", "スクリーン"), ("Footer", "レイアウト"), ("ConfirmBuy", "ダイアログ")])
+@pytest.mark.parametrize("id, text", [("Title", "スクリーン"), ("Footer", "レイアウト"), ("Ask", "ダイアログ")])
 def test_caption_tells_whose_settings(shop, id, text):
     """何も選んでいないときは、画面そのものの情報であることを、一番上に示す。"""
+    assert id != "Ask" or shop.window.edit([dict(op="CreateScene", kind="Dialog", id="Ask"), dict(op="AddElement", scene="Ask", element=dict(id="Words", type="Label", rect=dict(sizeDelta=[40, 20])))], "x"), shop.window.asked
     page = shop.open(id)
     page.canvas.choose([])
     QApplication.processEvents()
@@ -377,6 +379,7 @@ def test_drop_into_tree(shop):
     made = drop_row(page, "Label", "Money", 0.1)
     assert composing.place(page.document, made) == ("Head", 1)
     # 何もない所では、シーンの中央
+    page = shop.open("Title")
     made = drop_row(page, "Panel")
     parent, index = composing.place(page.document, made)
     assert parent is None and index == len(page.document.data["elements"]) - 1 and rect(made) == [[0.5, 0.5]] * 3 + [[0, 0]]
@@ -411,12 +414,14 @@ def test_rooms_are_kept(shop):
     first = sizes(page)
     pull(page.whole_split, 1, QPoint(60, 0))
     pull(page.whole_split, 2, QPoint(-40, 0))
+    # 幅で「ステート」の説明の行数が変わるため、棚の高さは、幅を変えた後から測る
+    first[3] = sizes(page)[3]
     pull(page.middle_split, 1, QPoint(0, -50))
     pull(page.shelves, 1, QPoint(0, 80))
     changed = sizes(page)
     assert all(abs(new - old - more) <= 2 for new, old, more in zip(changed, first, (60, 40, 50, 80))), (first, changed)
     # ほかのタブも同じ大きさで開く
-    other = shop.open("Shop")
+    other = shop.open("Setting")
     assert all(abs(new - old) <= 2 for new, old in zip(sizes(other), changed)), (sizes(other), changed)
     # 畳んで開いても、戻る
     other.side_box.button.click()

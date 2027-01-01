@@ -5,6 +5,7 @@ from decimal import Decimal
 import json
 import os
 from pathlib import Path
+import sys
 import time
 
 import numpy as np
@@ -26,6 +27,9 @@ from scene_flow_master.gui import gamepad
 from scene_flow_master.gui.compositor import Compositor
 from scene_flow_master.gui.preview import PreviewWindow
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import make_state_shop  # noqa: E402
+
 SAMPLES = Path(__file__).resolve().parents[2] / "Samples"
 
 
@@ -36,9 +40,9 @@ def preview(qtbot):
     qtbot.addWidget(window)
     window.driver = Driver(window, clock, pad)
 
-    def start(root, scene=None):
+    def start(root, scene=None, state=None):
         project = saving.load(root) if isinstance(root, Path) else root
-        window.open(project, scene)
+        window.open(project, scene, state)
         window.timer.stop()  # 時間は、試験が進める
         QTest.qWaitForWindowActive(window)
         return window.playback.player
@@ -252,7 +256,7 @@ def test_right_button_is_cancel(preview):
 
 
 def test_wheel(preview):
-    player = preview.start(SAMPLES / "ForestShop", "Shop")
+    player = preview.start(SAMPLES / "ForestShop", "Shop", state="GoodsList")
     preview.driver.wait(1)
     point = preview.driver.center(dict(element="Goods"))
     preview._wheeled(point, 0.0, 21.6)
@@ -422,14 +426,14 @@ def test_halt_at_branch(preview):
 
 def test_halt_after_buying(preview):
     """品を買った後の分岐。「停止する」で、プレビューを閉じる。"""
-    player = preview.start(SAMPLES / "ForestShop", "Shop")
+    player = preview.start(SAMPLES / "ForestShop", "Shop", state="GoodsList")
     preview.driver.wait(1)
     preview.driver.perform(dict(do="Click", element="Goods", item=0))
     preview.driver.wait(1)
-    assert player.top and preview.box is None
-    preview.driver.perform(dict(do="Click", element="ConfirmBuy/Yes"))
+    assert player.screen.state == "ConfirmBuy" and preview.box is None
+    preview.driver.perform(dict(do="Click", element="BuyYes"))
     preview.driver.wait(1)
-    assert "買えた" in preview.box.text()
+    assert "装備できる品を買えた" in preview.box.text()
     press_box(preview, "停止する")
     assert not preview.isVisible() and preview.box is None and preview.playback is None
 
@@ -520,3 +524,24 @@ def test_changed_content_is_offered(preview, tmp_path):
     preview.offer(saving.load(root))
     preview.accept_newer()
     assert not preview.notice.isVisible() and preview.starts.findData("New") == 0 and preview.playback.player is not player
+
+
+# ---- ステート
+
+
+def test_states_in_the_preview(preview, tmp_path):
+    """画面のプレビューでも、最初のステートから始まり、遷移する。描いた画像は、途中も CLI と同じになる。"""
+    root = make_state_shop.make(tmp_path / "Game")
+    player = preview.start(root, "Shop")
+    driver, painter = preview.driver, images.painter(saving.load(root))
+
+    def gap():
+        drawn = pixels(preview.playback.compositor.frame)
+        return (np.abs(drawn - np.asarray(painter.image(tuple(player.area), list(player.items(painter)))).astype(int)).max(axis=2) > 3).mean()
+    driver.wait(1)
+    assert player.screen.state == "TopMenu" and gap() < 0.0001
+    for name, choices, state in (("Down", [], "TopMenu"), ("Submit", [], "LargeCategory"), ("Submit", [], "ItemList"), ("Submit", ["買える"], "ConfirmBuy"), ("Cancel", [], "ConfirmBuy"), ("Cancel", [], "ItemList")):
+        driver.choices = list(choices)
+        driver.perform(press(name)[0])
+        driver.wait(1)
+        assert player.screen.state == state and gap() < 0.0001, (name, state)

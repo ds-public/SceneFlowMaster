@@ -64,6 +64,9 @@ def counted(marks, messages):
 
 
 class NodeItem(QGraphicsItem):
+    # 見出しの文の左端
+    INSET = 34
+
     def __init__(self, view, id):
         super().__init__()
         self.view, self.id, self.shape_data, self.picture = view, id, None, None
@@ -83,9 +86,33 @@ class NodeItem(QGraphicsItem):
     def color(self):
         return theme.color(self.shape_data.document.kind.lower())
 
-    def boundingRect(self):
+    @property
+    def name(self):
+        return self.shape_data.document.data["name"] or self.id
+
+    def tip(self):
+        document = self.shape_data.document
+        return "\n".join(filter(None, (LABELS[document.kind], f"ID: {self.id}", document.data["memo"])))
+
+    def port_tip(self, port):
+        return port.text + ("\n右端の丸からノードへドラッグすると、線を引けます" if port.fixed != "cancel" else "")
+
+    def port_color(self, port):
+        """つながる先のある端子の色。なければ None。"""
+        scenes = self.view.model.scenes
+        return next((theme.color(scenes[target].kind.lower()) for _, target in port.links if target in scenes), None)
+
+    def port_marks(self, port):
+        """端子の右に示す文。"""
+        return "、".join(dict.fromkeys(port.marks)) or ("動作なし" if port.empty else "")
+
+    def reach(self):
+        """マウスで触れる範囲。"""
         width, height = self.shape_data.size
         return QRectF(-4, -4, width + 8 + DOT, height + 8)
+
+    def boundingRect(self):
+        return self.reach()
 
     def frame(self):
         return QRectF(0, 0, *self.shape_data.size)
@@ -123,7 +150,7 @@ class NodeItem(QGraphicsItem):
         painter.drawText(QRectF(x, middle - 11, width, 22), int(way | Qt.AlignmentFlag.AlignVCenter), self.lines[key])
 
     def paint(self, painter, option, widget=None):
-        shape, document = self.shape_data, self.shape_data.document
+        shape = self.shape_data
         width, height = shape.size
         scale = painter.worldTransform().m11()
         chosen = self.id in self.view.chosen_nodes
@@ -137,13 +164,13 @@ class NodeItem(QGraphicsItem):
         errors, warnings = self.marks
         if detailed:
             painter.setPen(QColor("#FFFFFF"))
-            self._icon(painter, document.kind)
-            left = 52 if self.first else 34
+            self._icon(painter)
+            left = self.INSET + (18 if self.first else 0)
             right = min(rect.left() for rect in (self.badge(), self.lock_mark(), QRectF(width, 0, 0, 0)) if rect is not None)
-            self.words(painter, "name", document.data["name"] or self.id, left, 14, right - left - 6, 15, True)
+            self.words(painter, "name", self.name, left, 14, right - left - 6, 15, True)
             if self.first:
                 painter.save()
-                painter.translate(32, 6)
+                painter.translate(self.INSET - 2, 6)
                 draw_start(painter)
                 painter.restore()
                 painter.setPen(QColor("#FFFFFF"))
@@ -174,22 +201,21 @@ class NodeItem(QGraphicsItem):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(self.frame())
 
-    @staticmethod
-    def _icon(painter, kind):
+    def _icon(self, painter):
         """種類の印。画面の中の、表示する場所を塗って示す。"""
         painter.drawRect(QRectF(9, 7, 18, 13))
-        area = dict(Screen=QRectF(12, 10, 12, 7), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6))[kind]
+        area = dict(Screen=QRectF(12, 10, 12, 7), Layout=QRectF(9, 16, 18, 4), Dialog=QRectF(13, 10.5, 10, 6))[self.shape_data.document.kind]
         painter.fillRect(area, QColor("#FFFFFF"))
 
     def _ports(self, painter, detailed):
-        width, model = self.shape_data.size[0], self.view.model
-        words, weak, field = theme.color("text"), theme.color("weak"), theme.color("field")
+        width = self.shape_data.size[0]
+        words, weak = theme.color("text"), theme.color("weak")
         for row, port in enumerate(self.shape_data.ports):
             dot = self.port_point(row)
-            if self.view.chosen_port == (self.id, port_key(port)):
+            if self.view.chosen_port == (self.id, self.view.key_of(port)):
                 painter.fillRect(QRectF(1, dot.y() - graph.ROW / 2, width - 2, graph.ROW), theme.color("checked"))
             if detailed:
-                marks = "、".join(dict.fromkeys(port.marks)) or ("動作なし" if port.empty else "")
+                marks = self.port_marks(port)
                 used = 0
                 if marks:
                     used = min(110, self.view.metrics[11, False].horizontalAdvance(marks) + 2) + 8
@@ -198,10 +224,10 @@ class NodeItem(QGraphicsItem):
                 indent = 10 + 14 * port.depth
                 painter.setPen(weak if port.empty else words)
                 self.words(painter, ("port", row), ("└ " if port.depth else "") + port.text, indent, dot.y(), width - indent - 16 - used)
-            targets = [model.scenes[target].kind.lower() for _, target in port.links if target in model.scenes]
+            color = self.port_color(port)
             if port.fixed != "cancel":
-                painter.setPen(QPen(words if targets else weak, 1))
-                painter.setBrush(theme.color(targets[0]) if targets else theme.color("warning") if port.empty else field)
+                painter.setPen(QPen(words if color else weak, 1))
+                painter.setBrush(color or theme.color("warning" if port.empty else "field"))
                 painter.drawEllipse(dot, DOT, DOT)
 
     def _layouts(self, painter, detailed):
@@ -229,6 +255,21 @@ class EdgeItem(QGraphicsPathItem):
         self.area = None
         self.setZValue(EDGE)
 
+    @property
+    def color(self):
+        return theme.color(self.view.model.scenes[self.link.target].kind.lower())
+
+    @property
+    def thick(self):
+        return 4 if self.link.action == "GoToScreen" else 2
+
+    def tip(self):
+        return f"{self.link.scene} → {self.link.target}" + (f"\n{self.link.screen} での上書き" if self.link.screen else "") + "\nDelete で削除できます"
+
+    def lead(self):
+        """端子から、線の始まりまでの間。"""
+        return QPointF(0, 0)
+
     def place(self):
         """両端のノードに合わせて、線を引き直す。"""
         source, target = self.view.shown_item(self.link.scene), self.view.shown_item(self.link.target)
@@ -237,7 +278,7 @@ class EdgeItem(QGraphicsPathItem):
         inside = not isinstance(source, NodeItem)
         self.tag = "" if inside else self.words
         start = source.pos() + (source.exit() if inside else source.port_point(self.view.rows.get((self.link.scene, self.link.port), 0)))
-        self.setPath(curve(start, target.pos() + target.entry()))
+        self.setPath(curve(start + self.lead(), target.pos() + target.entry()))
         self.start, self.area = start, None
 
     @property
@@ -261,9 +302,8 @@ class EdgeItem(QGraphicsPathItem):
 
     def paint(self, painter, option, widget=None):
         link = self.link
-        kind = self.view.model.scenes[link.target].kind.lower()
-        color = theme.color("chosen") if self.chosen else theme.color(kind)
-        pen = QPen(color, (4 if link.action == "GoToScreen" else 2) + (2 if self.chosen else 0))
+        color = theme.color("chosen") if self.chosen else self.color
+        pen = QPen(color, self.thick + (2 if self.chosen else 0))
         if link.screen is not None:
             pen.setDashPattern([9 / pen.widthF(), 6 / pen.widthF()])
         painter.setPen(pen)
@@ -488,6 +528,9 @@ class FlowView(QGraphicsView):
 
     # ---- 内容
 
+    # 端子を見つけるための印
+    key_of = staticmethod(port_key)
+
     def show_model(self, model, locked=()):
         """内容に合わせて、ノードと線を作り直す。残るノードは使い続ける。"""
         self.model = model
@@ -505,7 +548,7 @@ class FlowView(QGraphicsView):
             else:
                 item.show_node(shape, id == first, shape.document.data["locked"])
             item.setPos(places[id][0], -places[id][1])
-        self.rows = {(id, port_key(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
+        self.rows = {(id, self.key_of(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
         for item in self.container_items:
             self.scene().removeItem(item)
         self.container_items = [ContainerItem(self, index, data, members, graph.frame(data, members, shapes, places)) for index, data, members in graph.containers(model, shapes)]
@@ -654,7 +697,7 @@ class FlowView(QGraphicsView):
         """画面の点にある、最も手前のもの。"""
         spot = self.mapToScene(point)
         for item in sorted(self.node_items.values(), key=lambda item: item.id in self.chosen_nodes, reverse=True):
-            if item.isVisible() and item.boundingRect().contains(item.mapFromScene(spot)):
+            if item.isVisible() and item.reach().contains(item.mapFromScene(spot)):
                 return item, item.mapFromScene(spot)
         for item in self.container_items:
             if item.rim_at(item.mapFromScene(spot)):
@@ -710,7 +753,7 @@ class FlowView(QGraphicsView):
             found = item.port_at(spot)
             if found:
                 port = item.shape_data.ports[found[0]]
-                self.choose([item.id], port=(item.id, port_key(port)))
+                self.choose([item.id], port=(item.id, self.key_of(port)))
                 if found[1] and port.fixed != "cancel":
                     return "wire", item, found[0]
             elif more:
@@ -825,6 +868,11 @@ class FlowView(QGraphicsView):
         under = self._node_under(point, {moving.id})
         return under if under is not None and under.shape_data.document.kind == "Screen" else None
 
+    def _open_at(self, point):
+        """線を放して、新しいものを作れる所か。"""
+        box = self.container_at(self.mapToScene(point))
+        return box is None or not box.closed
+
     def _draw_wire(self, point):
         source, row = self.drag[2:]
         self.target = self._node_under(point)
@@ -833,7 +881,7 @@ class FlowView(QGraphicsView):
         if self.wire is None:
             self.wire = self.scene().addPath(QPainterPath())
             self.wire.setZValue(10)
-        self.wire.setPen(QPen(theme.color(self.target.shape_data.document.kind.lower() if self.target else "accent"), 3))
+        self.wire.setPen(QPen(self.target.color if self.target else theme.color("accent"), 3))
         self.wire.setPath(curve(start, end))
 
     def mouseReleaseEvent(self, event):
@@ -871,7 +919,7 @@ class FlowView(QGraphicsView):
             scene, port = drag[2].id, drag[2].shape_data.ports[drag[3]]
             if target is not None:
                 self.linked.emit(scene, port, target.id)
-            elif not ((box := self.container_at(self.mapToScene(point))) and box.closed):
+            elif self._open_at(point):
                 self.dropped.emit(scene, port, self.mapToScene(point))
         elif kind in ("note", "size"):
             item = drag[2]
@@ -927,18 +975,17 @@ class FlowView(QGraphicsView):
             found = item.port_at(spot)
             if found:
                 port = item.shape_data.ports[found[0]]
-                text = port.text + ("\n右端の丸からノードへドラッグすると、線を引けます" if port.fixed != "cancel" else "")
+                text = item.port_tip(port)
                 shape = Qt.CursorShape.CrossCursor if found[1] and port.fixed != "cancel" else None
             else:
-                document = item.shape_data.document
                 if (badge := item.badge()) and badge.contains(spot):
                     text = counted(item.marks, self.messages.get(item.id, ()))
                 elif (mark := item.lock_mark()) and mark.contains(spot):
                     text = "ロックしています。右側の「ロックする」を外すまで、変更と削除ができません"
                 else:
-                    text = "\n".join(filter(None, (LABELS[document.kind], f"ID: {item.id}", document.data["memo"])))
+                    text = item.tip()
         elif isinstance(item, EdgeItem):
-            text = f"{item.link.scene} → {item.link.target}" + (f"\n{item.link.screen} での上書き" if item.link.screen else "") + "\nDelete で削除できます"
+            text = item.tip()
         elif isinstance(item, ContainerItem):
             text, side = item.text(), item.rim_at(spot)
             if (badge := item.badge()) and badge.contains(spot):

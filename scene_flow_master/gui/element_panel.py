@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHeaderView, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from ..application import composing, flowing
+from ..application import composing, flowing, stating
 from ..core import focusing, graph, guiding
 from ..core.looks import look
 from ..core.model import elements
@@ -18,6 +18,7 @@ from .anchor_picker import AnchorPicker
 from .fields import Caption, Check, Choice, Form, Line, Memo, Real, Several, Tint
 from .flow_inspector import EVENT_TIPS, OWN_EVENT, StartPanel, button, line
 from .part_icons import part_icon
+from .scene_tree import part_words
 from .scene_names import FIELDS, LOOKS, PARTS, SIDES, STATES, TEXT, VALUES
 from .schema_fields import choices, field, number, put
 from .tips import attach
@@ -156,7 +157,9 @@ class ElementPanel(QWidget):
 
     @property
     def element(self):
-        return next(element for _, element in elements(self.document) if element["id"] == self.id)
+        """部品の内容。位置は、選んでいるステートで示しているものとする。"""
+        found = next(element for _, element in elements(self.document) if element["id"] == self.id)
+        return found | dict(rect=stating.rect_of(self.desk.shown, self.id))
 
     @property
     def model(self):
@@ -176,7 +179,7 @@ class ElementPanel(QWidget):
             self.trigger = None
         self.id = id
         element, model = self.element, self.model
-        node = self.desk.canvas.node(id)
+        node = self.desk.node_of(id)
         self.arranged = bool(node and node.arranged)
         self.root = self.document.kind == "Prefab" and self.document.data["root"]["id"] == id
         self.stretch = tuple(composing.stretched(element["rect"], axis) for axis in (0, 1))
@@ -185,7 +188,7 @@ class ElementPanel(QWidget):
         key = (self.document.kind, self.document.id, id, self.arranged, self.root, self.stretch, data and data["valueType"], self.state,
                repr(published and (published.data["properties"], published.data["events"])), repr(composing.names(self.document)),
                repr([sorted(model.scenes), sorted(model.prefabs), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"]), {id: item["name"] for id, item in model.project.data["inputs"].items()}]),
-               repr([item["id"] for item in element.get("options", ())]), self.desk.canvas.document.kind, repr(self.targets()))
+               repr([item["id"] for item in element.get("options", ())]), self.desk.canvas.document.kind, repr(self.targets()), repr(self.desk.state_words(id)))
         if key != self.key:
             self.key = key
             self.rebuild(element)
@@ -203,7 +206,9 @@ class ElementPanel(QWidget):
         self.caption = Caption()
         self.caption.show_words(part_icon(element["type"]), f"{PARTS[element['type']]}のプロパティ")
         column.addWidget(self.caption)
-        for title, build in (("基本", self.build_basic), ("配置", self.build_place), ("見た目", self.build_look), ("内容", self.build_content),
+        # ステート編集では、そのステートで変えられるものだけを示す
+        for title, build in (("表示", self.build_state), ("位置", self.build_own_place), ("出現と消失の動き", self.build_own_tweens)) if self.desk.marking else (
+                             ("基本", self.build_basic), ("配置", self.build_place), ("見た目", self.build_look), ("内容", self.build_content),
                              ("ランタイムで表示する情報", self.build_data), ("操作", self.build_starts), ("カーソルの移動", self.build_moves)):
             self.section = Section(title, self.closed)
             if build(element) is not False:
@@ -246,7 +251,80 @@ class ElementPanel(QWidget):
             return False
         return self.desk.rename(self.id, to)
 
+    # ---- ステート
+
+    def build_state(self, element):
+        """編集しているステートでの表示。"""
+        desk = self.desk
+        self.section.form.lines.addRow(plain(part_words(element, self.model), objectName="title"))
+        options = [(None, f"指定しない（{stating.SHOWS[desk.rest(self.id)]}）"), *stating.SHOWS.items()]
+        self.add("show", desk.show_label, Choice(options, None, lambda value: desk.set_shows([self.id], value),
+                                                 "「操作を止める」では、見た目はそのままで、操作を受け付けず、カーソルも移りません。「指定しない」では、親、「共通」、遷移元のどれかに従います"),
+                 lambda element: desk.own(self.id).get("show"))
+        self.build_hidden()
+
+    def seen(self):
+        """ステートで示していて、位置と動きを決められるか。"""
+        return bool(self.desk.named) and self.desk.shows[self.id][0] != "Hidden"
+
+    def build_hidden(self):
+        """示していないときに、次にすることを示す。"""
+        if self.desk.named and not self.seen():
+            self.note("このステートでは表示しません。表示すると、位置と、出現と消失の動きを決められます。")
+
+    def build_own_place(self, element):
+        """このステートだけの位置。"""
+        desk = self.desk
+        if not self.seen():
+            return False
+        if self.arranged:
+            self.note("親が自動で整列しているため、位置は変えられません。")
+            return None
+        own = bool(desk.own(self.id).get("place"))
+        self.add("ownPlace", "", Check("このステートだけの位置", own, lambda on: desk.own_place(self.id, on),
+                                       "入れると、今の位置を写し、このステートだけの位置にします。外すと、シーン編集の位置に戻ります"), lambda element: bool(desk.own(self.id).get("place")))
+        if not own:
+            self.note("残している遷移元のステートの位置で示しています。" if stating.borrowed(self.document, desk.named, desk.calls, self.id, "place") else
+                      "シーン編集の位置で示しています。キャンバスで動かすと、このステートだけの位置になります。")
+            return None
+        for axis, label in enumerate(("位置 X", "位置 Y")):
+            self.add(("placeX", "placeY")[axis], label, Real(-100000, 100000, 0, lambda value, axis=axis: self.set_place(axis, value), 1, "アンカーからピボットまでの距離です"),
+                     lambda element, axis=axis: element["rect"]["position"][axis])
+        picker = AnchorPicker()
+        picker.picked.connect(lambda across, down: desk.apply_rects([composing.set_anchor(self.document, self.id, across, down, False, True)], [self.id], "アンカーを変える"))
+        for names, made in picker.buttons.items():
+            # 伸縮するかは、ステートごとには変えられない
+            made.setEnabled(tuple(name == "Stretch" for name in names) == self.stretch)
+        self.section.form.add("anchor", "アンカー", picker)
+        self.fields["anchor"] = picker
+        self.loaders.append(lambda element: picker.show_anchor(composing.anchor_names(element["rect"])))
+        desk.build_align(self.section.form.lines, [self.id])
+        return None
+
+    def set_place(self, axis, value):
+        place = list(self.element["rect"]["position"])
+        place[axis] = value
+        return self.set_rect("位置を変える", f"place{axis}", position=place)
+
+    def build_own_tweens(self, element):
+        """このステートで使う Tween。"""
+        desk = self.desk
+        if not self.seen():
+            return False
+        self.add("tweens", "使う Tween", Choice(desk.tween_choices(), None, lambda value: desk.use_tween(self.id, value),
+                                              "このステートに移るときと離れるときに、この部品をどう動かすかです。中身は、下の「Tween」で変えます"), lambda element: desk.tween_choice(self.id))
+        self.note("下の「Tween」で、動きを確かめ、変えられます。変えると、このステートだけの Tween になります。")
+        return None
+
+    def set_rect(self, label, number=None, /, **rect):
+        return self.desk.set_rect(self.id, label, (self.id, number) if number else None, rect)
+
     # ---- 配置
+
+    def build_replaced(self):
+        """ここでの位置の変更が及ばないステートを示す。"""
+        if self.desk.machine and (others := [stating.word(self.document, state) for state in stating.moving(self.document, self.id)]):
+            self.note(f"ステート「{'」「'.join(others)}」では、位置を置き換えています。ここで変えても、そのステートの位置は変わりません。")
 
     def build_place(self, element):
         if self.root:
@@ -254,12 +332,13 @@ class ElementPanel(QWidget):
         elif self.arranged:
             self.note("親が自動で整列しているため、位置は変えられません。順は、ヒエラルキーで変えられます。")
         else:
+            self.build_replaced()
             self.build_anchor()
         for axis, (place, size, mark, low, high) in enumerate((("位置 X", "幅", "W", "左の余白", "右の余白"), ("位置 Y", "高さ", "H", "下の余白", "上の余白"))):
             if self.root or self.arranged:
                 self.add(("width", "height")[axis], mark, self.real(axis, "sizeDelta", 0, f"部品の{size}です"), lambda element, axis=axis: element["rect"]["sizeDelta"][axis])
             elif self.stretch[axis]:
-                field = Several((low[0], high[0]), [0, 0], lambda values, axis=axis: self.set("余白を変える", f"inset{axis}", rect=composing.from_insets(
+                field = Several((low[0], high[0]), [0, 0], lambda values, axis=axis: self.set_rect("余白を変える", f"inset{axis}", **composing.from_insets(
                     self.element["rect"], axis, *values)), tips=(f"親の端からの、{low}です", f"親の端からの、{high}です"))
                 self.add(("insetX", "insetY")[axis], ("左右の余白", "上下の余白")[axis], field, lambda element, axis=axis: composing.insets(element["rect"], axis))
             else:
@@ -285,7 +364,7 @@ class ElementPanel(QWidget):
         rect = self.element["rect"]
         place, size = list(rect["position"]), list(rect["sizeDelta"])
         place[axis], size[axis] = values
-        return self.set("配置を変える", f"axis{axis}", rect=dict(position=place, sizeDelta=size))
+        return self.set_rect("配置を変える", f"axis{axis}", position=place, sizeDelta=size)
 
     def build_anchor(self):
         picker = AnchorPicker()
@@ -305,7 +384,7 @@ class ElementPanel(QWidget):
                  lambda element: element["rect"]["pivot"])
 
     def pick_anchor(self, across, down):
-        self.apply([composing.set_anchor(self.document, self.id, across, down, self.with_pivot, self.keep)], "アンカーを変える")
+        self.desk.apply_rects([composing.set_anchor(self.document, self.id, across, down, self.with_pivot, self.keep)], [self.id], "アンカーを変える")
 
     def set_range(self, axis, values):
         """1 つの軸の、アンカーの範囲。"""
@@ -319,7 +398,7 @@ class ElementPanel(QWidget):
 
     def set_anchor(self, label, **values):
         item = dict(op="SetAnchor", **composing.key_of(self.document), id=self.id, keepPosition=self.keep)
-        return self.apply([item | values], label)
+        return self.desk.apply_rects([item | values], [self.id], label)
 
     # ---- 見た目
 

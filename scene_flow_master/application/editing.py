@@ -11,7 +11,7 @@ from ..core import forms
 from ..core.ids import check_id
 from ..core.model import SCENE_KINDS, Document, Model, elements
 from ..core.problem import Problem, Problems
-from ..core.references import all_references
+from ..core.references import Key, all_references
 from ..core.stage import Stage
 
 FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Prefab": "Prefabs"}
@@ -45,10 +45,6 @@ def numbered(name, used):
         number += 1
     used.add(result.casefold())
     return result
-
-
-class Key(str):
-    """値ではなく、項目の名前としての参照。場所の最後に使う。"""
 
 
 class Edit:
@@ -208,7 +204,8 @@ class Edit:
         """部品と、きっかけの ID。小文字に揃える。"""
         names = {element["id"].casefold() for _, element in elements(document)}
         triggers = {item["id"].casefold() for _, element in elements(document) for item in element.get("interactions", ())}
-        return names, triggers | {item["id"].casefold() for item in document.data.get("triggers", ())}
+        states = (document.data.get("stateMachine") or {}).get("states", ())
+        return names, triggers | {item["id"].casefold() for holder in (document.data, *states) for item in holder.get("triggers", ())}
 
     def rename_inside(self, element, document, to=None):
         """別の場所に入れる部品の ID を、重ならないように付け直し、互いの参照も直す。to は、根の部品の ID。"""
@@ -228,6 +225,7 @@ class Edit:
             for side, move in item.get("navigation", {}).items():
                 if isinstance(move, str) and move in mapping:
                     item["navigation"][side] = mapping[move]
+        return mapping
 
     def note(self, document, old, new):
         """自動で付けた ID を、結果に示す。"""

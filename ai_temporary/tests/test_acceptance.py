@@ -15,10 +15,14 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("pytestqt")
 
+from PySide6.QtCore import QPointF
+from PySide6.QtWidgets import QMenu
+
 from scene_driver import Artist
 from scene_flow_master.application import saving
 from scene_flow_master.cli import execute
 from test_scene_page import opened
+from test_state_flow import Drawer
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -81,6 +85,48 @@ def finish_game(hand):
     hand.build("Credit", ("Back", "Click"), (), [dict(action="GoBack")])
 
 
+def only(hand, state, id):
+    """シーン編集で置いた部品を、ステート編集で、そのステートだけに示す。"""
+    hand.state(state)
+    hand.canvas.choose([id])
+    menu = QMenu()
+    hand.sheet.fill_shows(menu)
+    next(entry for entry in menu.actions() if entry.text() == "このステートだけに表示").trigger()
+
+
+def add_state(window, monkeypatch):
+    """お店に「持ち物」のボタンと、開いて閉じるステートを加える。つなぐのは、ステートグラフの線とメニューだけ。"""
+    menus = []
+    monkeypatch.setattr(QMenu, "popup", lambda menu, *_: menus.append(menu))
+    hand = Drawer(window, monkeypatch)
+    hand.menus = menus
+    page = hand.open("Shop")
+    hand.add(button("OpenBag", "持ち物", 16, 64, 104, 24, "Button"))
+    only(hand, "Top", "OpenBag")
+    hand.graph()
+    # 端子から何もない所へ線を引き、新しいステートを作って呼ぶ
+    hand.picks[:] = [1]
+    hand.name_state("Bag", "持ち物")
+    hand.drag(hand.dot("Top", hand.row("Top", ("OpenBag", "Click"))), hand.blank())
+    assert ("Top", "CallState", "Bag") in hand.links() and page.state == "Bag" and not hand.picks and not hand.answers
+    hand.state(None)
+    hand.add(dict(id="BagPanel", type="Panel", style="Window", rect=dict(sizeDelta=[256, 104]), tweens=dict(enter=[pop("scale", [0.9, 0.9])]), children=[
+        dict(id="BagText", type="Label", text=dict(value="持ち物は、まだ何もありません。", align="Center"), rect=dict(position=[0, 20], sizeDelta=[224, 32])),
+        button("BagClose", "とじる", 88, 16, 80, 24, "Button")]))
+    only(hand, "Bag", "BagPanel")
+    hand.canvas.choose([])
+    hand.fill(page.state_panel.form, keepCaller=True, initial="BagClose", cancelElement="BagClose")
+    # 閉じるボタンの端子に、戻る動作を加える
+    hand.state(None)
+    page.add_start("Shop", "BagClose", "Click")
+    hand.graph()
+    node, row = hand.view.node_items["Bag"], hand.row("Bag", ("BagClose", "Click"))
+    hand.pick(hand.view.mapFromScene(node.pos() + QPointF(100, node.port_point(row).y())), "「前のステートに戻る」を追加")
+    machine = page.document.data["stateMachine"]
+    assert [item["id"] for item in machine["states"]][-1] == "Bag" and not {"OpenBag", "BagPanel"} & machine["common"].keys()
+    return hand
+
+
 def finish_tool(hand):
     """設定に「この道具について」を足し、ダイアログを開いて、閉じられるようにする。"""
     hand.scene("Dialog", "About", "この道具について")
@@ -97,6 +143,16 @@ def finish_tool(hand):
     hand.build("About", ("Close", "Click"), (), [dict(action="CloseDialog", result="Closed")])
 
 
+def tour(folder):
+    """加えたステートを、コンソール操作で開いて閉じる手順。"""
+    file = folder / "Tour.json"
+    press = lambda *inputs: [dict(do="Input", input=name) for name in inputs]
+    file.write_text(json.dumps(dict(type="SimulationScript", formatVersion=1, start="Shop", steps=[
+        dict(do="Wait", until="Idle"), *press("Down", "Down", "Down"), dict(do="Expect", state="Top", focus="OpenBag"), *press("Submit"), dict(do="Wait", until="Idle"), dict(do="Expect", state="Bag", calls=["Top"], focus="BagClose"),
+        *press("Cancel"), dict(do="Wait", until="Idle"), dict(do="Expect", state="Top", calls=[], focus="OpenBag")])), "utf-8")
+    return file
+
+
 CASES = dict(ForestShop=(finish_game, "screen", "Credit", "Names", "SettingGame"), TaskBoard=(finish_tool, "dialog", "About", "Words", "Preference"))
 
 
@@ -111,6 +167,8 @@ def test_draft_to_specification(name, drafts, qtbot, tmp_path, monkeypatch):
     window = opened(qtbot, monkeypatch, root)
     hand = Artist(window, monkeypatch)
     finish(hand)
+    if name == "ForestShop":
+        hand = add_state(window, monkeypatch)
     hand.window.tabs.setCurrentIndex(0)
     window.select(made)
     window.flow.inspector.scene_panel.form.fields["locked"].click()
@@ -123,6 +181,12 @@ def test_draft_to_specification(name, drafts, qtbot, tmp_path, monkeypatch):
     refused = cli(root, *order(tmp_path, change), code=3)
     assert refused["errors"][0]["code"] == "ELEMENT_LOCKED"
     cli(root, *order(tmp_path, dict(op="SetScene", id=opener, values=dict(memo="設定の画面。最後のボタンは、人間が加えた"))))
+    if name == "ForestShop":
+        # 人間が加えたステートを、AI が CLI で調べ、変え、たどる
+        found = {(item["state"], item["action"], *item["targets"]) for item in cli(root, "flow", "--states", "Shop")["data"]["transitions"]}
+        assert {("Top", "CallState", "Bag"), ("Bag", "ReturnState", "Top")} <= found
+        cli(root, *order(tmp_path, dict(op="SetState", scene="Shop", id="Bag", values=dict(memo="人間が加えた。持ち物の一覧は、まだない"))))
+        cli(root, "simulate", "--input", str(tour(tmp_path)))
     window.check_outside()
     assert "最後のボタン" in window.project.model.scenes[opener].data["memo"]
     # 仕上げたものを出力する
@@ -132,6 +196,8 @@ def test_draft_to_specification(name, drafts, qtbot, tmp_path, monkeypatch):
     moves = [(item["scene"], item["element"], item["action"], item["target"]) for item in json.loads((output / "Flow.json").read_bytes())["transitions"]]
     assert (opener, words == "Names" and "Credit" or "About", "GoToScreen" if kind == "screen" else "OpenDialog", made) in moves
     assert (output / f"Images/{kind.capitalize()}s/{made}.png").is_file()
+    if name == "ForestShop":
+        assert (output / "Images/States/Shop/Bag.png").is_file()
     assert cli(root, "info")["data"]["output"]["upToDate"] is True
     assert set(saving.load(root).model.scenes) > {made, opener}
     if place := os.environ.get("SFM_ACCEPTANCE"):

@@ -201,6 +201,24 @@ class SuppressDialog(Asking):
         return self.whole.isChecked(), self.reason.toPlainText().strip()
 
 
+class StateDialog(NameDialog):
+    """新しいステートの、ID、名前、説明。"""
+
+    def __init__(self, parent, text, used, note=""):
+        super().__init__(parent, "ステートを作成", "ステート", text, used, note)
+        self.accept_button.setText("作成")
+        self.name = QLineEdit(maxLength=100, toolTip="一覧に示す名前です。日本語を使えます。空でもかまいません")
+        self.memo = QPlainTextEdit(toolTip="このステートの目的です。AI への指示にも含めます。空でもかまいません", tabChangesFocus=True)
+        self.memo.setFixedHeight(70)
+        self.form.insertRow(1, "名前", self.name)
+        self.form.insertRow(2, "説明", self.memo)
+        self.line.setFocus()
+
+    @property
+    def answer(self):
+        return self.line.text(), self.name.text(), self.memo.toPlainText()[:4000]
+
+
 class WordsDialog(Asking):
     """コンテナ、シーン、プレハブなどの、名前と説明。"""
 

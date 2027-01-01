@@ -43,7 +43,8 @@ def picture(player, painter):
 
 def run(project, script, output=None):
     size = rendering.area(project.model, script.get("size"))
-    player = Player(project.model, size, images.painter(project).fonts, script.get("start"), script.get("screen"))
+    player = Player(project.model, size, images.painter(project).fonts, script.get("start"), script.get("screen"),
+                    state=script.get("state"), caller=script.get("caller"))
     player.pad = script.get("gamepad", player.pad)
     steps, errors = [], []
     # 始めたときに鳴った BGM は、最初の手順に含める
@@ -79,9 +80,13 @@ def _answer(player):
 def state(player):
     """手順の後の状態。"""
     focus = player.position
+    # スクリーンがなければ、始めたシーンのステートとする
+    main = player.screen or next(iter(player.base() + player.dialogs), None)
     return dict(screen=player.screen and player.screen.id, layouts=[shown.id for shown in player.base() if shown is not player.screen],
                 dialogs=[shown.id for shown in player.dialogs if not shown.common], commonDialog=any(shown.common for shown in player.dialogs),
                 toasts=[dict(slot=shown.action["slot"], text=shown.action["text"]) for shown in player.scenes() if shown in player.toasts],
+                state=main and main.state, calls=list(main.callers) if main else [],
+                states={shown.id: shown.state for shown in player.base() + player.dialogs if shown.state},
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
                 bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
 
@@ -190,7 +195,7 @@ def _perform(project, player, step, output):
 
 def _expect(player, step):
     now, wrong = state(player), []
-    for key in ("screen", "layouts", "dialogs", "commonDialog", "toasts", "focus", "bgm", "mode", "ended"):
+    for key in ("screen", "layouts", "dialogs", "commonDialog", "toasts", "state", "calls", "states", "focus", "bgm", "mode", "ended"):
         if key not in step:
             continue
         wanted, found = step[key], now[key]

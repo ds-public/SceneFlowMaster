@@ -7,6 +7,8 @@ from .structure import branches, starts
 
 MOVES = {"GoToScreen": "screen", "OpenLayout": "layout", "CloseLayout": "layout", "OpenDialog": "dialog", "OpenCommonDialog": None,
          "GoBack": None, "CloseDialog": None, "CloseAllDialogs": None, "Quit": None}
+# 同じシーンの中の、ステートの遷移
+STATES = {"GoToState", "CallState", "ReturnState"}
 OPENS = {"OpenLayout", "OpenDialog"}
 RESULTS = dict(Branch="Branch", OpenDialog="DialogResult", OpenCommonDialog="CommonDialogResult")
 
@@ -31,15 +33,15 @@ class Transition:
                     target=self.target, overridden=self.overridden)
 
 
-def _moves(actions, conditions=()):
+def moves(actions, wanted=MOVES, conditions=()):
     """並びの中の、遷移になる動作を、そこに達する条件とともに返す。"""
     for item in actions:
-        if item["action"] in MOVES:
+        if item["action"] in wanted:
             yield conditions, item
         kind = RESULTS.get(item["action"])
         for spot, inner in branches(item):
             name = item["cases"][spot[1]]["name"] if kind == "Branch" else spot[1]
-            yield from _moves(inner, (*conditions, (kind, name)))
+            yield from moves(inner, wanted, (*conditions, (kind, name)))
 
 
 def scene_transitions(screen, document, overrides=None):
@@ -63,7 +65,7 @@ def scene_transitions(screen, document, overrides=None):
 def _written(screen, document, element, items, overrides):
     for start, actions in items:
         changed = start["id"] in overrides
-        for conditions, item in _moves(overrides[start["id"]] if changed else actions):
+        for conditions, item in moves(overrides[start["id"]] if changed else actions):
             key = MOVES[item["action"]]
             target = item[key] if key else None
             if item["action"] == "CloseLayout" and target is None:

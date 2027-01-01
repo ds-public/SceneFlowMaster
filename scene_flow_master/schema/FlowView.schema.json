@@ -37,6 +37,40 @@
 			},
 			"default": {}
 		},
+		"stateNodes": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"type": "object",
+				"propertyNames": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"additionalProperties": {
+					"type": "object",
+					"properties": {
+						"position": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						}
+					},
+					"required": [
+						"position"
+					],
+					"additionalProperties": false
+				}
+			},
+			"default": {}
+		},
 		"notes": {
 			"type": "array",
 			"items": {

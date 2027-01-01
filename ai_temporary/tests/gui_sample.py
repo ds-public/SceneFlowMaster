@@ -96,14 +96,22 @@ FOREST = {
         *press("TabNext"), *expect(layouts=["Footer", "SettingGame"]), *press("Down", "Down", "Submit"), *press("TabPrevious"),
         *press("Down", "Left", "Left"), *press("Cancel", "Cancel"), *expect(screen="Title", focus="Setting"),
         *press("Up", "Submit", choose=["セーブデータなし"]), *expect(screen="Title", toasts=said("セーブデータがありません")), WAIT, WAIT,
-        *press("Up", "Submit"), *expect(screen="Opening"), *MOVIE, *expect(screen="Shop", focus="Goods#0", bgm="ForestTheme"),
-        *press("Down", "Submit", choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *press("Submit"), *expect(dialogs=[], toasts=said("お買い上げ ありがとう！")),
-        *press("Cancel", "Cancel"), *expect(screen="Title"), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
+        *press("Up", "Submit"), *expect(screen="Opening"), *MOVIE, *expect(screen="Shop", state="Top", focus="Buy", bgm="ForestTheme"),
+        *press("Submit"), *expect(state="Category", calls=["Top"], focus="Categories#0"), *press("Down", "Cancel"), *expect(state="Top", calls=[], focus="Buy"),
+        *press("Submit"), *expect(focus="Categories#1"), *press("Submit"), *expect(state="GoodsList", calls=["Top", "Category"], focus="Goods#0"),
+        *press("TabNext", "WearerNext", "Down", "Submit"), *expect(state="ConfirmBuy", focus="BuyYes"),
+        *press("Cancel", "Cancel"), *expect(state="GoodsList", focus="Goods#1"),
+        *press("Submit"), *press("Submit", choose=["装備できる品を買えた"]), *expect(state="ConfirmEquip", calls=["Top", "Category", "GoodsList"], focus="EquipYes"),
+        *press("Submit"), *expect(state="GoodsList", calls=["Top", "Category"], focus="Goods#1", toasts=said("装備しました")), WAIT, WAIT,
+        *press("Submit"), *press("Submit", choose=["装備できない品を買えた"]), *expect(state="GoodsList", toasts=said("お買い上げ ありがとう！")),
+        *press("Cancel"), *expect(state="Category", focus="Categories#1"), *press("Cancel"), *expect(state="Top", focus="Buy"), *press("Cancel", "Cancel"), *expect(screen="Title", state=None), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
     "Mouse": [
         WAIT, *click("Setting"), *click("TabGame"), *click("Vibration"), *click("Fast"), *click("TabSound"), *click("BgmVolume"), *click("Back"),
         *expect(screen="Title"), *click("Continue", choose=["セーブデータなし"]), *expect(toasts=said("セーブデータがありません")), *click("Start"), *click("Skip"),
-        *expect(screen="Shop"), *click("Goods", item=1, choose=["買えた"]), *expect(dialogs=["ConfirmBuy"]), *click("Yes"),
-        *expect(dialogs=[], toasts=said("お買い上げ ありがとう！")), *click("Back"), *expect(screen="Title"), *click("Quit"), *click("@CommonDialog/Button0"), *expect(ended=True)],
+        *expect(screen="Shop", state="Top"), *click("Buy"), *click("Categories", item=0), *expect(state="GoodsList"), *click("Small1"), *click("WearerNext"),
+        *click("Goods", item=1), *expect(state="ConfirmBuy"), *click("BuyYes", choose=["持ちきれない"]), *expect(state="GoodsList", toasts=said("これ以上は持てません")), WAIT, WAIT,
+        *click("Goods", item=1), *click("BuyYes", choose=["装備できる品を買えた"]), *expect(state="ConfirmEquip"), *click("EquipNo"), *expect(state="GoodsList"),
+        *click("Back"), *click("Back"), *expect(state="Top"), *click("Leave"), *expect(screen="Title"), *click("Quit"), *click("@CommonDialog/Button0"), *expect(ended=True)],
 }
 TASKS = {
     "Console": [

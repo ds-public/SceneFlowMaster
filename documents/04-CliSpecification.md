@@ -40,9 +40,9 @@ python -m scene_flow_master <コマンド> [対象] [オプション]
 | `info` | プロジェクトの設定、件数、照合値、指示書の新旧 |
 | `list [--kind 種別]` | シーン、プレハブ、スタイル、素材の一覧 |
 | `get 種別 ID [--element 部品]` | 定義 |
-| `flow [--from シーン]` | 遷移の一覧。[データ形式 第 12 章](03-DataFormat.md#12-指示書の遷移の一覧) と同じ形 |
+| `flow [--from シーン \| --states シーン]` | 遷移の一覧。[データ形式 第 12 章](03-DataFormat.md#12-指示書の遷移の一覧) と同じ形。`--states シーン` は、そのシーンのステートと、その遷移だけを示す。`--from` とは同時に使えない |
 | `refs 種別 ID` | 参照元 |
-| `rects シーン [--size WxH]` | 部品ごとの、画面の上での位置と大きさ |
+| `rects シーン [--size WxH] [--scene-state ステート]` | 部品ごとの、画面の上での位置と大きさ。`--scene-state` を省くと、ステートに関わらず、すべての部品を示す |
 | `validate [シーン]` | 検証の結果 |
 | `history` | 保存の履歴 |
 | `autosaves` | 自動で退避したデータの一覧 |
@@ -84,6 +84,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--screen ID` | なし | レイアウトなどを描くときに、背後に表示するスクリーン |
 | `--focus 部品`、`--hover 部品`、`--press 部品` | なし | その状態で描く |
 | `--state 部品=状態` | なし | 状態を指定する。繰り返して指定できる |
+| `--scene-state ステート` | 最初のステート | 描くシーンのステート。部品の状態を指定する `--state` とは別のもの。重ねるほかのシーンは、最初のステートで描く |
+| `--caller ステート` | 呼ぶステートのうち、一覧で先のもの | `keepCaller` のステートの遷移元 |
 | `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿。描く対象に当てはめる。スクリーンでは、レイアウトにも当てはめる |
 | `--mode モード` | `MousePointer` | 入力ガイドアイコンの図柄を決める入力モード。カーソルは変わらない |
 | `--gamepad 種類` | `Xbox` | 入力ガイドアイコンの、ゲームパッドの種類。`Xbox`、`DualShock4`、`DualSense`、`Switch` |
@@ -95,7 +97,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 `render-input-guides --output-dir DIR` は、入力ガイドアイコンのすべての図柄を、`{図柄の名前}.png` として出力する。同じ名前のファイルは置き換える。差し替える画像を作るときの、もとにできる。
 
-`render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。ただし、見出しには ID も示す。長いほうの辺が 8192 を超えるときは、縮小する。
+`render-flow --output FILE` は、遷移図の PNG を出力する。ノードと線は [GUI 仕様 第 2 章](05-GuiSpecification.md#2-フロー編集) と同じ示し方とする。ただし、見出しには ID も示す。長いほうの辺が 8192 を超えるときは、縮小する。`--states シーン` を付けると、そのシーンの、ステートの遷移図にする。ノードに各ステートの姿を示し、`GoToState` は片方の矢印、`CallState` は両端の矢印の線とする。`ReturnState` は線にせず、「戻る」と示す。
 
 ### 3.5 プレビューの操作
 
@@ -129,11 +131,11 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`ended`（終了したか）が一致しなければ、エラーとする |
+| `Expect` | `state`（スクリーンのステート）、`calls`（その遷移元の記録。古い順）、`states`（ステートを持つ、表示中のシーンごとのステート）、`screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
-- 結果には、手順ごとに、表示中のシーン、履歴、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
-- `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さ、`gamepad` は、ゲームパッドの種類（既定は `Xbox`）とする。
+- 結果には、手順ごとに、表示中のシーン、履歴、ステート（`state`、`calls`、`states`）、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
+- `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さ、`gamepad` は、ゲームパッドの種類（既定は `Xbox`）とする。`state` は、始めるシーンのステート（省くと最初のもの）、`caller` は、その遷移元とする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
 
 | `result` | 内容 |
@@ -146,6 +148,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `Switched` | コンソール操作に切り替え、カーソルを表示しただけで、移動も決定もしていない |
 | `Unused` | 対応する動作や移動先がない |
 
+- スクリーンを表示していないとき、`state` と `calls` は、始めたシーンのものとする。
 - 始めたときの入力モードは、`MousePointer` である。最初の方向か決定の入力は、`Switched` になる。
 - `Expect` が一致しなくても、残りの手順を続け、一致しなかったものをすべて示す。ほかのエラーでは、そこで止める。
 - 時間が進まない繰り返しと、10 分進めても終わらない `Idle` は、エラーとする。
@@ -153,7 +156,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 ### 3.6 指示書の出力
 
-`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。比べるのは、出現 Tween を終えた姿と、出現と消失の途中の姿とする。違いがあれば、`IMAGE_DIFFERENCE` のエラーとし、出力しない。
+`deploy [--verify]` は、指示書を出力する。`--verify` は、出力した JSON を JSON Schema で調べ、出力した内容から描いた PNG を、制作データから描いたものと比べる。比べるのは、出現 Tween を終えた姿と、出現と消失の途中の姿とし、ステートを使うシーンでは、ステートごとに比べる。違いがあれば、`IMAGE_DIFFERENCE` のエラーとし、出力しない。
 
 - 形式の確認は、`--verify` がなくても行う。
 - 結果の `data` には、変更の結果に加え、出力先 `output`、ファイルの数 `fileCount`、使っている仮の素材 `provisionalAssets` を返す。
@@ -203,6 +206,10 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | UI 部品の移動 | `MoveElement` | `scene`、`id`、`parent`、`index`、`keepPosition`、`toScene` |
 | 整列 | `AlignElements`、`DistributeElements` | `scene`、`ids`、`mode`、`spacing` |
 | アンカー | `SetAnchor` | `scene`、`id`、`anchorMin`、`anchorMax`、`pivot`、`keepPosition` |
+| ステート | `CreateState`、`SetState`、`DuplicateState`、`RenameState`、`DeleteState`、`MoveState` | `scene`、`id`、`values`、`to`、`index`、`keepShown` |
+| ステートごとの部品 | `SetStateElements` | `scene`、`state`、`elements` |
+| ステートの全体の設定 | `SetStateMachine` | `scene`、`values` |
+| ステートの遷移図 | `SetStatePosition`、`ArrangeStates` | `scene`、`id`、`position` |
 | きっかけ | `SetInteraction`、`DeleteInteraction`、`SetTrigger`、`DeleteTrigger` | `scene`、`element`、`interaction`、`trigger` |
 | Tween | `ApplyTweenPreset` | `scene`、`id`、`preset` |
 | プレハブ | `CreatePrefab`、`SetPrefab`、`DuplicatePrefab`、`RenamePrefab`、`DeletePrefab` | `id`、`values`、`fromElement` |
@@ -232,6 +239,14 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - 参照されているものの削除は、`--confirm` があっても `REFERENCE_IN_USE` のエラーとする。先に参照を取り除く。同じ操作列で行える。
 - 複製には、ロックを引き継がない。`fromElement` で作るプレハブには、`interactions` を含めない。元の部品は変わらない。
 - `DeleteAsset` では、ほかの素材が使っていなければ、ファイルも削除する。保存の履歴から戻せる。
+- `CreateState` は、ステートのないシーンでは、ステートを使うようにし、作ったものを最初のステートとする。このとき `keepShown` が `true` なら、シーンに直接置いた部品を、すべて「共通」の `Shown` にする。既定の `false` では、指定するまで、どの部品も示さない。
+- `SetState` では、`id` と `elements` を変えられない。`elements` は `SetStateElements` で変える。
+- `SetStateElements` は、書いた部品だけを変える。値は `{ "show", "place", "tweens" }` とし、表示だけなら `"Shown"` と直接書ける。`null` は指定を取り除く。`state` を省くと「共通」を変え、表示だけを書ける。ロックした部品は変えられない。
+- `SetStateMachine` の `values` には、`initial` と `onReturn` を書ける。`null` は、すべてのステートを削除し、ステートを使わないシーンに戻す（`--confirm` が必要）。
+- `DeleteState` では、最初のステートと、動作が使っているステートを削除できない。`RenameState` は、動作の参照も直す。
+- `SetTrigger` の `state` にステートの ID を書くと、そのステートのきっかけにする。`DeleteTrigger` は、ステートのきっかけも ID で探す。
+- 部品の削除、移動、複製、ID の変更は、ステートごとの指定にも反映する。複製した部品は、元と同じステートで示す。
+- `SetStatePosition` の `position` を `null` にすると、自動の位置に戻す。`ArrangeStates` は、すべてのノードを並べ直す。
 - きっかけの一部だけを変える操作はない。`SetInteraction` と `SetTrigger` は、同じ ID があれば全体を置き換え、なければ加える。
 
 ## 5. 確認とロック
@@ -241,6 +256,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - `Unlock`。AI は、人間の指示があるときだけ使う
 - ロックした対象の内容か、ロックそのものが変わる `undo` と `redo`。AI は、人間の指示があるときだけ使う
 - シーン、プレハブの削除
+- `SetStateMachine` での、すべてのステートの削除
 - 素材の差し替えと削除
 - 解像度の種類の変更
 - 指示書の出力先にある、管理していないファイルと、手で変えたファイルの、置き換えか削除
@@ -306,6 +322,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | プロジェクトの作成と共通設定 | `create-project`、`SetProject`、入力の割り当ての操作 |
 | フロー編集 | シーンときっかけの操作、`flow`、`render-flow`、フロー編集の操作 |
 | シーン編集 | UI 部品、整列、アンカー、Tween、スタイルの操作、`render`、`rects` |
+| ステートの編集、遷移図 | ステートの操作、`SetTrigger`、`SetInteraction`、`flow --states`、`render-flow --states`、`render --scene-state` |
 | プレハブの編集 | プレハブの操作 |
 | 図柄の一覧 | `render-input-guides` |
 | トースト、汎用ダイアログの編集 | `SetProject`、`render-toast`、`render-common-dialog` |

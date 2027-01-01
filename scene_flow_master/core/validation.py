@@ -1,7 +1,7 @@
 """文書をまたぐ検証。documents/02-Specification.md 第 12 章のうち、配置の計算に頼らないもの。"""
 
-from . import guiding
-from .flow import scene_transitions, screen_transitions
+from . import guiding, states
+from .flow import MOVES, STATES, scene_transitions, screen_transitions
 from .forms import joined
 from .model import elements
 from .problem import Problem
@@ -9,7 +9,7 @@ from .references import published_values, references
 from .structure import fits, placed_actions, starts
 
 LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", prefab="プレハブ",
-              style="スタイル", input="入力", scene="シーン", element="部品", asset="素材")
+              style="スタイル", input="入力", scene="シーン", element="部品", asset="素材", state="ステート")
 KINDS = dict(Image="画像", Bgm="BGM", Se="SE", Font="フォント")
 LEAVES = {"GoToScreen", "GoBack", "Quit"}
 
@@ -33,6 +33,9 @@ def validate(model, more=()):
     warnings += _overlaps(model)
     warnings += _buttons(model)
     warnings += _unguided(model)
+    for document in model.scenes.values():
+        if states.machine(document):
+            warnings += _states(model, document)
     warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
     warnings += _provisional(model)
@@ -54,9 +57,9 @@ def _unknown(kind, name, place):
 
 
 def _references(model, document):
-    own = {element["id"] for _, element in elements(document)}
+    own = dict(element={element["id"] for _, element in elements(document)}, state=set(states.names(document)))
     for item in references(model, document):
-        if not (item.name in own if item.kind == "element" else model.exists(item.kind, item.name)):
+        if not (item.name in own[item.kind] if item.kind in own else model.exists(item.kind, item.name)):
             yield _unknown(item.kind, item.name, item.place)
 
 
@@ -163,12 +166,15 @@ def _dialogs(model):
 def _cancels(model):
     """キャンセルのボタンに、押せないものを指定している。ない部品は、_references で示す。"""
     for document in model.scenes.values():
-        name = document.data["cancelElement"]
-        found = next((element for _, element in elements(document) if element["id"] == name), None)
-        prefab = found and model.prefabs.get(found.get("prefab"))
-        inside = [element for _, element in elements(prefab)] if prefab else [found]
-        if found and all(element["type"] != "Button" for element in inside):
-            yield Problem("INVALID_VALUE", "キャンセルのボタンには、ボタンを指定してください。", **document.place, element=name, path="cancelElement", value=name)
+        names = [("cancelElement", document.data["cancelElement"])]
+        if machine := states.machine(document):
+            names += [(f"stateMachine.states[{index}].cancelElement", item["cancelElement"]) for index, item in enumerate(machine["states"])]
+        for path, name in names:
+            found = next((element for _, element in elements(document) if element["id"] == name), None)
+            prefab = found and model.prefabs.get(found.get("prefab"))
+            inside = [element for _, element in elements(prefab)] if prefab else [found]
+            if found and all(element["type"] != "Button" for element in inside):
+                yield Problem("INVALID_VALUE", "キャンセルのボタンには、ボタンを指定してください。", **document.place, element=name, path=path, value=name)
 
 
 def _guides(model):
@@ -185,43 +191,101 @@ def _guides(model):
 
 def _unguided(model):
     """コンソール操作で使えないボタンと、使う入力を示していないボタン。"""
-    bar = model.project.data["guideBar"]["enabled"]
     for document in model.scenes.values():
-        parts = [element for _, element in elements(document)]
-        guides = [element for element in parts if element["type"] == "InputGuide"]
-        shown = {element["button"] for element in guides} - {None}
-        named = {element["input"] for element in guides if element["button"] is None and element["source"] == "Input"}
-        named |= {item["input"] for item in document.data["guides"] or () if bar and item["source"] == "Input"}
-        cancel = document.data["cancelElement"]
-        answers = {element["id"] for element in parts if element["type"] == "Button" and element["input"]} | {cancel}
-        for element in parts:
-            place = document.place | dict(element=element["id"])
-            if element["type"] == "InputGuide":
-                target = next((item for item in parts if item["id"] == element["button"]), None)
-                if target and target["type"] == "Button" and target["id"] not in answers:
-                    yield Problem("NO_INPUT", f"ボタン {target['id']} に対応する入力がないため、アイコンを表示できません。", **place, path="button")
-            if element["type"] != "Button":
-                continue
-            if element["id"] not in answers:
-                if not element["focusable"] and any(item["actions"] for item in element["interactions"]):
-                    yield Problem("NO_INPUT", "カーソルで選べず、対応する入力もないため、コンソール操作で使えません。", **place, path="input")
-            elif element["id"] not in shown:
-                name = "Cancel" if element["id"] == cancel else element["input"]
-                # 共通のガイドは、指定がなければ、取消を自動で示す
-                if name not in named and not (name == "Cancel" and bar and document.data["guides"] is None):
-                    yield Problem("NO_GUIDE", "使う入力を示す、入力ガイドアイコンがありません。", **place, value=name)
+        # 対応する入力は、どれかのステートにあればよい。使う入力は、どのステートでも示す
+        found, able = {}, set()
+        for state, shape in states.variants(model, document):
+            for usable, problem in _inputs(model, shape, state):
+                key = problem.code, problem.place["element"]
+                if usable:
+                    able.add(key)
+                else:
+                    found.setdefault(key, problem)
+        yield from (problem for key, problem in found.items() if key not in able or key[0] == "NO_GUIDE")
+
+
+def _inputs(model, document, state):
+    """(使えるか, 使えないときの問題)。state は、document に当てはめたステート。"""
+    bar = model.project.data["guideBar"]["enabled"]
+    parts = [element for _, element in elements(document)] if state is None else list(states.shown_elements(document))
+    live = {element["id"] for element in parts} if state is None else {element["id"] for element in states.shown_elements(document, False)}
+    where = "" if state is None else f"（ステート {state}）"
+    guides = [element for element in parts if element["type"] == "InputGuide"]
+    shown = {element["button"] for element in guides} - {None}
+    named = {element["input"] for element in guides if element["button"] is None and element["source"] == "Input"}
+    named |= {item["input"] for item in document.data["guides"] or () if bar and item["source"] == "Input"}
+    cancel = document.data["cancelElement"]
+    answers = {element["id"] for element in parts if element["type"] == "Button" and element["input"]} | {cancel}
+    for element in parts:
+        place = document.place | dict(element=element["id"])
+        if element["type"] == "InputGuide":
+            target = next((item for item in parts if item["id"] == element["button"]), None)
+            if target and target["type"] == "Button" and target["id"] in live:
+                yield target["id"] in answers, Problem("NO_INPUT", f"ボタン {target['id']} に対応する入力がないため、アイコンを表示できません。", **place, path="button")
+        if element["type"] != "Button" or element["id"] not in live:
+            continue
+        if not element["focusable"] and any(item["actions"] for item in element["interactions"]):
+            yield element["id"] in answers, Problem("NO_INPUT", "カーソルで選べず、対応する入力もないため、コンソール操作で使えません。", **place, path="input")
+        if element["id"] in answers and element["id"] not in shown:
+            name = "Cancel" if element["id"] == cancel else element["input"]
+            # 共通のガイドは、指定がなければ、取消を自動で示す
+            if name not in named and not (name == "Cancel" and bar and document.data["guides"] is None):
+                yield False, Problem("NO_GUIDE", f"使う入力を示す、入力ガイドアイコンがありません。{where}", **place, value=name)
 
 
 def _overlaps(model):
     """キャンセルのボタンがあるために、使われないキャンセルの動作。"""
     for document in model.scenes.values():
-        data = document.data
-        if data["cancelElement"] is None:
-            continue
-        if any(item["event"] == "Input" and item["input"] == "Cancel" for item in data["triggers"]):
+        shapes = [shape.data for _, shape in states.variants(model, document)]
+        # どのステートでも使われないものだけを知らせる
+        listed = [{item["id"] for item in data["triggers"] if item["event"] == "Input" and item["input"] == "Cancel"} for data in shapes]
+        used = {id for data, ids in zip(shapes, listed) for id in ids if data["cancelElement"] is None}
+        if set().union(*listed) - used:
             yield Problem("CANCEL_OVERLAP", "キャンセルのボタンを優先するため、キャンセルの入力のきっかけは使われません。", **document.place, path="cancelElement")
-        elif data.get("cancelResult") is not None and not data["closeOnBackdrop"]:
+        elif document.data.get("cancelResult") is not None and not document.data["closeOnBackdrop"] and all(data["cancelElement"] for data in shapes):
             yield Problem("CANCEL_OVERLAP", "キャンセルのボタンを優先するため、キャンセルの入力で付ける結果は使われません。", **document.place, path="cancelElement")
+
+
+def _states(model, document):
+    """ステートの遷移と、部品の表示の抜け。"""
+    found = states.links(model, document)
+    tops, items = states.callers(document, found), states.machine(document)["states"]
+    leaves = {link.state for link in found if link.item["action"] in STATES and link.item.get("state") != link.state
+              or link.item["action"] in MOVES and link.item["action"] != "OpenCommonDialog"}
+    for index, item in enumerate(items):
+        id, place = item["id"], document.place | dict(path=f"stateMachine.states[{index}]", value=item["id"])
+        if id not in tops:
+            yield Problem("UNREACHABLE_STATE", f"最初のステートから、ステート {id} にたどり着けません。", **place)
+        elif item["keepCaller"] and None in tops[id]:
+            yield Problem("CALLER_NOT_FOUND", f"遷移元の表示を残すステート {id} に、遷移元がないまま移ることがあります。", **place)
+        if id not in leaves and _stuck(model, document):
+            yield Problem("NO_STATE_EXIT", f"ステート {id} から、ほかのステートやシーンへ移る方法がありません。", **place)
+    seen = set()
+    for link in found:
+        key = link.source.id, link.start["id"]
+        if link.item["action"] == "ReturnState" and None in tops.get(link.state, ()) and key not in seen:
+            seen.add(key)
+            yield Problem("RETURN_WITHOUT_CALL", f"ステート {link.state} では、遷移元がなく、戻れないことがあります。{link.start['id']}",
+                          **link.source.place, **({} if link.element is None else dict(element=link.element)), value=link.state)
+    shown = {element["id"] for _, shape in states.variants(model, document) for element in states.shown_elements(shape)}
+
+    def missing(parts):
+        for element in parts:
+            if element["id"] not in shown:
+                yield Problem("NEVER_SHOWN", "どのステートでも、表示しません。", **document.place, element=element["id"])
+            else:
+                yield from missing(element.get("children", ()))
+    yield from missing(document.data["elements"])
+
+
+def _stuck(model, document):
+    """ステートの側に移る方法がなければ、ほかに移る方法もないシーンか。"""
+    if document.kind == "Layout":
+        return document.data["blocksInput"]
+    if document.kind == "Dialog":
+        return document.data["cancelResult"] is None
+    layouts = [model.scenes.get(use["layout"]) for use in document.data["layouts"] if use["initial"]]
+    return not any(move.action in LEAVES for layout in layouts if layout for move in scene_transitions(document.id, layout))
 
 
 def _blockers(model, flows):

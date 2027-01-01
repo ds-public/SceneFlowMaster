@@ -61,6 +61,9 @@ def starts(document):
             yield element, (*path, "interactions", index), item, item["actions"]
     for index, item in enumerate(document.data.get("triggers", ())):
         yield None, ("triggers", index), item, item["actions"]
+    for number, state in enumerate((document.data.get("stateMachine") or {}).get("states", ())):
+        for index, item in enumerate(state.get("triggers", ())):
+            yield None, ("stateMachine", "states", number, "triggers", index), item, item["actions"]
 
 
 def check(document):
@@ -192,10 +195,13 @@ def _scene(document, problem):
     for name in repeated(names):
         yield problem("DUPLICATE_ID", f"部品の ID {name} が重複しています。", value=name)
     triggers = [item["id"] for _, element in found for item in element.get("interactions", ())]
-    triggers += [item["id"] for item in data.get("triggers", ())]
+    states = data["stateMachine"]["states"] if data.get("stateMachine") else []
+    triggers += [item["id"] for holder in (data, *states) for item in holder.get("triggers", ())]
     for name in repeated(triggers):
         yield problem("DUPLICATE_ID", f"きっかけの ID {name} が重複しています。", value=name)
-    for name in {*names, *triggers}:
+    for name in repeated([item["id"] for item in states]):
+        yield problem("DUPLICATE_ID", f"ステートの ID {name} が重複しています。", ("stateMachine",), value=name)
+    for name in {*names, *triggers, *(item["id"] for item in states)}:
         if name.upper() in RESERVED | {"AUTO", "NONE"}:
             yield problem("INVALID_ID", f"{name} は予約されているため使えません。", value=name)
     yield from _tweens(data.get("tweens", {}), (), None, problem)
@@ -208,6 +214,8 @@ def _scene(document, problem):
         yield from _element(element, selected, problem)
     for index, item in enumerate(data.get("triggers", ())):
         yield from _actions(item["actions"], ("triggers", index, "actions"), None, problem)
+    if states:
+        yield from _states(data["stateMachine"], found, problem)
     if document.kind == "Screen":
         if data["bgm"]["mode"] == "Play" and data["bgm"]["asset"] is None:
             yield problem("INVALID_VALUE", "mode が Play のときは、asset が必要です。", ("bgm", "asset"))
@@ -225,6 +233,28 @@ def _scene(document, problem):
             yield problem("UNKNOWN_ID", f"結果 {data['cancelResult']} は存在しません。", ("cancelResult",), value=data["cancelResult"])
     elif document.kind == "Prefab":
         yield from _published(data, {element["id"]: element for _, element in found}, problem)
+
+
+def _states(machine, found, problem):
+    if all(item["id"] != machine["initial"] for item in machine["states"]):
+        yield problem("UNKNOWN_ID", f"ステート {machine['initial']} は存在しません。", ("stateMachine", "initial"), value=machine["initial"])
+    known = {element["id"]: element for _, element in found}
+    arranged = {child["id"] for element in known.values() if element.get("arrange", "None") != "None" for child in element["children"]}
+    for number, state in enumerate(machine["states"]):
+        path = "stateMachine", "states", number
+        for index, item in enumerate(state["triggers"]):
+            yield from _actions(item["actions"], (*path, "triggers", index, "actions"), None, problem)
+        for id, item in state["elements"].items():
+            spot, element = (*path, "elements", id), known.get(id)
+            yield from _tweens(item["tweens"] or {}, spot, None, problem)
+            if not item["place"] or element is None:
+                continue
+            if id in arranged:
+                yield problem("INVALID_VALUE", f"{id} の位置は、親が自動で整列しているため、ステートで変えられません。", (*spot, "place"), value=id)
+            rect = element["rect"] | item["place"]
+            yield from _rect(rect, (*spot, "place"), None, problem)
+            if any(round(float(rect["anchorMax"][axis] - rect["anchorMin"][axis] - element["rect"]["anchorMax"][axis] + element["rect"]["anchorMin"][axis]), 6) for axis in (0, 1)):
+                yield problem("INVALID_VALUE", "ステートで変えられるのは位置だけです。anchorMin と anchorMax の差は、部品と同じにしてください。", (*spot, "place"), value=id)
 
 
 def _element(element, selected, problem):

@@ -1,0 +1,99 @@
+{
+	"type": "RuntimePrefab",
+	"formatVersion": 1,
+	"name": "大カテゴリーの項目",
+	"memo": "",
+	"root": {
+		"id": "Root",
+		"type": "Panel",
+		"name": "",
+		"memo": "",
+		"visible": true,
+		"enabled": true,
+		"opacity": 1,
+		"rect": {
+			"anchorMin": [0.5, 0.5],
+			"anchorMax": [0.5, 0.5],
+			"pivot": [0.5, 0.5],
+			"position": [0, 0],
+			"sizeDelta": [104, 24],
+			"rotation": 0,
+			"scale": [1, 1]
+		},
+		"style": "Row",
+		"styleOverrides": {},
+		"arrange": "None",
+		"padding": [0, 0, 0, 0],
+		"spacing": [0, 0],
+		"columns": 1,
+		"childAlign": "TopLeft",
+		"data": null,
+		"tweens": { "enter": [], "exit": [] },
+		"children": [
+			{
+				"id": "Icon",
+				"type": "Image",
+				"name": "",
+				"memo": "",
+				"visible": true,
+				"enabled": true,
+				"opacity": 1,
+				"rect": {
+					"anchorMin": [0, 1],
+					"anchorMax": [0, 1],
+					"pivot": [0, 1],
+					"position": [8, -4],
+					"sizeDelta": [16, 16],
+					"rotation": 0,
+					"scale": [1, 1]
+				},
+				"style": null,
+				"styleOverrides": {},
+				"image": "Sword",
+				"fit": "Stretch",
+				"tint": "#FFFFFFFF",
+				"data": null,
+				"tweens": { "enter": [], "exit": [] }
+			},
+			{
+				"id": "Name",
+				"type": "Label",
+				"name": "",
+				"memo": "",
+				"visible": true,
+				"enabled": true,
+				"opacity": 1,
+				"rect": {
+					"anchorMin": [0, 1],
+					"anchorMax": [0, 1],
+					"pivot": [0, 1],
+					"position": [32, 0],
+					"sizeDelta": [64, 24],
+					"rotation": 0,
+					"scale": [1, 1]
+				},
+				"style": null,
+				"styleOverrides": {},
+				"text": {
+					"value": "分類",
+					"font": null,
+					"size": null,
+					"align": "Left",
+					"verticalAlign": "Middle",
+					"wrap": false,
+					"overflow": "Visible",
+					"lineSpacing": 0,
+					"letterSpacing": 0,
+					"padding": [0, 0, 0, 0]
+				},
+				"data": null,
+				"tweens": { "enter": [], "exit": [] }
+			}
+		]
+	},
+	"properties": {
+		"icon": { "element": "Icon", "path": "image", "valueType": "Image", "format": "{value}" },
+		"name": { "element": "Name", "path": "text.value", "valueType": "Text", "format": "{value}" }
+	},
+	"events": {}
+}

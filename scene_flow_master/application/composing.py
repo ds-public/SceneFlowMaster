@@ -265,9 +265,9 @@ def kinds(model, document):
 
 
 def veiled(node, hidden):
-    """部品か、その親が、編集の間だけ隠したもの（hidden の ID）か。"""
+    """部品か、その親が、編集の間だけ隠したもの（hidden の ID）か、薄く示すだけのものか。"""
     while node is not None:
-        if node.element["id"] in hidden and node.direct:
+        if node.direct and (node.element["id"] in hidden or node.element.get("faint")):
             return True
         node = node.parent
     return False
@@ -447,6 +447,10 @@ def delete(document, ids):
         result.append(set_document(document, focus=dict(initial=None)))
     if document.data.get("cancelElement") in gone:
         result.append(set_document(document, cancelElement=None))
+    for state in (document.data.get("stateMachine") or {}).get("states", ()):
+        lost = (dict(focus=dict(initial=None)) if state["focus"]["initial"] in gone else {}) | (dict(cancelElement=None) if state["cancelElement"] in gone else {})
+        if lost:
+            result.append(dict(op="SetState", scene=document.id, id=state["id"], values=lost))
     for _, element in elements(document):
         if element.get("button") in gone and element["id"] not in gone:
             result.append(set_element(document, element["id"], button=None))

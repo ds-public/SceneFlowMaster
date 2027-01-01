@@ -150,7 +150,7 @@ def simulate(project, args, warnings):
 
 def render(project, args, warnings):
     scenery = rendering.Scenery(project, args.scene, args.size, args.layouts, args.dialogs, args.screen,
-                                args.phase, args.time, guiding.Device(args.mode, args.gamepad))
+                                args.phase, args.time, guiding.Device(args.mode, args.gamepad), args.scene_state, args.caller)
     focus = scenery.add_state(args.focus, "Focused") if args.focus else None
     hover = scenery.add_state(args.hover, "Hover") if args.hover else None
     if args.press:
@@ -200,7 +200,7 @@ def render_input_guides(project, args, warnings):
 
 
 def render_flow(project, args, warnings):
-    image = drawing_flow.draw(project)
+    image = drawing_flow.draw(project) if args.states is None else drawing_flow.draw_states(project, args.states)
     return dict(output=str(rendering.save(image, args.output)), size=list(image.size))
 
 
@@ -210,6 +210,14 @@ def recover(args, warnings):
 
 def argument(name, help, **config):
     return name, dict(help=help, **config)
+
+
+def flow(project, args, warnings):
+    if args.states is None:
+        return queries.flow(project, args.start)
+    if args.start is not None:
+        raise Problem("INVALID_ARGUMENT", "--from と --states は、どちらか 1 つを指定してください。")
+    return queries.state_flow(project, args.states)
 
 
 PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PATH")
@@ -252,15 +260,17 @@ COMMANDS = {
                    "種別 [ID] [--element 部品]",
                    (PROJECT, KIND, argument("id", "ID。project では省く", nargs="?", metavar="ID"),
                     argument("--element", "部品の ID", metavar="部品"))),
-    "flow": Command("遷移の一覧を示す", reads(lambda project, args, warnings: queries.flow(project, args.start)), "[--from シーン]",
-                    (PROJECT, argument("--from", "このシーンからの遷移だけを示す", dest="start", metavar="シーン"))),
+    "flow": Command("遷移の一覧を示す", reads(flow), "[--from シーン | --states シーン]",
+                    (PROJECT, argument("--from", "このシーンからの遷移だけを示す", dest="start", metavar="シーン"),
+                     argument("--states", "このシーンの、ステートと遷移だけを示す", metavar="シーン"))),
     "refs": Command("参照元を示す", reads(lambda project, args, warnings: queries.refs(project, args.kind, args.id)), "種別 ID",
                     (PROJECT, KIND, ID)),
     "validate": Command("検証の結果を示す", reads(validate), "[シーン]",
                         (PROJECT, argument("scene", "このシーンの問題だけを示す", nargs="?", metavar="シーン"))),
     "rects": Command("部品ごとの、画面の上での位置と大きさを示す",
-                     reads(lambda project, args, warnings: queries.rects(project, args.scene, args.size)), "シーン [--size WxH]",
-                     (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE)),
+                     reads(lambda project, args, warnings: queries.rects(project, args.scene, args.size, args.scene_state)), "シーン [--size WxH] [--scene-state ステート]",
+                     (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
+                      argument("--scene-state", "このステートで示す部品だけを示す。省くと、すべての部品", metavar="ステート"))),
     "render": Command("シーンの PNG を作る", reads(render), "シーン --output FILE", (
         PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
         OUTPUT, ZOOM,
@@ -270,6 +280,8 @@ COMMANDS = {
         argument("--focus", "カーソルを合わせる部品", metavar="部品"), argument("--hover", "マウスを重ねる部品", metavar="部品"),
         argument("--press", "押している部品", metavar="部品"),
         argument("--state", "状態を指定する。繰り返せる", action="append", default=[], metavar="部品=状態"),
+        argument("--scene-state", "描くシーンのステート。省くと、最初のステート", metavar="ステート"),
+        argument("--caller", "遷移元の表示を残すステートの、遷移元。省くと、呼ぶステートのうち、並びの先のもの", metavar="ステート"),
         argument("--phase", "出現、表示中、消失のどれを描くか", choices=["enter", "shown", "exit"], default="shown", metavar="enter|shown|exit"),
         argument("--time", "出現か消失を始めてからの秒数", type=seconds, default=0, metavar="秒"),
         argument("--mode", "入力ガイドアイコンに使う入力モード", choices=guiding.MODES, default=guiding.MOUSE, metavar="モード"),
@@ -282,8 +294,8 @@ COMMANDS = {
         PROJECT, argument("--input", "OpenCommonDialog の動作の JSON。- は標準入力", required=True, metavar="FILE"), SIZE, OUTPUT, ZOOM)),
     "render-input-guides": Command("入力ガイドアイコンの、すべての図柄の PNG を作る", reads(render_input_guides), "--output-dir DIR", (
         PROJECT, argument("--output-dir", "出力するフォルダ。同じ名前のファイルは置き換える", required=True, metavar="DIR"))),
-    "render-flow": Command("遷移図の PNG を作る", reads(render_flow), "--output FILE", (
-        PROJECT, OUTPUT)),
+    "render-flow": Command("遷移図の PNG を作る", reads(render_flow), "--output FILE [--states シーン]", (
+        PROJECT, OUTPUT, argument("--states", "このシーンの、ステートの遷移図にする", metavar="シーン"))),
     "deploy": Command("指示書を Output/ に出力する", deploy, "[--verify]", (
         *CHANGE, argument("--verify", "指示書だけから描いた画像を、制作データから描いた画像と比べる", action="store_true"))),
     "simulate": Command("手順のとおりにプレビューを進める", reads(simulate), "--input FILE [--output-dir DIR]", (

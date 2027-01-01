@@ -816,10 +816,11 @@ class Window(QMainWindow):
 
     # ---- プレビュー
 
-    def play(self, id):
+    def play(self, id, state=None, caller=None):
+        """state と caller は、始めるステートと、その遷移元。省くと、最初のステートから始める。"""
         self.settle_fields()
         self.played = self.playable()
-        self.preview.open(self.project, id)
+        self.preview.open(self.project, id, state, caller)
 
     def playable(self):
         """再生に関わる内容の印。ノードの位置と注釈は含めない。"""
@@ -837,5 +838,7 @@ class Window(QMainWindow):
             self.play(self.project.model.project.data["startScreen"] or self.selected() or next(iter(self.project.model.scenes)))
 
     def preview_scene(self):
+        """シーン編集でステートを選んでいれば、そのステートから始める。"""
         if self.selected():
-            self.play(self.selected())
+            page = self.tabs.currentWidget()
+            self.play(self.selected(), *((page.named, page.caller) if isinstance(page, ScenePage) else ()))

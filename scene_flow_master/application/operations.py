@@ -6,11 +6,11 @@
 import copy
 
 from ..adapters import json_io
-from ..core import graph, scene_groups
+from ..core import graph, scene_groups, state_graph
 from ..core.model import SCENE_KINDS, Document, elements, ordered
 from ..core.problem import Problem, Problems
 from . import arranging
-from .editing import FOLDERS, Key, merge
+from .editing import FOLDERS, Key, merge, numbered
 
 OPERATIONS = {}
 # values では変えられない項目
@@ -191,6 +191,9 @@ def _duplicate(edit, source, id):
 @operation
 def duplicate_scene(edit, item):
     _duplicate(edit, edit.scene(item["id"]), item["to"])
+    nodes = edit.model.view.data.get("stateNodes", {})
+    if item["id"] in nodes:
+        nodes[item["to"]] = copy.deepcopy(nodes[item["id"]])
 
 
 def _rename_document(edit, table, document, to, kinds, label):
@@ -207,9 +210,9 @@ def _rename_document(edit, table, document, to, kinds, label):
 def rename_scene(edit, item):
     document = edit.scene(item["id"])
     _rename_document(edit, edit.model.scenes, document, item["to"], {"scene", document.kind.lower()}, "シーン")
-    nodes = edit.model.view.data.get("nodes", {})
-    if item["id"] in nodes:
-        nodes[item["to"]] = nodes.pop(item["id"])
+    for nodes in (edit.model.view.data.get("nodes", {}), edit.model.view.data.get("stateNodes", {})):
+        if item["id"] in nodes:
+            nodes[item["to"]] = nodes.pop(item["id"])
     if order := edit.model.view.data.get("order"):
         order[:] = [item["to"] if id == item["id"] else id for id in order]
     for container in (*edit.model.view.data.get("containers", ()), *edit.model.view.data.get("sceneGroups", ())):
@@ -231,7 +234,8 @@ def delete_scene(edit, item):
     # 空になるコンテナは、枠のあった場所に残す
     corners = graph.corners(edit.filled()) if edit.model.view.data.get("containers") else []
     _delete_document(edit, edit.model.scenes, document, edit.places({"scene", document.kind.lower()}, document.id), "シーン")
-    edit.model.view.data.get("nodes", {}).pop(item["id"], None)
+    for name in ("nodes", "stateNodes"):
+        edit.model.view.data.get(name, {}).pop(item["id"], None)
     if order := edit.model.view.data.get("order"):
         order[:] = [id for id in order if id != item["id"]]
     for group in edit.model.view.data.get("sceneGroups", ()):
@@ -396,7 +400,10 @@ def duplicate_element(edit, item):
     path, source = edit.find(document, item["id"])
     element = _unlocked(copy.deepcopy(source))
     edit.new_name(item["to"], [found["id"] for _, found in elements(document)], "部品")
-    edit.rename_inside(element, document, item["to"])
+    names = edit.rename_inside(element, document, item["to"])
+    # 複製も、元の部品と同じステートで示す
+    for table in _state_tables(document):
+        table.update({new: copy.deepcopy(table[old]) for old, new in names.items() if old in table})
     if "parent" in item or path == ("root",):
         _put(edit, document, item.get("parent"), item.get("index"), element)
     else:
@@ -425,15 +432,25 @@ def delete_element(edit, item):
     gone = {found["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))}
     for name in sorted(gone):
         edit.refuse_used([(other, spot) for other, spot in edit.element_places(document, name)
-                          if not (other is document and (spot[:len(path)] == path or spot[0] == "suppressedWarnings"))], f"部品 {name} ")
+                          if not (other is document and (spot[:len(path)] == path or spot[0] == "suppressedWarnings" or isinstance(spot[-1], Key)))], f"部品 {name} ")
     _refuse_overridden(edit, document, {start["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))
                                         for start in found.get("interactions", ())})
-    _drop_suppressed(document, gone)
+    _drop_marks(document, gone)
     edit.siblings(document, path).remove(element)
 
 
-def _drop_suppressed(document, gone):
-    """なくなる部品に付けた、警告の抑制を取り除く。"""
+def _state_tables(document):
+    """部品の ID をキーとする、ステートの指定の表。共通のものを先とする。"""
+    machine = document.data.get("stateMachine")
+    holders = [(machine, "common"), *((state, "elements") for state in machine["states"])] if machine else []
+    return [holder[name] for holder, name in holders if name in holder]
+
+
+def _drop_marks(document, gone):
+    """なくなる部品に付けた、ステートの指定と、警告の抑制を取り除く。"""
+    for table in _state_tables(document):
+        for id in gone & table.keys():
+            del table[id]
     if "suppressedWarnings" in document.data:
         document.data["suppressedWarnings"] = [entry for entry in document.data["suppressedWarnings"] if entry.get("element") not in gone]
 
@@ -465,7 +482,7 @@ def move_element(edit, item):
     else:
         edit.guard_inside(document, element)
         gone = {found["id"] for _, found in elements(Document("Prefab", "", dict(root=element)))}
-        _drop_suppressed(document, gone)
+        _drop_marks(document, gone)
         edit.siblings(document, path).remove(element)
         edit.rename_inside(element, target)
     path = _put(edit, target, parent, item.get("index"), element)
@@ -567,14 +584,182 @@ def delete_interaction(edit, item):
 def set_trigger(edit, item):
     document = edit.scene(item["scene"])
     edit.guard(document)
-    _set_start(edit, document, (), document.data, "triggers", item["trigger"])
+    holder = document.data if "state" not in item else _state(edit, document, item["state"])
+    other = _holder(document, item["trigger"].get("id") if isinstance(item["trigger"], dict) else None)
+    if other is not None and other is not holder:
+        raise edit.problem("DUPLICATE_ID", f"きっかけ {item['trigger']['id']} が、シーンか、ほかのステートにあります。", document, value=item["trigger"]["id"])
+    _set_start(edit, document, (), holder, "triggers", item["trigger"])
 
 
 @operation
 def delete_trigger(edit, item):
     document = edit.scene(item["scene"])
     edit.guard(document)
-    _delete_start(edit, document, document.data, "triggers", item["trigger"])
+    holder = _holder(document, item["trigger"])
+    _delete_start(edit, document, document.data if holder is None else holder, "triggers", item["trigger"])
+
+
+# ---- ステート
+
+
+def _machine(edit, document):
+    machine = document.data.get("stateMachine")
+    if not machine:
+        raise edit.problem("INVALID_VALUE", f"{document.id} に、ステートはありません。CreateState で作ってください。", document)
+    return machine
+
+
+def _state(edit, document, id):
+    found = next((state for state in _machine(edit, document)["states"] if state["id"] == id), None)
+    if found is None:
+        raise edit.problem("UNKNOWN_ID", f"ステート {id} は存在しません。", document, value=id)
+    return found
+
+
+def _holder(document, id):
+    """きっかけの入っている、シーンかステート。なければ None。"""
+    machine = document.data.get("stateMachine") or dict(states=[])
+    return next((holder for holder in (document.data, *machine["states"]) if any(start["id"] == id for start in holder.get("triggers", ()))), None)
+
+
+def _machine_scene(edit, item):
+    document = edit.scene(item["scene"])
+    edit.guard(document)
+    return document
+
+
+@operation
+def set_state_machine(edit, item):
+    """ステートの全体の設定。null なら、ステートを使わないシーンに戻す。"""
+    document = _machine_scene(edit, item)
+    machine = _machine(edit, document)
+    if item["values"] is None:
+        for state in machine["states"]:
+            _refuse_state(edit, document, state, True)
+        edit.confirm(f"{document.id} のステートを、すべて削除します。", document, path="stateMachine")
+        del document.data["stateMachine"]
+        edit.model.view.data.get("stateNodes", {}).pop(document.id, None)
+        return
+    for name in item["values"]:
+        if name not in ("initial", "onReturn"):
+            raise edit.problem("INVALID_VALUE", f"{name} は、SetStateMachine では変えられません。", document, path=f"values.{name}")
+    if "initial" in item["values"]:
+        _state(edit, document, item["values"]["initial"])
+    merge(machine, item["values"])
+    edit.check(document, ("stateMachine",))
+
+
+@operation
+def create_state(edit, item):
+    """最初に作ったものを、最初のステートとする。keepShown なら、最初に作るときに、今ある部品をすべて共通に入れる。"""
+    document = _machine_scene(edit, item)
+    machine = document.data.get("stateMachine")
+    if not machine:
+        common = {element["id"]: "Shown" for element in document.data.get("elements", ())} if item.get("keepShown") else {}
+        machine = document.data["stateMachine"] = dict(initial=item["id"], common=common, states=[])
+    edit.new_name(item["id"], [state["id"] for state in machine["states"]], "ステート")
+    _insert(machine["states"], item.get("index"), merge(dict(id=item["id"]), _values(edit, item.get("values", {}))))
+    edit.check(document, ("stateMachine",))
+
+
+@operation
+def set_state(edit, item):
+    document = _machine_scene(edit, item)
+    merge(_state(edit, document, item["id"]), _values(edit, item["values"], "elements"))
+    edit.check(document, ("stateMachine",))
+
+
+@operation
+def set_state_elements(edit, item):
+    """部品ごとの指定。state を省くと、共通の指定とする。表示だけなら、値を直接書ける。null は、指定を取り除く。"""
+    document, shared = _machine_scene(edit, item), item.get("state") is None
+    table = _machine(edit, document).setdefault("common", {}) if shared else _state(edit, document, item["state"]).setdefault("elements", {})
+    for id, value in item["elements"].items():
+        edit.guard(document, edit.find(document, id)[0])
+        if shared and isinstance(value, dict):
+            raise edit.problem("INVALID_VALUE", "共通の指定には、Shown、Frozen、Hidden のどれかを書いてください。", document, element=id)
+        if not shared and isinstance(value, str):
+            value = dict(show=value)
+        merge(table, {id: value})
+        if table.get(id) == {}:
+            del table[id]
+    edit.check(document, ("stateMachine",))
+
+
+@operation
+def duplicate_state(edit, item):
+    """きっかけの ID は、重ならないように付け直す。"""
+    document = _machine_scene(edit, item)
+    found, items = copy.deepcopy(_state(edit, document, item["id"])), document.data["stateMachine"]["states"]
+    edit.new_name(item["to"], [state["id"] for state in items], "ステート")
+    used = edit.used_names(document)[1]
+    for start in found.get("triggers", ()):
+        old = start["id"]
+        start["id"] = numbered((item["to"] + old[len(item["id"]):] if old.startswith(item["id"]) else old)[:64], used)
+        edit.note(document, old, start["id"])
+    found["id"] = item["to"]
+    items.insert([state["id"] for state in items].index(item["id"]) + 1, found)
+
+
+def _state_places(edit, document, id):
+    """ステートの ID を使っている場所。スクリーンが上書きした、レイアウトの動作も含む。"""
+    return edit.places({"state"}, id, document)
+
+
+@operation
+def rename_state(edit, item):
+    document = _machine_scene(edit, item)
+    found = _state(edit, document, item["id"])
+    edit.new_name(item["to"], [state["id"] for state in document.data["stateMachine"]["states"] if state is not found], "ステート")
+    edit.replace(_state_places(edit, document, item["id"]), item["id"], item["to"])
+    found["id"] = item["to"]
+    nodes = edit.model.view.data.get("stateNodes", {}).get(document.id, {})
+    if item["id"] in nodes:
+        nodes[item["to"]] = nodes.pop(item["id"])
+
+
+@operation
+def move_state(edit, item):
+    document = _machine_scene(edit, item)
+    found, items = _state(edit, document, item["id"]), document.data["stateMachine"]["states"]
+    items.remove(found)
+    items.insert(item["index"], found)
+
+
+def _refuse_state(edit, document, state, whole=False):
+    """ほかから使われているステートは、取り除けない。whole なら、ステートの全体を取り除くときとする。"""
+    index = document.data["stateMachine"]["states"].index(state)
+    own = ("stateMachine",) if whole else ("stateMachine", "states", index)
+    edit.refuse_used([(other, spot) for other, spot in _state_places(edit, document, state["id"]) if spot[:len(own)] != own], f"ステート {state['id']} ")
+    _refuse_overridden(edit, document, {start["id"] for start in state.get("triggers", ())})
+
+
+@operation
+def delete_state(edit, item):
+    document = _machine_scene(edit, item)
+    found = _state(edit, document, item["id"])
+    _refuse_state(edit, document, found)
+    document.data["stateMachine"]["states"].remove(found)
+    edit.model.view.data.get("stateNodes", {}).get(document.id, {}).pop(item["id"], None)
+
+
+@operation
+def set_state_position(edit, item):
+    document = edit.scene(item["scene"])
+    _state(edit, document, item["id"])
+    nodes = edit.model.view.data.setdefault("stateNodes", {}).setdefault(document.id, {})
+    if item["position"] is None:
+        nodes.pop(item["id"], None)
+    else:
+        nodes[item["id"]] = dict(position=item["position"])
+
+
+@operation
+def arrange_states(edit, item):
+    _machine(edit, edit.scene(item["scene"]))
+    shown = edit.filled()
+    places = state_graph.arranged(shown, shown.scenes[item["scene"]])
+    edit.model.view.data.setdefault("stateNodes", {})[item["scene"]] = {id: dict(position=list(place)) for id, place in places.items()}
 
 
 # ---- スタイル、登録した Tween、素材

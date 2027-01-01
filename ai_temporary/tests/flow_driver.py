@@ -203,6 +203,10 @@ class Hand:
             editor.tree.setCurrentItem(editor.rows[spot])
             self.detail(editor, item, spot)
             if item["action"] == "Branch":
+                # 新しい分岐には、2 つの行き先がある
+                for _ in item["cases"][2:]:
+                    editor.tree.setCurrentItem(editor.rows[spot])
+                    self.click(editor, "行き先を追加")
                 for number, case in enumerate(item["cases"]):
                     editor.tree.setCurrentItem(editor.rows[(*spot, "cases", number)])
                     self.fill(editor.form, **{name: case[name] for name in ("name", "memo") if name in case})
@@ -212,7 +216,7 @@ class Hand:
                 self.build(scene, key, (*spot, "results", name), following)
 
     def detail(self, editor, item, spot):
-        values = {name: item[name] for name in ("history", "result", "asset", "volume", "name", "memo", "wait") if name in item}
+        values = {name: item[name] for name in ("history", "result", "asset", "volume", "name", "memo", "wait", "state", "overlap", "clearCalls") if name in item}
         if item["action"] == "ShowToast":
             values |= {name: item[name] for name in ("text", "key", "slot", "duration") if name in item}
         if item["action"] == "OpenCommonDialog":
@@ -229,10 +233,37 @@ class Hand:
         values |= {f"button.{index}" + ("" if name == "text" else f".{name}"): value for index, button in enumerate(item["buttons"]) for name, value in button.items()}
         return values | {name: item[name] for name in ("buttonAlign", "initialButton", "cancelButton", "closeOnBackdrop", "backdrop") if name in item}
 
+    def add_states(self, scene, machine):
+        """シーン編集で、ステートと、ステートだけのきっかけを作る。動作は、フロー編集で組み立てる。"""
+        page = self.window.open_scene(scene)
+        page.stage_button.click()
+        for state in machine["states"]:
+            def answer(dialog):
+                dialog.line.setText(state["id"])
+                dialog.name.setText(state.get("name", ""))
+            self.answers.append(answer)
+            self.click(page.state_list, "追加")
+            for item in state.get("triggers", ()):
+                from scene_flow_master.core.graph import EVENTS
+                self.choose(page.state_card.menu, EVENTS[item["event"]])
+                self.fill(page.start_panel.form, **{name: item[name] for name in ("id", "input", "seconds", "repeat", "name", "memo") if name in item})
+                self.click(page.start_panel, "ステートの設定へ")
+        self.window.tabs.setCurrentIndex(0)
+        for state in machine["states"]:
+            for item in state.get("triggers", ()):
+                self.build(scene, item["id"], (), item["actions"])
+
     def override(self, screen, layout, start, actions):
         """レイアウトの端子で、そのスクリーンだけの動作に替えて、線を引き直す。"""
         panel = self.press(layout, start)
         self.fill(panel.form, screen=screen)
+        if any(item["action"] not in MOVES for item in actions):
+            # 元の動作を消してから、並びを組み立てる
+            while panel.editor.rows:
+                panel.editor.tree.setCurrentItem(next(iter(panel.editor.rows.values())))
+                self.click(panel.editor, "削除")
+            self.build(layout, start, (), actions, screen)
+            return
         self.picks.append(0)
         self.view.show_all()
         item = actions[0]

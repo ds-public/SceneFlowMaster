@@ -10,6 +10,7 @@ from scene_flow_master.adapters import images
 from scene_flow_master.application import composing, rendering, saving
 from scene_flow_master.application.easel import Easel
 from scene_flow_master.application.session import Session
+from scene_flow_master.core import states
 from scene_flow_master.core import layout
 from scene_flow_master.core.model import elements
 from scene_flow_master.core.problem import Problem
@@ -255,6 +256,12 @@ def test_same_picture_as_render(name):
     images.painter(project)
     for id, document in project.model.scenes.items():
         shown = [item["layout"] for item in document.data["layouts"] if item["initial"]] if document.kind == "Screen" else []
+        if states.machine(document):
+            # ステートごとに、操作を止めて残す遷移元も含めて比べる
+            for state in states.names(document):
+                settled = states.settled(document, state, states.stack(project.model, document, state))
+                assert Easel(project, settled, layouts=shown).image().tobytes() == rendering.Scenery(project, id, state=state).image().tobytes(), (id, state)
+            continue
         scenery = rendering.Scenery(project, id)
         assert Easel(project, document, layouts=shown).image().tobytes() == scenery.image().tobytes(), id
         big = (1600, 900)

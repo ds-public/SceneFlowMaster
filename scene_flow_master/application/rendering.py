@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from ..adapters import images
 from ..adapters.files import replace
-from ..core import assembling, guiding, icons, layout, showing, tweening
+from ..core import assembling, guiding, icons, layout, showing, states, tweening
 from ..core.problem import Problem
 from ..core.stage import Stage
 from ..core.text import Face
@@ -94,13 +94,29 @@ def save_guide_icons(project, folder):
     return [save(image, Path(folder) / f"{name}.png") for name, image in guide_icons(project)]
 
 
+def settled(model, document, state=None, caller=None):
+    """ステートを当てはめた文書。state を省くと、最初のステートとする。"""
+    if state is None and caller is None:
+        return states.first(model, document)
+    known = states.names(document)
+    if not known:
+        raise Problem("INVALID_ARGUMENT", f"シーン {document.id} に、ステートはありません。", value=state or caller)
+    state = state or states.machine(document)["initial"]
+    for name in (state, caller):
+        if name is not None and name not in known:
+            raise Problem("UNKNOWN_ID", f"シーン {document.id} に、ステート {name} は存在しません。", value=name)
+    return states.settled(document, state, states.stack(model, document, state, caller))
+
+
 class Scenery:
     """重ねて表示するシーン。奥から手前の順に並べる。"""
 
-    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), screen=None, phase="shown", time=0, device=None):
+    def __init__(self, project, scene, size=None, layouts=None, dialogs=(), screen=None, phase="shown", time=0, device=None, state=None, caller=None):
         self.moment, self.device = (phase, tweening.milliseconds(time)), device or guiding.Device()
         self.model, self.painter = project.model, images.painter(project)
         self.area = area(self.model, size)
+        # ステートを当てはめた文書。指定がなければ、最初のステートとする
+        self.shapes = {scene: settled(self.model, self._scene(scene, raw=True), state, caller)}
         target = self._scene(scene)
         if target.kind == "Screen" and screen is not None:
             raise Problem("INVALID_ARGUMENT", "--screen は、スクリーンのほかを描くときだけ指定できます。")
@@ -117,11 +133,15 @@ class Scenery:
         self.documents = [document for group in documents.values() for document in group]
         self.target, self.live = target, {document.id: {} for document in self.documents}
 
-    def _scene(self, id, kind=None):
+    def _scene(self, id, kind=None, raw=False):
         document = self.model.scenes.get(id)
         if document is None or kind not in (None, document.kind):
             raise Problem("UNKNOWN_ID", f"{kind or 'シーン'} {id} は存在しません。", value=id)
-        return document
+        if raw:
+            return document
+        if id not in self.shapes:
+            self.shapes[id] = states.first(self.model, document)
+        return self.shapes[id]
 
     def stage(self, document):
         return Stage(self.model, document, self.area, self.live[document.id], device=self.device)

@@ -333,6 +333,17 @@ def test_style_list(shop, monkeypatch):
     assert settings.load()["stylePart"] == library.SAMPLES[-1] and page.back_color is None and not window.session.undo_stack[-1][0].startswith("見本")
 
 
+def test_style_page_follows_another_project(shop, tmp_path):
+    """スタイルを選んだまま、同じ ID のない別のプロジェクトを開ける。"""
+    window = shop.window
+    window.tabs.setCurrentWidget(window.styles)
+    window.styles.select("Button")
+    shutil.copytree(SAMPLES / "TaskBoard", tmp_path / "Other", ignore=shutil.ignore_patterns(".SceneFlowMaster", "Output"))
+    window.open_project(tmp_path / "Other")
+    window.tabs.setCurrentWidget(window.styles)
+    assert window.project.root == tmp_path / "Other" and window.styles.style in window.styles.styles
+
+
 def test_presets(shop):
     window, page = shop.window, show(shop, shop.window.styles)
     shop.answers.append(lambda dialog: dialog.line.setText("Pop"))

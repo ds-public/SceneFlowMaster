@@ -185,6 +185,100 @@ def draw_game(folder):
 WHITE_RGBA = (255, 255, 255, 255)
 
 
+# ---- お店。1 つのスクリーンの中で、ステートを替えて進む
+
+def call(name, memo, **more):
+    return dict(action="RuntimeCall", name=name, memo=memo, **more)
+
+
+def shop_parts():
+    call_state, back = (lambda state: dict(action="CallState", state=state)), dict(action="ReturnState")
+    toast = lambda text: dict(action="ShowToast", text=text)
+    panel = lambda id, place, children, **more: dict(id=id, type="Panel", rect=place, children=children, **(dict(style="Window") | more))
+    slide = lambda x, y: dict(enter=[tween("position", [x, y], 0.2), tween("opacity", 0, 0.2, ease="Linear")], exit=[tween("opacity", 0, 0.1, ease="Linear")])
+    question = lambda id, text, memo, yes: panel(id, center(0, 0, 256, 104), [
+        label(f"{id}Text", center(0, 20, 224, 32), "", align="Center", data=info(f"shop.selected.{id[:-5].lower()}Question", "Text", text, memo)),
+        button(f"{id[:-5]}Yes", center(-48, -24, 80, 24), "はい", yes), button(f"{id[:-5]}No", center(48, -24, 80, 24), "いいえ", [back])], tweens=SHOW)
+    bought = [dict(action="PlaySe", asset="Buy"), toast("お買い上げ ありがとう！")]
+    wearer = lambda id, x, text, memo: button(id, rect(x, 4, 20, 20), text, [call("ChangeWearer", memo)], focusable=False)
+    return [
+        panel("Head", rect(8, 8, 368, 32), [
+            label("Title", rect(16, 0, 160, 32), "旅の道具屋"),
+            label("Money", rect(216, 0, 136, 32), "0 G", align="Right", styleOverrides=color("#FFFFE060"),
+                  data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))], tweens=slide(0, 40)),
+        panel("TopMenu", rect(8, 48, 120, 72), [
+            button("Buy", rect(8, 8, 104, 24), "買う", [call_state("Category")]),
+            button("Leave", rect(8, 40, 104, 24), "店を出る", [go("Title", history="Clear")])], tweens=slide(-40, 0)),
+        panel("Talk", rect(136, 48, 240, 40), [
+            label("TalkText", rect(16, 0, 208, 40), "", data=info("shop.message", "Text", "いらっしゃい！ 何にする？", "店の人の言葉。ステートが替わるたびに、プログラムが替える"))],
+              memo="大カテゴリーを選ぶ間は、一覧の下に移る", tweens=slide(40, 0)),
+        panel("CategoryBack", rect(136, 48, 120, 88), [
+            dict(id="Categories", type="ListView", name="大カテゴリー", itemPrefab="CategoryItem", rect=rect(8, 8, 104, 72), data=info("shop.categories", "List"),
+                 sampleItems=[dict(values=dict(icon=icon, name=name)) for icon, name in (("Sword", "武器"), ("Shield", "防具"), ("Potion", "道具"))], interactions=[
+                     dict(id="Categories_Submit", event="ItemSubmit", actions=[call("SelectCategory", "選んだ大カテゴリーの、小カテゴリーと品を用意する"), call_state("GoodsList")])])],
+              tweens=slide(-40, 0)),
+        panel("GoodsBack", rect(8, 48, 208, 136), [
+            *(dict(id=f"Small{index}", type="TabButton", style="Tab", group="Small", rect=rect(8 + 64 * index, 8, 60, 20), text=dict(value=name), selected=index == 0,
+                   memo="小カテゴリー。名前は、大カテゴリーに合わせてプログラムが替える", interactions=[
+                       dict(id=f"Small{index}_Selected", event="Selected", actions=[call("ShowGoods", "選んだ小カテゴリーの品に替える")])])
+              for index, name in enumerate(("剣", "斧", "弓"))),
+            dict(id="Goods", type="ListView", name="販売品", itemPrefab="ShopItem", rect=rect(8, 32, 192, 96), data=info("shop.goods", "List"), edge="Loop",
+                 memo="所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
+                 styleOverrides=dict(Normal=dict(fillColor="#FF9AD0A8")),
+                 sampleItems=[dict(values=dict(icon="Sword", name=name, price=price), **more) for name, price, more in (
+                     ("木の剣", 50, {}), ("銅の剣", 300, {}), ("鉄の剣", 900, {}), ("鋼の剣", 2400, dict(state="Disabled")),
+                     ("銀の剣", 5200, dict(state="Disabled")), ("金の剣", 9800, dict(state="Disabled")))],
+                 interactions=[
+                     dict(id="Goods_Focus", event="ItemFocused", memo="説明を、選んでいる品のものに替える", actions=[call("ShowGoodsDetail", "選んでいる品の説明を表示する", wait=False)]),
+                     dict(id="Goods_Submit", event="ItemSubmit", actions=[call_state("ConfirmBuy")])])], tweens=slide(-40, 0)),
+        panel("Detail", rect(224, 48, 152, 104), [
+            dict(id="DetailIcon", type="Image", image="Sword", fit="Contain", rect=rect(52, 6, 48, 48), data=info("shop.selected.icon", "Image", "Sword"),
+                 memo="選んでいる品の絵を 3 倍で表示する"),
+            label("DetailText", rect(16, 60, 120, 36), "", wrap=True, verticalAlign="Top", lineSpacing=2,
+                  data=info("shop.selected.description", "Text", "攻撃力 3。だれでも楽に振れる、軽い剣。", "選んでいる品の説明。2 行まで"))], tweens=slide(40, 0)),
+        panel("Wearer", rect(224, 156, 152, 28), [
+            wearer("WearerPrevious", 24, "＜", "装備する人を、前の人に替える"),
+            dict(id="PreviousGuide", type="InputGuide", button="WearerPrevious", rect=rect(4, 6, 16, 16)),
+            label("WearerName", rect(44, 0, 64, 28), "", align="Center", data=info("shop.wearer", "Text", "勇者", "装備する人の名前")),
+            wearer("WearerNext", 108, "＞", "装備する人を、次の人に替える"),
+            dict(id="NextGuide", type="InputGuide", button="WearerNext", rect=rect(132, 6, 16, 16))], tweens=slide(40, 0)),
+        panel("Bar", across(0, 24, top=False), [
+            button("Back", rect(0, 0, 80, 24), "もどる", [back], focusable=False, memo="キャンセルのボタン。カーソルは移らず、キャンセルの入力ですぐに戻る。次に入ったときは、前に選んでいた項目から始まる")], style=None, styleOverrides=dict(Normal=dict(background="#C0101C18"))),
+        question("BuyPanel", "木の剣を 50 G で買いますか？", "選んだ品の名前と値段を入れる", [
+            call("BuyGoods", "選んだ品を 1 つ買い、所持金を減らして保存する"), dict(action="Branch", cases=[
+                dict(name="装備できる品を買えた", memo="今の「装備する人」が装備できる品を買えた", actions=[dict(action="PlaySe", asset="Buy"), dict(action="GoToState", state="ConfirmEquip")]),
+                dict(name="装備できない品を買えた", actions=[*bought, back]),
+                dict(name="持ちきれない", memo="持ち物の数が上限に達している", actions=[toast("これ以上は持てません"), back])])]),
+        question("EquipPanel", "木の剣を 装備しますか？", "買った品の名前を入れる", [call("EquipGoods", "買った品を、今の「装備する人」に装備する"), toast("装備しました"), back])]
+
+
+def shop_states():
+    """ステートと、ステートごとの表示。"""
+    state = lambda id, name, initial, cancel, **more: dict(op="CreateState", scene="Shop", id=id, values=dict(name=name, focus=dict(initial=initial, remember=not more.get("keepCaller")), cancelElement=cancel, **more))
+    shows = lambda state, **elements: dict(op="SetStateElements", scene="Shop", **(dict(state=state) if state else {}), elements=elements)
+    choose, leave = dict(input="Submit", text="えらぶ"), dict(input="Cancel", text="もどる")
+    return [
+        dict(op="SetInput", id="WearerPrevious", values=dict(name="前の人", keys=["Z"], buttons=["LeftTrigger"])),
+        dict(op="SetInput", id="WearerNext", values=dict(name="次の人", keys=["X"], buttons=["RightTrigger"])),
+        dict(op="SetElement", scene="Shop", id="WearerPrevious", values=dict(input="WearerPrevious")),
+        dict(op="SetElement", scene="Shop", id="WearerNext", values=dict(input="WearerNext")),
+        dict(op="SetScene", id="Shop", values=dict(memo="品を選んで買う。1 つの画面の中で、ステートを替えて進む", guides=[choose, leave])),
+        state("Top", "トップメニュー", "Buy", "Leave"), state("Category", "大カテゴリー", "Categories", "Back"),
+        state("GoodsList", "品の選択", "Goods", "Back", guides=[choose, dict(input="TabNext", text="種類"), leave],
+              memo="小カテゴリーのタブ、品の一覧、装備する人を、同時に操作できる"),
+        state("ConfirmBuy", "購入の確認", "BuyYes", "BuyNo", keepCaller=True), state("ConfirmEquip", "装備の確認", "EquipYes", "EquipNo", keepCaller=True),
+        shows(None, Head="Shown", Bar="Shown"),
+        shows("Top", TopMenu="Shown", Talk="Shown", Back="Hidden"),
+        shows("Category", TopMenu="Frozen", CategoryBack="Shown", Talk=dict(
+            show="Shown", place=dict(position=[136, -144]), tweens=dict(enter=[tween("position", [0, -24], 0.2), tween("opacity", 0, 0.2, ease="Linear")]))),
+        shows("GoodsList", GoodsBack="Shown", Detail="Shown", Wearer="Shown"),
+        shows("ConfirmBuy", BuyPanel="Shown"), shows("ConfirmEquip", EquipPanel="Shown"),
+        dict(op="SetTrigger", scene="Shop", state="GoodsList", trigger=dict(
+            id="GoodsList_Shown", event="Shown", memo="ItemFocused は、表示した直後には起きないため、ここで最初の説明を表示する",
+            actions=[call("ShowGoodsDetail", "選んでいる品の説明を表示する", wait=False)])),
+        dict(op="ArrangeStates", scene="Shop")]
+
+
 def make_game(place, folder):
     """森のお店。384×216 の固定の解像度で、キーボードとゲームパッドを主に使うゲーム。"""
     project = place / "ForestShop"
@@ -196,11 +290,6 @@ def make_game(place, folder):
     run("import", folder / "Forest.png", "--kind", "image", *to)
     run("import", *(folder / f"{name}.wav" for name in ("Cursor", "Decide", "Cancel", "Buzzer", "Buy")), "--kind", "se", "--final", *to)
     run("import", folder / "ForestTheme.wav", "--kind", "bgm", *to)
-    yes_no = [
-        button("Yes", center(-48, -24, 80, 24), "はい", [dict(action="CloseDialog", result="Yes")]),
-        button("No", center(48, -24, 80, 24), "いいえ", [dict(action="CloseDialog", result="No")])]
-    results = dict(results=[dict(id="Yes", name="はい"), dict(id="No", name="いいえ")], cancelResult="No", tweens=SHOW)
-    window = lambda id, w, h, y=0: dict(id=id, type="Panel", style="Window", rect=center(0, y, w, h))
     toast = lambda text: dict(action="ShowToast", text=text)
     operations = [
         dict(op="SetProject", values=dict(
@@ -231,13 +320,17 @@ def make_game(place, folder):
                     label("Price", rect(128, 0, 56, 24), "0 G", align="Right")]),
             properties={"icon": dict(element="Icon", path="image", valueType="Image"), "name": dict(element="Name", path="text.value", valueType="Text"),
                         "price": dict(element="Price", path="text.value", valueType="Integer", format="{value} G")})),
+        dict(op="CreatePrefab", id="CategoryItem", values=dict(
+            name="大カテゴリーの項目",
+            root=dict(id="Root", type="Panel", style="Row", rect=dict(sizeDelta=[104, 24]), children=[
+                dict(id="Icon", type="Image", image="Sword", rect=rect(8, 4, 16, 16)), label("Name", rect(32, 0, 64, 24), "分類")]),
+            properties=dict(icon=dict(element="Icon", path="image", valueType="Image"), name=dict(element="Name", path="text.value", valueType="Text")))),
         dict(op="SetProject", values=dict(
             toast=dict(slots={"0": dict(name="お知らせ", style="Window", minWidth=208, maxWidth=320, padding=[8, 5, 8, 5], duration=1.5,
                                         tweens=dict(enter=[tween("position", [0, 32])], exit=[tween("opacity", 0)]))}),
             commonDialog=dict(style="Window", minWidth=256, maxWidth=320, padding=[16, 16, 16, 24], buttonsSpacing=24, tweens=SHOW,
                               button=dict(style="Button", minWidth=80, spacing=16)))),
         # 先にシーンだけを作り、互いに参照できるようにする
-        scene("Dialog", "ConfirmBuy", name="購入の確認", **results),
         scene("Layout", "Footer", name="下の操作の説明", memo="ほとんどの画面で共有する。戻る先は、スクリーンごとに変わる", order=10,
               tweens=dict(enter=[tween("position", [0, -24])], exit=[tween("position", [0, -24])])),
         scene("Layout", "SettingSound", name="音の設定", group="Setting"),
@@ -246,12 +339,11 @@ def make_game(place, folder):
         scene("Screen", "Opening", name="オープニング", background="#FF000000", bgm=dict(mode="Keep"),
               triggers=[dict(id="Opening_End", event="RuntimeEvent", name="MovieEnded", memo="ムービーが最後まで再生された", actions=[go("Shop", history="Clear")]),
                         dict(id="Opening_Skip", event="Input", input="Submit", memo="決定の入力でも飛ばせる", actions=[go("Shop", history="Clear")])]),
-        scene("Screen", "Shop", name="お店", background="#FF1A2C28", bgm=dict(mode="Play", asset="ForestTheme", volume=0.5),
-              layouts=[dict(layout="Footer", initial=True, overrides={"Back_Click": [go("Title", history="Clear")]})]),
+        scene("Screen", "Shop", name="お店", background="#FF1A2C28", bgm=dict(mode="Play", asset="ForestTheme", volume=0.5)),
         scene("Screen", "Setting", name="設定", background="#FF1A2C28",
               layouts=[dict(layout="Footer", initial=True), dict(layout="SettingSound", initial=True), dict(layout="SettingGame")]),
         dict(op="SetProject", values=dict(startScreen="Title")),
-        dict(op="SetScene", id="Setting", values=dict(memo="タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映して保存する"))]
+        dict(op="SetScene", id="Setting", values=dict(memo="タブで、内容のレイアウトを切り替える。変えた値は、すぐに反映し、戻るときに保存する"))]
     menu = [
         button("Start", rect(0, 0, 128, 24), "はじめから", [go("Opening")]),
         button("Continue", rect(0, 0, 128, 24), "つづきから", [dict(action="Branch", cases=[
@@ -273,36 +365,7 @@ def make_game(place, folder):
         "Opening", dict(id="Movie", type="Placeholder", content="Video", rect=inside(0, 40, 0, 40), text=dict(value="オープニングのムービー"),
                         memo="オープニングのムービーを、表示の完了と同時に再生する。終わったら MovieEnded を知らせる"),
         button("Skip", corner(-8, 8, 80, 24, [1, 0]), "とばす", [go("Shop", history="Clear")]))
-    operations += add(
-        "Shop", dict(id="Head", type="Panel", style="Window", rect=rect(8, 8, 368, 32), children=[
-            label("Title", rect(16, 0, 160, 32), "旅の道具屋"),
-            label("Money", rect(216, 0, 136, 32), "0 G", align="Right", styleOverrides=color("#FFFFE060"),
-                  data=info("player.money", "Integer", 1200, "所持金。買った後、すぐに反映する", format="{value} G"))],
-             tweens=dict(enter=[tween("position", [0, 40], 0.2), tween("opacity", 0, 0.2, ease="Linear")])),
-        dict(id="GoodsBack", type="Panel", style="Window", rect=rect(8, 48, 208, 136), children=[
-            dict(id="Goods", type="ListView", name="販売品", itemPrefab="ShopItem", rect=rect(8, 8, 192, 120), data=info("shop.goods", "List"), edge="Loop",
-                 memo="所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
-                 styleOverrides=dict(Normal=dict(fillColor="#FF9AD0A8")),
-                 sampleItems=[dict(values=dict(icon="Potion", name="傷薬", price=50)), dict(values=dict(icon="Sword", name="銅の剣", price=300)),
-                              dict(values=dict(icon="Shield", name="木の盾", price=240)),
-                              dict(values=dict(icon="Sword", name="鋼の剣", price=9800), state="Disabled"),
-                              dict(values=dict(icon="Potion", name="上等な傷薬", price=200)), dict(values=dict(icon="Shield", name="銀の盾", price=8800), state="Disabled")],
-                 interactions=[
-                     dict(id="Goods_Focus", event="ItemFocused", memo="説明を、選んでいる品のものに替える。画面を開いたときは起きないので、カーソルを置いた品の説明を、プログラムが表示する", actions=[
-                         dict(action="RuntimeCall", name="ShowGoodsDetail", memo="選んでいる品の説明を表示する", wait=False)]),
-                     dict(id="Goods_Submit", event="ItemSubmit", actions=[dict(action="OpenDialog", dialog="ConfirmBuy", results={"Yes": [
-                         dict(action="RuntimeCall", name="BuyGoods", memo="選んだ品を 1 つ買い、所持金を減らして保存する"),
-                         dict(action="Branch", cases=[
-                             dict(name="買えた", actions=[dict(action="PlaySe", asset="Buy"), toast("お買い上げ ありがとう！")]),
-                             dict(name="持ちきれない", memo="持ち物の数が上限に達している", actions=[toast("これ以上は持てません")])])]})])])],
-             tweens=dict(enter=[tween("position", [-40, 0], 0.2), tween("opacity", 0, 0.2, ease="Linear")])),
-        dict(id="Detail", type="Panel", style="Window", rect=rect(224, 48, 152, 136), children=[
-            dict(id="DetailIcon", type="Image", image="Potion", fit="Contain", rect=rect(48, 8, 48, 48), data=info("shop.selected.icon", "Image", "Potion"),
-                 memo="選んでいる品の絵を 3 倍で表示する"),
-            label("DetailText", rect(16, 64, 120, 64), "", wrap=True, verticalAlign="Top", lineSpacing=2,
-                  data=info("shop.selected.description", "Text", "体力を 30 回復する。旅のおともに。", "選んでいる品の説明。3 行まで"))],
-             tweens=dict(enter=[tween("position", [40, 0], 0.2), tween("opacity", 0, 0.2, ease="Linear")])))
-    operations += [dict(op="SetScene", id="Shop", values=dict(focus=dict(initial="Goods")))]
+    operations += add("Shop", *shop_parts())
     operations += add(
         "Footer", dict(id="Bar", type="Panel", rect=across(0, 24, top=False), styleOverrides=dict(Normal=dict(background="#C0101C18")), children=[
             button("Back", rect(0, 0, 80, 24), "もどる", [dict(action="GoBack")],
@@ -311,8 +374,8 @@ def make_game(place, folder):
                    dict(op="SetScene", id="Opening", values=dict(guides=[])),
                    # 左下には「もどる」のボタンがあるため、共通のガイドは右下に置く
                    dict(op="SetProject", values=dict(guideBar=dict(enabled=True, anchor=[1, 0], pivot=[1, 0], position=[-8, 4]))),
-                   dict(op="SetScreenLayout", screen="Shop", layout="Footer", overrides={
-                       "Back_Click": [go("Title", history="Clear")]})]
+                   dict(op="SetScreenLayout", screen="Setting", layout="Footer", overrides={
+                       "Back_Click": [dict(action="RuntimeCall", name="SaveSettings", memo="設定を保存する"), dict(action="GoBack")]})]
     tab = lambda id, x, text, layout, **more: dict(id=id, type="TabButton", style="Tab", group="Setting", layout=layout, rect=rect(x, 16, 112, 24),
                                                    text=dict(value=text), **more)
     operations += add("Setting", tab("TabSound", 72, "音", "SettingSound", selected=True), tab("TabGame", 200, "遊び方", "SettingGame"),
@@ -330,9 +393,7 @@ def make_game(place, folder):
         row("VibrationName", 112, "振動"),
         dict(id="Vibration", type="CheckBox", style="Check", rect=rect(176, 112, 80, 24), checked=True, text=dict(value="使う", align="Left"),
              data=info("setting.vibration", "Boolean", True)))
-    operations += add("ConfirmBuy", window("Window", 256, 104), label("Question", center(0, 20, 224, 32), "", align="Center", data=info(
-        "shop.selected.question", "Text", "傷薬を 50 G で買いますか？", "選んだ品の名前と値段を入れる")), *yes_no)
-    operations += [dict(op="SetScene", id="ConfirmBuy", values=dict(focus=dict(initial="Yes")))]
+    operations += shop_states()
     operations.append(dict(op="ArrangeNodes"))
     apply(project, folder, operations, "見本の画面を作る")
     return project

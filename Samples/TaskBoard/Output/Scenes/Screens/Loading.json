@@ -105,5 +105,6 @@
 			"data": { "key": "loading.progress", "valueType": "Number", "sample": 0.4, "format": "{value}", "memo": "0〜1" },
 			"tweens": { "enter": [], "exit": [] }
 		}
-	]
+	],
+	"stateMachine": null
 }

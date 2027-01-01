@@ -461,6 +461,9 @@ def test_canvas_places_same_as_render(shop):
     """画面に示した絵と render の PNG は、合成の丸めのほかは同じになる。"""
     for id in ("Title", "Shop", "Setting"):
         page = shop.open(id)
+        if page.machine:
+            # シーン編集では、すべての部品を示す。render は最初のステートとする
+            page.open_state(page.machine["initial"])
         frame = page.canvas.front.frame.convertToFormat(page.canvas.front.frame.Format.Format_RGBA8888)
         made = np.frombuffer(frame.constBits(), np.uint8).reshape(frame.height(), frame.bytesPerLine() // 4, 4)[:, :frame.width()].astype(int)
         gap = np.abs(made - np.asarray(rendering.Scenery(shop.window.project, id).image()).astype(int)).max(axis=2)
@@ -471,7 +474,7 @@ def test_canvas_places_same_as_render(shop):
 
 def test_links(shop):
     page = shop.open("Title")
-    page.show_moves(True)
+    page.show_mode("focus")
     dots = {(id, side): spot for id, side, spot in page.canvas.dots()}
     shop.pull(dots["Start", "Up"], shop.middle("Setting"))
     assert shop.element("Start")["navigation"]["up"] == "Setting"
@@ -488,7 +491,7 @@ def test_links(shop):
     shop.pull(start, start + QPointF(40, 40))
     assert rect(shop, "Logo") == before
     page = shop.open("Setting")
-    page.show_moves(True)
+    page.show_mode("focus")
     dots = {(id, side): spot for id, side, spot in page.canvas.dots()}
     target = next(spot for spot in page.canvas.moves[0] if spot.scene == "SettingSound")
     shop.pull(dots["TabSound", "Down"], page.canvas.to_view([(target.box[axis] + target.box[axis + 2]) / 2 for axis in (0, 1)]))
@@ -536,8 +539,13 @@ def test_timeline(shop):
     assert page.moment is None and page.canvas.front.frame == still
 
 
+# 見本のお店で、出現の Tween を持つ部品
+MOVING = {"Head", "TopMenu", "Talk", "CategoryBack", "GoodsBack", "Detail", "Wearer", "BuyPanel", "EquipPanel"}
+
+
 def test_tween_groups(shop):
     page = shop.open("Shop")
+    shop.state(None)
     panel, line = page.tween_panel, page.tween_panel.timeline
     QApplication.instance().processEvents()
 
@@ -587,11 +595,12 @@ def test_tween_groups(shop):
     page.canvas.choose(["Head", "GoodsBack"])
     assert rows() == every and panel.chosen is None and len(panel.scope()) == 4 and not panel.target_of_add()[2]
     page.canvas.choose([])
-    assert {id for id, _ in rows()} == {"Head", "GoodsBack", "Detail"}
+    assert {id for id, _ in rows()} == MOVING
 
 
 def test_play_scope_and_speed(shop):
     page = shop.open("Shop")
+    shop.state(None)
     panel, clock = page.tween_panel, Clock()
     panel.clock = clock
 
@@ -606,7 +615,7 @@ def test_play_scope_and_speed(shop):
                 found.setdefault(node.key, set()).add("opacity")
         return found
     both = {"position", "opacity"}
-    for key, wanted in ((None, dict(Head=both, GoodsBack=both, Detail=both)), (("Head", None), {"Head": {"position", "opacity"}}),
+    for key, wanted in ((None, dict.fromkeys(MOVING, both)), (("Head", None), {"Head": {"position", "opacity"}}),
                         (("Head", 1), {"Head": {"opacity"}}), (("GoodsBack", 0), {"GoodsBack": {"position"}})):
         panel.pick(key)
         panel.show_time(50)

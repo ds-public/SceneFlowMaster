@@ -20,6 +20,7 @@
 | --- | --- |
 | [仕様草案](records/SpecificationDraft.md) | 2026-12-30 時点の草案 |
 | [トーストと汎用ダイアログの仕様草案](records/ToastAndCommonDialogDraft.md) | 2026-12-31 時点の草案 |
+| [ステートマシンの仕様草案](records/StateMachineDraft.md) | 2027-01-01 時点の草案。実装の段階は [実装計画](07-ImplementationPlan.md) の S1〜S6 |
 | [M0 実施記録](records/M0Results.md) | 環境の準備と、技術の確認の結果 |
 | [M1 実施記録](records/M1Results.md) | データの読み取りと検証の結果 |
 | [M2 実施記録](records/M2Results.md) | 保存、排他、一括操作の結果 |
@@ -31,3 +32,4 @@
 | [M8 実施記録](records/M8Results.md) | シーン編集の結果。未確認の内容を含む |
 | [M9 実施記録](records/M9Results.md) | 素材、スタイル、共通設定の画面の結果。未確認の内容を含む |
 | [M10 実施記録](records/M10Results.md) | 説明書と受け入れ試験の結果。未確認の内容を含む |
+| [ステートの実施記録](records/StateResults.md) | ステートを使う見本と、Unity での実装の確認の結果。未確認の内容を含む |

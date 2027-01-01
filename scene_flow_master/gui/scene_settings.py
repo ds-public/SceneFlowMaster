@@ -5,7 +5,7 @@ import copy
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QVBoxLayout, QWidget
 
-from ..application import composing
+from ..application import composing, stating
 from ..core import focusing, graph, guiding
 from ..core.model import elements
 from .element_panel import Table, shift
@@ -63,19 +63,27 @@ class ManyPanel(QWidget):
         self.caption.show_words(None, f"{len(ids)} 個の部品のプロパティ")
         column.addWidget(self.caption)
         column.addWidget(plain("、".join(ids), objectName="weak"))
-        column.addWidget(align_buttons(self.desk, ids))
+        marking = self.desk.marking
+        if not marking or self.desk.named:
+            column.addWidget(align_buttons(self.desk, ids))
         found = [element for _, element in elements(self.desk.document) if element["id"] in ids]
         form = self.form = Form()
 
         def shared(name):
             values = {repr(element[name]) for element in found}
             return found[0][name] if len(values) == 1 else None
-        if found:
+        if found and not marking:
             form.add("visible", "", Check("最初から表示する", bool(shared("visible")), lambda on: self.set("visible", on), "選んだすべての部品の、最初の表示を変えます"))
             form.add("enabled", "", Check("有効にする", bool(shared("enabled")), lambda on: self.set("enabled", on), "選んだすべての部品の、有効かどうかを変えます"))
             form.add("style", "スタイル", Choice(choices(self.desk.project.model, "style", "なし"), shared("style"), lambda value: self.set("style", value), "選んだすべての部品のスタイルを変えます"))
+        if found and marking:
+            shows = self.desk.shows
+            kinds = {shows[id][0] for id in ids}
+            form.add("show", self.desk.show_label, Choice([(None, "指定しない"), *stating.SHOWS.items()], next(iter(kinds)) if len(kinds) == 1 else None,
+                                                          lambda value: self.desk.set_shows(ids, value), "選んだすべての部品の、ここでの表示を変えます"))
         column.addWidget(form)
-        column.addWidget(line(button("複製", "選んだ部品を複製します  Ctrl+D", self.desk.duplicate), button("削除", "選んだ部品を削除します  Delete", self.desk.delete)))
+        if not marking:
+            column.addWidget(line(button("複製", "選んだ部品を複製します  Ctrl+D", self.desk.duplicate), button("削除", "選んだ部品を削除します  Delete", self.desk.delete)))
         column.addStretch(1)
         self.column.replaceWidget(old, self.body)
         self.body.show()
@@ -90,6 +98,9 @@ class ManyPanel(QWidget):
 
 class SettingPanel(QWidget):
     """シーンの設定。フロー編集と同じ欄に、画面だけで決める項目を加える。"""
+
+    GUIDE_WORDS = [(False, "自動"), (True, "このシーンで決める")], \
+        "「自動」では、決定と、使えるときだけキャンセルを示します。共通のガイドを使うかと、見た目は、「共通設定」で決めます"
 
     def __init__(self, desk):
         super().__init__(objectName="group")
@@ -113,8 +124,16 @@ class SettingPanel(QWidget):
         if key != self.key:
             self.key = key
             self.rebuild(document)
-        for name, (widget, get) in self.fields.items():
-            put(widget, get(document.data))
+        self.load()
+
+    @property
+    def source(self):
+        """編集する内容。"""
+        return self.desk.document.data
+
+    def load(self):
+        for widget, get in self.fields.values():
+            put(widget, get(self.source))
 
     def add(self, name, label, widget, get):
         self.form.add(name, label, widget)
@@ -161,9 +180,9 @@ class SettingPanel(QWidget):
     def build_guides(self, document):
         """画面の隅に示す、共通のガイドの内容。"""
         self.form.lines.addRow(head("共通のガイド"))
-        self.add("guides", "内容", Choice([(False, "自動"), (True, "このシーンで決める")], False, self.own_guides,
-                 "「自動」では、決定と、使えるときだけキャンセルを示します。共通のガイドを使うかと、見た目は、「共通設定」で決めます"), lambda data: data["guides"] is not None)
-        if document.data["guides"] is None:
+        options, tip = self.GUIDE_WORDS
+        self.add("guides", "内容", Choice(options, False, self.own_guides, tip), lambda data: data["guides"] is not None)
+        if self.source["guides"] is None:
             return
         project = self.desk.project.model.project.data
         self.uses = [(f"Input:{id}", name) for id, name in inputs(project)] + [(name, label) for name, label in SOURCES.items()]
@@ -180,10 +199,10 @@ class SettingPanel(QWidget):
 
     @property
     def guides(self):
-        return copy.deepcopy(self.desk.document.data["guides"])
+        return copy.deepcopy(self.source["guides"])
 
     def own_guides(self, own):
-        found = guiding.listed([self.desk.document]) if own else None
+        found = guiding.listed([self.desk.shown]) if own else None
         return self.set("共通のガイドの内容を変える", guides=found)
 
     def guide_changed(self, row, column, value):

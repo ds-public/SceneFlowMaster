@@ -44,6 +44,8 @@ COLORS = dict(
     stripe=("#18293B", "#EDF5FC"), folder=("#D8B45C", "#D6A233"),
     # シーンをまとめるコンテナ。シーンのどの種類とも違う色とする
     container=("#A98BFF", "#7443C4"),
+    # ステートと、移り方ごとの線
+    state=("#9C8CFF", "#5B4BC4"), goto=("#66B8FF", "#0B5FA5"), call=("#FFC24D", "#A86200"),
 )
 
 STYLE = Template("""

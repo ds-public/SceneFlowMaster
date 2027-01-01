@@ -120,13 +120,109 @@
 				],
 				"additionalProperties": false
 			}
+		},
+		"stateTransitions": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"scene": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"state": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"source": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"element": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"trigger": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"event": {
+						"type": "string",
+						"maxLength": 100,
+						"minLength": 1
+					},
+					"conditions": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"kind": {
+									"type": "string",
+									"enum": [
+										"Branch",
+										"DialogResult",
+										"CommonDialogResult"
+									]
+								},
+								"name": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								}
+							},
+							"required": [
+								"kind",
+								"name"
+							],
+							"additionalProperties": false
+						}
+					},
+					"action": {
+						"type": "string",
+						"enum": [
+							"GoToState",
+							"CallState",
+							"ReturnState"
+						]
+					},
+					"targets": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+							"x-id": true
+						}
+					}
+				},
+				"required": [
+					"scene",
+					"state",
+					"source",
+					"element",
+					"trigger",
+					"event",
+					"conditions",
+					"action",
+					"targets"
+				],
+				"additionalProperties": false
+			}
 		}
 	},
 	"required": [
 		"type",
 		"formatVersion",
 		"startScreen",
-		"transitions"
+		"transitions",
+		"stateTransitions"
 	],
 	"additionalProperties": false
 }

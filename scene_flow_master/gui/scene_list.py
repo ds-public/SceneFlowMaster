@@ -16,30 +16,32 @@ ICON = 16
 AREAS = dict(Screen=(3.6, 4.6, 8.8, 6.8), Layout=(1, 10.5, 14, 3.5), Dialog=(4, 5, 8, 6))
 
 
-def _icon(draw):
+def paint_icon(draw, width=ICON, chosen=None):
+    """chosen は、選んだ行での描き方。なければ、選んだ行でも色を変えない。"""
     icon = QIcon()
     for ratio in (1, 2, 3):
-        image = QPixmap(ICON * ratio, ICON * ratio)
+        image = QPixmap(width * ratio, ICON * ratio)
         image.setDevicePixelRatio(ratio)
-        image.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        draw(painter)
-        painter.end()
-        # 選んだ行でも、色を変えない
-        for mode in (QIcon.Mode.Normal, QIcon.Mode.Selected):
+        for mode, paint in ((QIcon.Mode.Normal, draw), (QIcon.Mode.Selected, chosen or draw)):
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            paint(painter)
+            painter.end()
             icon.addPixmap(image, mode)
     return icon
 
 
+def draw_kind(painter, kind, color):
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(color, 1.2))
+    painter.drawRect(QRectF(1, 2, 14, 12))
+    painter.fillRect(QRectF(*AREAS[kind]), color)
+
+
 def kind_icon(kind):
     """種類を表す印。フロー編集のノードと同じ形にする。"""
-    def draw(painter):
-        color = theme.color(kind.lower())
-        painter.setPen(QPen(color, 1.2))
-        painter.drawRect(QRectF(1, 2, 14, 12))
-        painter.fillRect(QRectF(*AREAS[kind]), color)
-    return _icon(draw)
+    return paint_icon(lambda painter: draw_kind(painter, kind, theme.color(kind.lower())))
 
 
 def draw_start(painter):
@@ -52,7 +54,7 @@ def draw_start(painter):
 
 
 def start_icon():
-    icon = _icon(draw_start)
+    icon = paint_icon(draw_start)
     # 使えないボタンでも、印の色は変えない
     icon.addPixmap(icon.pixmap(ICON, ICON), QIcon.Mode.Disabled)
     return icon
@@ -77,7 +79,7 @@ def folder_icon():
         # 手前の面との境目
         painter.setPen(QPen(theme.color("field"), 1))
         painter.drawLine(QLineF(1.5, 6.5, 14.5, 6.5))
-    return _icon(draw)
+    return paint_icon(draw)
 
 
 def about(document, first):

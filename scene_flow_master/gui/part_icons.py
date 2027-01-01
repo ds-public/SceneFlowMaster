@@ -8,8 +8,13 @@ from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygon
 from . import theme
 
 SIZE = 16
-# 目の印を添えたときの幅
-WIDE = SIZE * 2 + 6
+# 並べた印の間
+GAP = 6
+
+
+def row_width(marks):
+    """印を marks 個並べたときの幅。"""
+    return SIZE * marks + GAP * (marks - 1)
 
 
 def _shape(p, *pairs):
@@ -127,9 +132,12 @@ def part_icon(kind):
     return _made(kind, theme.current)
 
 
-def row_icon(kind, eye):
-    """ヒエラルキーの行の印。左に目を、右に種類を示す。eye は on、off か、親が隠れている under。"""
-    return _made(kind, theme.current, eye)
+def row_icon(kind, eye, show=None, own=True):
+    """ヒエラルキーの行の印。左から、目かステートでの表示、種類とする。
+
+    eye は on、off か、親が隠れている under。ステート編集では、eye を None とし、show を示す。own は、そのステートで指定した表示か。
+    """
+    return _made(kind, theme.current, eye, show, own)
 
 
 def _eye(p, eye):
@@ -151,9 +159,24 @@ def _eye(p, eye):
     p.drawEllipse(QRectF(5.8, 5.8, 4.4, 4.4))
 
 
+def _show(p, show, own):
+    """そのステートでの表示。塗った丸、中に線のある丸（操作を止める）、点線の丸（示さない）とする。指定していないものは、薄くする。"""
+    if not own:
+        p.setOpacity(0.35)
+    if show == "Hidden":
+        p.setPen(QPen(p.pen().color(), 1.2, Qt.PenStyle.DotLine))
+    if show == "Shown":
+        p.setBrush(p.pen().color())
+    p.drawEllipse(QRectF(3, 3, 10, 10))
+    if show == "Frozen":
+        for x in (6.5, 9.5):
+            _line(p, x, 5.8, x, 10.2)
+
+
 @cache
-def _made(kind, _, eye=None):
-    icon, wide = QIcon(), WIDE if eye else SIZE
+def _made(kind, _, eye=None, show=None, own=True):
+    marks = [draw for draw in (eye and (lambda p: _eye(p, eye)), show and (lambda p: _show(p, show, own)), DRAW[kind]) if draw]
+    icon, wide = QIcon(), row_width(len(marks))
     for mode, name in ((QIcon.Mode.Normal, "part"), (QIcon.Mode.Selected, "selected_text")):
         for ratio in (1, 1.25, 1.5, 2, 3):
             side = round(SIZE * ratio)
@@ -163,12 +186,11 @@ def _made(kind, _, eye=None):
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(QPen(theme.color(name), 1.2))
-            if eye:
+            for draw in marks:
                 painter.save()
-                _eye(painter, eye)
+                draw(painter)
                 painter.restore()
-                painter.translate(wide - SIZE, 0)
-            DRAW[kind](painter)
+                painter.translate(SIZE + GAP, 0)
             painter.end()
             icon.addPixmap(image, mode)
     return icon

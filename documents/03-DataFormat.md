@@ -199,6 +199,7 @@ MyGame/
 | `focus.remember` | `true`。ダイアログは `false` | 前の位置を復元するか |
 | `cancelElement` | `null` | キャンセルの入力で使うボタン。[仕様書 第 5.2 節](02-Specification.md#52-キャンセルの入力) |
 | `guides` | `null` | 共通のガイドの内容。`{ "source", "input", "text" }` の配列。`source`（`Input`）と `input`（`Submit`）は `InputGuide` と同じ。`text`（`null`）は横に示す文で、`null` なら入力の名前。全体が `null` なら自動、`[]` なら示さない |
+| `stateMachine` | `null` | ステート。[第 4.4 節](#44-ステート) |
 | `elements` | `[]` | UI 部品。親はシーンの範囲とする |
 | `suppressedWarnings` | `[]` | 抑制する警告。`{ "code", "element", "reason" }` の配列。`element` は省略でき、`reason` は必須とする |
 
@@ -271,6 +272,72 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	]
 }
 ```
+
+### 4.4 ステート
+
+動作は、仕様書の [第 3.6 節](02-Specification.md#36-ステート) と [第 3.7 節](02-Specification.md#37-ステートの遷移) に示す。
+
+```json
+{
+	"stateMachine": {
+		"initial": "TopMenu",
+		"onReturn": "Initial",
+		"common": { "Back": "Shown", "Money": "Shown" },
+		"states": [
+			{
+				"id": "ItemList",
+				"name": "品の選択",
+				"memo": "小カテゴリーのタブと、品の一覧",
+				"keepCaller": false,
+				"elements": {
+					"SmallTabs": { "show": "Shown" },
+					"Goods": { "show": "Shown" },
+					"Wearer": {
+						"show": "Shown",
+						"place": { "anchorMin": [1, 0.5], "anchorMax": [1, 0.5], "position": [-200, 0] },
+						"tweens": { "enter": [ { "property": "position", "offset": [80, 0] }, { "property": "opacity", "value": 0 } ] }
+					}
+				},
+				"focus": { "initial": "Goods", "remember": true },
+				"cancelElement": null,
+				"guides": null,
+				"triggers": [
+					{ "id": "ItemList_Cancel", "event": "Input", "input": "Cancel", "actions": [ { "action": "ReturnState" } ] }
+				]
+			}
+		]
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `initial` | 必須 | 最初のステートの ID |
+| `onReturn` | `Initial` | 履歴で戻ったときに始めるステート。`Initial`、`Last` |
+| `common` | `{}` | すべてのステートに共通の表示。部品の ID をキー、`Shown`、`Frozen`、`Hidden` を値とする |
+| `states` | 必須 | ステートの配列。1 つ以上とする |
+
+`states` の項目
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `id` | 必須 | ID |
+| `name`、`memo` | 空文字 | 名前と説明 |
+| `keepCaller` | `false` | 遷移元の表示を、操作を止めて残すか |
+| `elements` | `{}` | 部品の ID をキーとする表。値は下に示す |
+| `focus` | `{ "initial": null, "remember": true }` | カーソルの最初の位置と、前の位置を覚えるか |
+| `cancelElement`、`guides` | `null` | シーンの同じ項目を置き換える。`null` なら、シーンに従う |
+| `triggers` | `[]` | このステートの間だけ働くきっかけ |
+
+`elements` の値
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `show` | `null` | `Shown`、`Frozen`、`Hidden`。`null` なら、遷移元、共通、親の順に従う |
+| `place` | なし | 位置の置き換え。`anchorMin`、`anchorMax`、`pivot`、`position` のうち、書いたものだけ |
+| `tweens` | なし | Tween の置き換え。`enter`、`exit` のうち、書いたものだけ |
+
+きっかけの ID は、シーンと、すべてのステートで重ならないものとする。
 
 ## 5. UI 部品
 
@@ -424,6 +491,9 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `OpenDialog` | `dialog`（必須）、`results`（`{}`）: 結果の ID をキーとする動作の配列 |
 | `CloseDialog` | `result`（`null`） |
 | `CloseAllDialogs` | なし |
+| `GoToState` | `state`（必須）、`overlap`（`false`）、`clearCalls`（`false`） |
+| `CallState` | `state`（必須）、`overlap`（`false`） |
+| `ReturnState` | `overlap`（`false`） |
 | `OpenCommonDialog` | [第 6.3 節](#63-トーストと汎用ダイアログの動作) |
 | `ShowToast` | [第 6.3 節](#63-トーストと汎用ダイアログの動作) |
 | `PlaySe` | `asset`（必須）、`volume`（1） |
@@ -434,6 +504,7 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 - `fade` は、管理ファイルの `fade` と同じ形とする。書かなかった項目は、共通設定に従う。
 - `CloseLayout` の `layout` は、Layout の中でだけ省略できる。
 - `CloseDialog` は、Dialog の中でだけ使える。
+- `GoToState`、`CallState` の `state` は、その動作を書いたシーンのステートとする。レイアウトの `overrides` では、スクリーンのステートとする。
 
 ### 6.3 トーストと汎用ダイアログの動作
 
@@ -607,7 +678,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	"nodes": { "Title": { "position": [0, 0] }, "Opening": { "position": [400, 0] } },
 	"notes": [ { "text": "ここから本編", "position": [400, 200], "size": [240, 60] } ],
 	"containers": [ { "name": "序盤", "memo": "遊び始めるまで", "scenes": [ "Title", "Opening" ] } ],
-	"order": [ "Title", "Opening" ]
+	"order": [ "Title", "Opening" ],
+	"stateNodes": { "Shop": { "TopMenu": { "position": [0, 0] } } }
 }
 ```
 
@@ -628,6 +700,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 同じ場所のグループの順は、配列の順とする。`scenes` の順には意味がない。それぞれの場所で、グループを先に、シーンを後に示す。
 
 `order` は、シーンの一覧に示す順の ID とする。順は種類ごとに数える。ここにないシーンは、その種類の最後に置き、開始スクリーン、ID の順とする。指示書には含めない。
+
+`stateNodes` は、ステートの遷移図のノードの位置とする。シーンの ID、ステートの ID の順にキーとし、値は `nodes` と同じ形とする。
 
 ## 12. 指示書の遷移の一覧
 
@@ -650,6 +724,19 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 			"target": "Opening",
 			"overridden": false
 		}
+	],
+	"stateTransitions": [
+		{
+			"scene": "Shop",
+			"state": "TopMenu",
+			"source": "Shop",
+			"element": "Buy",
+			"trigger": "Buy_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CallState",
+			"targets": [ "LargeCategory" ]
+		}
 	]
 }
 ```
@@ -659,4 +746,5 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 - 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`OpenCommonDialog`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
 - シーンのきっかけでは、`element` を `null` とする。
 - 動作として書かない遷移も並べ、`trigger` を `null` とする。`TabButton` の `layout` は `event` が `Selected` の `OpenLayout`、ダイアログの `cancelResult` は `event` が `Cancel` の `CloseDialog` とする。
+- `stateTransitions` は、ステートの遷移とする。`scene` のステート `state` で示し、操作できる部品と、働くきっかけから起きるものを並べる。`source` は動作を書いたシーンで、スクリーンが上書きしたレイアウトの動作だけ、`scene` と違う。`targets` は移る先で、`ReturnState` では、戻る先になりうるステートをすべて並べる。なければ `[]` とする。
 - 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順（部品、シーンのきっかけ、`cancelResult`）とする。

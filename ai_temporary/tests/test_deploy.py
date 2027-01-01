@@ -196,7 +196,7 @@ def names(schema):
                 yield from names(list(item.values()))
                 continue
             if key == "enum":
-                yield from item
+                yield from (value for value in item if value is not None)
             elif key == "const" and isinstance(item, str):
                 yield item
             yield from names(item)

@@ -1,6 +1,6 @@
 """配置と描画で分かる警告。位置は初期の広さで調べ、画面からのはみ出しだけは、最小の広さで調べる。"""
 
-from . import assembling, focusing, layout
+from . import assembling, focusing, layout, states
 from .problem import Problem
 from .stage import Stage
 from .structure import placed_actions
@@ -11,13 +11,19 @@ SMALL = 0.01
 def check(model, document, painter):
     data = model.project.data
     resolution = data["resolution"]
-    stage = Stage(model, document, resolution["size"])
+    shapes = states.variants(model, document)
+    stages = [Stage(model, shape, resolution["size"]) for _, shape in shapes]
     if document.kind == "Layout":
-        yield from _blocking(document, stage)
-    least = resolution.get("minSize", resolution["size"])
-    yield from _outside(document, stage if least == resolution["size"] else Stage(model, document, least), least)
+        yield from next(filter(None, (list(_blocking(document, stage)) for stage in stages)), ())
+    least, seen = resolution.get("minSize", resolution["size"]), set()
+    for (state, shape), stage in zip(shapes, stages):
+        for problem in _outside(document, stage if least == resolution["size"] else Stage(model, shape, least), least, state):
+            if problem.place["element"] not in seen:
+                seen.add(problem.place["element"])
+                yield problem
     seen = set()
-    for node in stage.walk():
+    # 文と大きさは、ステートで変わらない
+    for node in {node.key: node for stage in stages for node in stage.walk()}.values():
         try:
             for problem in _words(document, node, painter):
                 key = problem.code, problem.place["element"], problem.message
@@ -87,14 +93,31 @@ def _no_glyph(name, missing, place):
 
 def unreachable(model, document, stages):
     """カーソルで届かない部品。スクリーンは、使うレイアウトとともに調べる。stages は、作った配置を使い回す表。"""
+    for state, shape in states.variants(model, document):
+        yield from _unreachable(model, document, stages, {document.id: (state, shape)})
+    # レイアウトの最初のほかのステートは、スクリーンが最初のステートのときに調べる
+    for use in document.data.get("layouts", ()):
+        layer = model.scenes.get(use["layout"])
+        if layer is not None and states.machine(layer):
+            for state, shape in states.variants(model, layer):
+                if state != states.machine(layer)["initial"]:
+                    yield from _unreachable(model, document, stages, {layer.id: (state, shape)}, layer.id)
+
+
+def _unreachable(model, document, stages, chosen, target=None):
+    """chosen は、シーンごとの (ステート, 当てはめた文書)。ほかは最初のステートとする。target は、調べるレイアウトだけを選ぶ。"""
     def spots(names):
         for name in names:
-            if name not in stages:
-                stages[name] = Stage(model, model.scenes[name], model.project.data["resolution"]["size"])
-        return focusing.spots([stages[name] for name in names])
+            if name not in chosen:
+                scene = model.scenes[name]
+                chosen[name] = states.machine(scene) and states.machine(scene)["initial"], states.first(model, scene)
+            key = name, chosen[name][0]
+            if key not in stages:
+                stages[key] = Stage(model, chosen[name][1], model.project.data["resolution"]["size"])
+        return focusing.spots([stages[name, chosen[name][0]] for name in names])
 
     def start(found, name):
-        initial = model.scenes[name].data["focus"]["initial"]
+        initial = chosen[name][1].data["focus"]["initial"]
         return initial and focusing.named(found, name, initial)
 
     def reach(names):
@@ -108,9 +131,9 @@ def unreachable(model, document, stages):
         uses = [use for use in document.data["layouts"] if use["layout"] in model.scenes and model.scenes[use["layout"]].data.get("focusable")]
         # 奥への入力を止めるものは、最初から表示する場合も、閉じた後と分けて調べる
         shown = [use["layout"] for use in uses if use["initial"] and not model.scenes[use["layout"]].data["blocksInput"]]
-        cases = [([document.id, *shown], None)]
+        cases = [([document.id, *shown], None)] if target is None or target in shown else []
         for use in uses:
-            if use["layout"] not in shown:
+            if use["layout"] not in shown and target in (None, use["layout"]):
                 group = model.scenes[use["layout"]].data["group"]
                 others = [name for name in shown if group is None or model.scenes[name].data["group"] != group]
                 cases.append(([document.id, *others, use["layout"]], use["layout"]))
@@ -124,8 +147,9 @@ def unreachable(model, document, stages):
         if added and start(found, added) and start(found, added) not in seen:
             seen |= focusing.reachable(found, start(found, added), wraps)
         for spot in found:
-            if spot not in seen and added in (None, spot.scene):
-                yield Problem("UNREACHABLE_FOCUS", f"{document.id} の表示中に、カーソルで届きません。", **model.scenes[spot.scene].place,
+            if spot not in seen and added in (None, spot.scene) and target in (None, spot.scene):
+                state = chosen[spot.scene][0]
+                yield Problem("UNREACHABLE_FOCUS", f"{document.id} の表示中に、カーソルで届きません。{f'（ステート {state}）' if state else ''}", **model.scenes[spot.scene].place,
                               element=focusing.holder(spot.node).element["id"])
 
 
@@ -141,8 +165,8 @@ def _out(matrix, size, area):
     return min(left, bottom) < -SMALL or right > area[0] + SMALL or top > area[1] + SMALL
 
 
-def _outside(document, stage, area):
-    message = f"画面（{area[0]}×{area[1]}）の外に出ています。"
+def _outside(document, stage, area, state=None):
+    message = f"画面（{area[0]}×{area[1]}）の外に出ています。{f'（ステート {state}）' if state else ''}"
     found = set()
     for node in stage.walk():
         if node.parent in found:

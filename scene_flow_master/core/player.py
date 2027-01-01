@@ -11,7 +11,7 @@ import heapq
 import math
 from itertools import count
 
-from . import assembling, focusing, guiding, icons, layout, showing, tweening
+from . import assembling, focusing, guiding, icons, layout, showing, states, tweening
 from .focusing import DIRECTIONS, OPERABLE
 from .guiding import GAMEPAD, KEYBOARD, MOUSE, STICK, TOUCH
 from .problem import Problem
@@ -33,6 +33,8 @@ CONSOLES = {KEYBOARD, GAMEPAD}
 DEAD = 0.25
 # スティックの動きを計算する間隔
 STRIDE = 20
+# 遷移元の記録の、最大の数。超えたら、戻らずに呼び続けているとみなす
+MOST_CALLS = 16
 # カーソルの濃さが 1 周する時間
 BEAT = 1000
 
@@ -93,6 +95,14 @@ class Shown:
     action: dict | None = None
     # 汎用ダイアログの、上下に送る部品の 1 行の量
     lines: dict = field(default_factory=dict)
+    # ステートを使うシーンの、もとの文書、今のステート、遷移元の記録。document は、ステートを当てはめたものとする
+    source: object = None
+    state: str | None = None
+    callers: tuple = ()
+    # ステートごとの、離れたときの位置
+    spots: dict = field(default_factory=dict)
+    # ステートの遷移の途中の Tween。(部品の Tween, enter か exit, 始める時刻)
+    tracks: list = field(default_factory=list)
 
     @property
     def common(self):
@@ -120,7 +130,7 @@ class Question:
 class Player:
     """manual_calls なら、RuntimeCall の完了を finish_call で知らせる。fonts は、トーストと汎用ダイアログの大きさを求めるために使う。"""
 
-    def __init__(self, model, area, fonts, scene=None, screen=None, manual_calls=False):
+    def __init__(self, model, area, fonts, scene=None, screen=None, manual_calls=False, state=None, caller=None):
         self.model, self._area, self.fonts, self.manual_calls = model, tuple(area), fonts, manual_calls
         self.project = model.project.data
         self.now, self.ended, self.changing = 0, False, False
@@ -139,7 +149,7 @@ class Player:
         # 今、進めている並び
         self._current = None
         self._heap, self._ready, self._serial, self._pumping, self._steps = [], deque(), count(), False, 0
-        self._start(scene, screen)
+        self._start(scene, screen, state, caller)
 
     @property
     def area(self):
@@ -210,7 +220,7 @@ class Player:
             return True
         for node in self.stage(shown).walk():
             element, kind = node.element, node.element["type"]
-            if kind not in OPERABLE or not node.enabled or focusing.in_list(node):
+            if kind not in OPERABLE or not node.enabled or node.frozen or focusing.in_list(node):
                 continue
             # 選ばれているものは、もう一度選んでも何も起きない
             done = kind in ("TabButton", "RadioButton") and element["selected"]
@@ -320,11 +330,17 @@ class Player:
             return False
         return all(shown.phase == "Shown" for shown in self.scope())
 
-    def _shown(self, id, kind):
+    def _shown(self, id, kind, entry=None):
+        """entry は、始めるステートと遷移元の記録。省くと、最初のステートとする。"""
         document = self.model.scenes.get(id)
         if document is None or document.kind != kind:
             raise Problem("UNKNOWN_ID", f"{kind} {id} は存在しません。", value=id)
-        return Shown(document, next(self._serial))
+        shown = Shown(document, next(self._serial))
+        if machine := states.machine(document):
+            shown.source = document
+            shown.state, shown.callers = entry or (machine["initial"], ())
+            shown.document = states.settled(document, shown.state, shown.callers)
+        return shown
 
     def _compose(self, shown):
         """文と設定から作るものの内容を、今の画面の広さに合わせる。"""
@@ -363,7 +379,11 @@ class Player:
                 return tweening.pose(shown.parts, "enter", self.now - shown.since)
             case "Exit":
                 return tweening.pose(shown.parts, "exit", self.now - shown.since, shown.held)
-        return {}
+        found = {}
+        for parts, phase, since in shown.tracks:
+            if since <= self.now:
+                found |= tweening.pose(parts, phase, self.now - since)
+        return found
 
     def _enter(self, *scenes):
         """出現を始め、終わるまでの時間を返す。"""
@@ -375,6 +395,9 @@ class Player:
         """今の姿から、消失を始める。"""
         for shown in scenes:
             shown.held = self.pose(shown)
+            if shown.state:
+                # 出現したときと、示している部品が違う
+                shown.parts, shown.tracks = tweening.parts(self.stage(shown)), []
             shown.phase, shown.since, shown.length = "Exit", self.now, tweening.length(shown.parts, "exit")
         return max((shown.length for shown in scenes), default=0)
 
@@ -382,41 +405,55 @@ class Player:
         """出現が終わった。タイマーを始め、Shown を発生させる。"""
         for shown in scenes:
             shown.phase = "Shown"
-            for trigger in shown.document.data.get("triggers", ()):
-                if trigger["event"] == "Timer":
-                    shown.timers.append(dict(trigger=trigger, left=milliseconds(trigger["seconds"]), started=None, token=0))
-                elif trigger["event"] == "Shown":
-                    self._happen(shown, trigger)
+            self._begin(shown, shown.document.data.get("triggers", ()))
+
+    def _begin(self, shown, triggers):
+        for trigger in triggers:
+            if trigger["event"] == "Timer":
+                shown.timers.append(dict(trigger=trigger, left=milliseconds(trigger["seconds"]), started=None, token=0))
+            elif trigger["event"] == "Shown":
+                self._happen(shown, trigger)
 
     def _prepare(self, shown):
         shown.parts = tweening.parts(self.stage(shown))
         return shown
 
-    def _start(self, scene, screen):
+    def _entry(self, document, state, caller):
+        """state から始めるときの、ステートと遷移元の記録。"""
+        if state is None and caller is None:
+            return None
+        known = states.names(document)
+        state = state or (states.machine(document)["initial"] if known else None)
+        for name in (state, caller):
+            if name is not None and name not in known:
+                raise Problem("UNKNOWN_ID", f"シーン {document.id} に、ステート {name} は存在しません。", value=name)
+        return state, states.stack(self.model, document, state, caller)
+
+    def _start(self, scene, screen, state=None, caller=None):
         scene = scene or self.project["startScreen"]
         document = self.model.scenes.get(scene)
         if document is None:
             raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
         if document.kind == "Screen" and screen is not None:
             raise Problem("INVALID_ARGUMENT", "背後のスクリーンは、スクリーンのほかから始めるときだけ指定できます。")
-        base = scene if document.kind == "Screen" else screen
+        base, entry = scene if document.kind == "Screen" else screen, self._entry(document, state, caller)
 
         def begin():
             if base:
-                self._switch(base, None, None)
+                self._switch(base, None, None, {scene: entry})
                 if document.kind == "Layout" and scene not in [shown.id for shown in self.layouts]:
-                    self.layouts.append(shown := self._prepare(self._shown(scene, "Layout")))
+                    self.layouts.append(shown := self._prepare(self._shown(scene, "Layout", entry)))
                     if shown.blocks:
                         self._enter_layout(shown)
             elif document.kind == "Layout":
-                self.layouts.append(self._prepare(self._shown(scene, "Layout")))
+                self.layouts.append(self._prepare(self._shown(scene, "Layout", entry)))
                 self._place(None)
             entering = self.base()
             yield self._enter(*entering)
             self.changing = False
             self._arrive(*entering)
             if document.kind == "Dialog":
-                yield from self._opened(self._open_dialog(scene))
+                yield from self._opened(self._open_dialog(scene, entry))
         if base:
             self._shown(base, "Screen")
         self.changing = True
@@ -433,14 +470,14 @@ class Player:
         share = min(1.0, (self.now - since) / length) if length else 1.0
         return color, low + (high - low) * share
 
-    def _go(self, screen, layouts=None, focus=None, fade=None):
+    def _go(self, screen, layouts=None, focus=None, fade=None, entries=None):
         """進行中の動作をすべて終え、スクリーンを切り替える。"""
         self._kill()
         self.changing, self.editing, self.popup, self.pressed, self.held = True, None, None, None, None
-        self._launch(self._change(screen, layouts, focus, self.project["fade"] | (fade or {})))
+        self._launch(self._change(screen, layouts, focus, self.project["fade"] | (fade or {}), entries))
         raise _End
 
-    def _change(self, screen, layouts, focus, fade):
+    def _change(self, screen, layouts, focus, fade, entries):
         target = self._shown(screen, "Screen").document
         names = [item["layout"] for item in target.data["layouts"] if item["initial"]] if layouts is None else layouts
         leaving = [shown for shown in (self.screen, *self.layouts, *self.dialogs) if shown and not (shown in self.layouts and shown.id in names)]
@@ -456,7 +493,7 @@ class Player:
         if fade["enabled"]:
             self._fade = color, self.now, 0.0, 1.0, out
         yield wait
-        self._switch(screen, names, focus)
+        self._switch(screen, names, focus, entries)
         if layouts is not None:
             self._match_tabs(names)
         yield milliseconds(fade["hold"])
@@ -471,9 +508,10 @@ class Player:
         self._fade, self.changing = None, False
         self._arrive(*entering)
 
-    def _switch(self, screen, names, focus):
-        """表示するシーンを入れ替え、BGM を変え、最初の位置を決める。"""
-        shown = self._shown(screen, "Screen")
+    def _switch(self, screen, names, focus, entries=None):
+        """表示するシーンを入れ替え、BGM を変え、最初の位置を決める。entries は、シーンごとの、始めるステートと遷移元の記録。"""
+        entries = entries or {}
+        shown = self._shown(screen, "Screen", entries.get(screen))
         if names is None:
             names = [item["layout"] for item in shown.document.data["layouts"] if item["initial"]]
         kept = {layer.id: layer for layer in self.layouts if layer.id in names}
@@ -481,7 +519,7 @@ class Player:
             if old and kept.get(old.id) is not old:
                 old.alive = False
         self.screen, self.dialogs = shown, []
-        self.layouts = [kept.get(name) or self._shown(name, "Layout") for name in names]
+        self.layouts = [kept.get(name) or self._shown(name, "Layout", entries.get(name)) for name in names]
         for scene in self.base():
             if scene.phase == "Before":
                 self._prepare(scene)
@@ -556,8 +594,8 @@ class Player:
         if place and not self._valid(self.focus):
             self._place(None)
 
-    def _open_dialog(self, id):
-        return self._add_dialog(self._prepare(self._shown(id, "Dialog")))
+    def _open_dialog(self, id, entry=None):
+        return self._add_dialog(self._prepare(self._shown(id, "Dialog", entry)))
 
     def _open_common(self, action):
         return self._add_dialog(self._composed(lambda area: assembling.dialog(self.model, self.fonts, action, area), action))
@@ -635,6 +673,109 @@ class Player:
             self.waiting_toasts.remove(following)
             yield from self._show_toast(following)
 
+    # ---- ステート
+
+    def _owner(self, shown, id):
+        """動作で移る、ステートの持ち主。スクリーンが上書きしたレイアウトの動作では、スクリーンとする。"""
+        if shown.document.kind == "Layout" and self.screen and any(
+                use["layout"] == shown.id and id in use["overrides"] for use in self.screen.document.data["layouts"]):
+            return self.screen
+        return shown
+
+    def _move_state(self, shown, action, entry):
+        """ステートを移る。documents/02-Specification.md 第 3.7 節。"""
+        if not shown.alive:
+            return
+        kind, calls = action["action"], shown.callers
+        if kind == "ReturnState":
+            if not calls:
+                return
+            state, calls = calls[-1], calls[:-1]
+            entry["state"] = state
+        else:
+            state = action["state"]
+            if state not in (states.names(shown.source) if shown.source else ()):
+                raise Problem("UNKNOWN_ID", f"シーン {shown.id} に、ステート {state} は存在しません。", value=state)
+            if state == shown.state:
+                if kind == "GoToState" and action["clearCalls"] and calls:
+                    shown.callers = ()
+                    shown.document = states.settled(shown.source, state)
+                return
+            if kind == "CallState":
+                calls = *calls, shown.state
+                if len(calls) > MOST_CALLS:
+                    raise Problem("INVALID_VALUE", f"CallState を、戻らずに {MOST_CALLS} 回より多く重ねています。", scene=shown.id, value=state)
+            elif action["clearCalls"]:
+                calls = ()
+            elif state in calls:
+                calls = calls[:calls.index(state)]
+        self.editing = self.popup = self.pressed = self.held = None
+        old, before, left = shown.document, self.stage(shown), states.find(shown.source, shown.state)
+        if (focus := self._focus_of(shown)) and focus[0] == shown.id:
+            shown.spots[shown.state] = focus
+        # 離れるステートのきっかけは、待っているものも取り消す
+        gone = {trigger["id"] for trigger in left["triggers"]}
+        for timer in shown.timers:
+            if timer["trigger"]["id"] in gone:
+                timer["token"] += 1
+        shown.timers = [timer for timer in shown.timers if timer["trigger"]["id"] not in gone]
+        self.queue = [entry for entry in self.queue if entry[0] is not shown or entry[1] not in gone]
+        shown.state, shown.callers = state, calls
+        new = states.settled(shown.source, state, calls)
+        shown.document = new
+        yield from self._pass(shown, old, before, new, self.stage(shown), action["overlap"])
+        shown.document, shown.tracks = new, []
+        self._settle_focus(shown)
+        self._begin(shown, states.find(shown.source, state)["triggers"])
+
+    def _pass(self, shown, old, before, new, after, overlap):
+        """消える部品の消失と、現れる部品の出現を進める。"""
+        leaving, coming, first, last = states.changed(before, after)
+
+        def parts(node):
+            return tweening.inside(node.walk())
+        ends = [(node.key, tweening.length(parts(node), "exit")) for node in leaving + first]
+        whole = max((length for _, length in ends), default=0)
+        starts = [(node.key, 0 if overlap else whole) for node in coming]
+        starts += [(node.key, length if overlap else whole) for node, (_, length) in zip(last, ends[len(leaving):])]
+        shown.tracks = [(parts(node), "exit", self.now) for node in leaving + first]
+        shown.tracks += [(parts(node), "enter", self.now + start) for node, (_, start) in zip(coming + last, starts)]
+        finish = max([whole, *(start + tweening.length(parts(node), "enter") for node, (_, start) in zip(coming + last, starts))])
+        began = self.now
+        # 部品ごとに、消失が終われば消し、出現が始まるまで示さない
+        for time in sorted({0, *(length for _, length in ends), *(start for _, start in starts)}):
+            if began + time > self.now:
+                yield began + time - self.now
+            shown.document = states.mixed(new, old, {key for key, length in ends if length > time}, {key for key, start in starts if start > time})
+            shown.tracks = [track for track in shown.tracks if track[1] == "enter" or track[2] + tweening.length(track[0], "exit") > self.now]
+        if began + finish > self.now:
+            yield began + finish - self.now
+
+    def _focus_of(self, shown):
+        return shown.focus if shown.document.kind == "Dialog" else self.focus
+
+    def _settle_focus(self, shown):
+        """移った後の位置。ほかのシーンの使える部品にあれば、動かさない。"""
+        dialog, now = shown.document.kind == "Dialog", self._focus_of(shown)
+        scenes = [shown] if dialog else self.front()
+        if shown not in scenes:
+            return
+        found = self._spots(scenes)
+        if now and now[0] != shown.id and self._spot(found, now):
+            return
+        setting, own = states.find(shown.source, shown.state)["focus"], [spot for spot in found if spot.scene == shown.id]
+        last = shown.spots.get(shown.state) if setting["remember"] else None
+        spot = self._spot(own, last)
+        if not spot:
+            spot = setting["initial"] and focusing.named(own, shown.id, setting["initial"]) or self._spot(own, now)
+            spot = spot or focusing.named(own, shown.id, shown.document.data["focus"]["initial"]) or focusing.first(own) or focusing.first(found)
+            last = None
+        focus = last if last and "#" not in last[1] else self._inside(spot)
+        if dialog:
+            shown.focus = focus
+        else:
+            self.focus = focus
+
     # ---- きっかけと動作
 
     def _actions(self, shown, item):
@@ -670,19 +811,21 @@ class Player:
         for action in actions:
             name = action["action"]
             entry = dict(time=self.now, scene=shown.id, trigger=id, action=name)
-            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name") if action.get(key) is not None}
+            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state") if action.get(key) is not None}
             self.log.append(entry)
             match name:
                 case "GoToScreen":
                     if action["history"] == "Clear":
                         self.history = []
                     elif action["history"] == "Push" and self.screen:
-                        self.history.append(dict(screen=self.screen.id, layouts=[layer.id for layer in self.layouts], focus=self.focus))
+                        self.history.append(dict(screen=self.screen.id, layouts=[layer.id for layer in self.layouts], focus=self.focus, entries=self._entries()))
                     self._go(action["screen"], fade=action.get("fade"))
                 case "GoBack":
                     if self.history:
                         back = self.history.pop()
-                        self._go(back["screen"], back["layouts"], back["focus"], action.get("fade"))
+                        self._go(back["screen"], back["layouts"], back["focus"], action.get("fade"), back["entries"])
+                case "GoToState" | "CallState" | "ReturnState":
+                    yield from self._move_state(self._owner(shown, id), action, entry)
                 case "OpenLayout":
                     if self.dialogs and all(layer.id != action["layout"] for layer in self.layouts):
                         # 先にすべてのダイアログを閉じる。開いた側の続きは終え、この並びだけを続ける
@@ -738,6 +881,11 @@ class Player:
                     self._kill(lambda process: False)
                     self.ended, self.queue, self._heap = True, [], []
                     raise _End
+
+    def _entries(self):
+        """戻ったときに、離れたときのステートから始めるシーンの、ステートと遷移元の記録。"""
+        return {shown.id: (shown.state, shown.callers) for shown in self.base()
+                if shown.state and states.machine(shown.source)["onReturn"] == "Last"}
 
     def answer(self, name):
         """分岐の行き先を選ぶ。"""
@@ -956,7 +1104,7 @@ class Player:
     def _reacts(self, shown, node):
         """操作に反応するか。"""
         kind = node.element["type"]
-        if not node.enabled or kind not in OPERABLE:
+        if not node.enabled or node.frozen or kind not in OPERABLE:
             return False
         if kind != "Button":
             return True
@@ -1049,6 +1197,8 @@ class Player:
         else:
             raise wrong
         if not self.operable or shown not in self.scope():
+            return "Blocked"
+        if node.frozen:
             return "Blocked"
         if not node.enabled:
             return "Disabled"
@@ -1197,7 +1347,7 @@ class Player:
                 return shown, area
         for shown in self.scope()[::-1]:
             for node in list(self.stage(shown).walk())[::-1]:
-                if node.content is not None and self._scroller(shown, node.key) and any(whole > size for whole, size in zip(node.content, node.size)):
+                if node.content is not None and not node.frozen and self._scroller(shown, node.key) and any(whole > size for whole, size in zip(node.content, node.size)):
                     return shown, node
         return None
 
@@ -1232,6 +1382,9 @@ class Player:
         self.pressed = dict(found=found, start=point, last=point, dragged=False, done=False)
         if found and found[1].element["type"] in OPERABLE:
             shown, node, key = found
+            if node.frozen:
+                self.pressed["done"] = True
+                return "Blocked"
             if not node.enabled:
                 self.play(self.project["se"]["disabled"])
                 self.pressed["done"] = True
@@ -1273,6 +1426,8 @@ class Player:
         if not press["dragged"] and max(abs(a - b) for a, b in zip(point, press["start"])) <= DRAG:
             return
         found = press["found"]
+        if found and found[1].frozen:
+            return
         if found and found[1].element["type"] == "Slider":
             press["dragged"] = True
             self._slide(found[0], self.stage(found[0]).find(found[1].key), point)
@@ -1288,7 +1443,7 @@ class Player:
     def _scroller(self, shown, key):
         """部品自身か親のうち、動かせるもの。"""
         node = self.stage(shown).find(key)
-        while node and (node.content is None or all(whole <= size for whole, size in zip(node.content, node.size))):
+        while node and (node.frozen or node.content is None or all(whole <= size for whole, size in zip(node.content, node.size))):
             node = node.parent
         return node
 
@@ -1326,12 +1481,12 @@ class Player:
     def cancel_button(self, shown):
         """キャンセルの入力で使うボタン。指定がないか、表示していなければ None。"""
         name = shown.document.data.get("cancelElement")
-        return name and next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and not focusing.in_list(node)
+        return name and next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and not node.frozen and not focusing.in_list(node)
                               and focusing.holder(node).element["id"] == name), None)
 
     def _button_for(self, shown, name):
         """入力に対応する、表示中のボタン。"""
-        return next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and node.element["input"] == name and not focusing.in_list(node)), None)
+        return next((node for node in self.stage(shown).walk() if node.element["type"] == "Button" and node.element["input"] == name and not node.frozen and not focusing.in_list(node)), None)
 
     def _use_cancel(self, shown, node, switched):
         """キャンセルのボタンへカーソルを移すか、実行する。"""
@@ -1574,7 +1729,7 @@ class Player:
     def _next_tab(self, move):
         """選択中のタブの、前か次へ移る。"""
         for shown in self.scope()[::-1]:
-            tabs = [node for node in self.stage(shown).walk() if node.element["type"] == "TabButton" and not focusing.in_list(node)]
+            tabs = [node for node in self.stage(shown).walk() if node.element["type"] == "TabButton" and not node.frozen and not focusing.in_list(node)]
             chosen = next((node for node in tabs if node.element["selected"]), None) or (tabs[0] if tabs else None)
             if chosen:
                 group = [node for node in tabs if node.element["group"] == chosen.element["group"] and (node.enabled or node is chosen)]

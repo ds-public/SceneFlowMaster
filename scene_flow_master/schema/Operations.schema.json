@@ -91,6 +91,36 @@
 						"$ref": "#/$defs/Op_DeleteTrigger"
 					},
 					{
+						"$ref": "#/$defs/Op_SetStateMachine"
+					},
+					{
+						"$ref": "#/$defs/Op_CreateState"
+					},
+					{
+						"$ref": "#/$defs/Op_SetState"
+					},
+					{
+						"$ref": "#/$defs/Op_SetStateElements"
+					},
+					{
+						"$ref": "#/$defs/Op_DuplicateState"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameState"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteState"
+					},
+					{
+						"$ref": "#/$defs/Op_MoveState"
+					},
+					{
+						"$ref": "#/$defs/Op_SetStatePosition"
+					},
+					{
+						"$ref": "#/$defs/Op_ArrangeStates"
+					},
+					{
 						"$ref": "#/$defs/Op_ApplyTweenPreset"
 					},
 					{
@@ -199,6 +229,16 @@
 					"DeleteInteraction",
 					"SetTrigger",
 					"DeleteTrigger",
+					"SetStateMachine",
+					"CreateState",
+					"SetState",
+					"SetStateElements",
+					"DuplicateState",
+					"RenameState",
+					"DeleteState",
+					"MoveState",
+					"SetStatePosition",
+					"ArrangeStates",
 					"ApplyTweenPreset",
 					"CreatePrefab",
 					"SetPrefab",
@@ -993,6 +1033,11 @@
 				},
 				"trigger": {
 					"type": "object"
+				},
+				"state": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
 				}
 			},
 			"required": [
@@ -1024,6 +1069,300 @@
 				"op",
 				"scene",
 				"trigger"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetStateMachine": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetStateMachine"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": [
+						"object",
+						"null"
+					]
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_CreateState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "CreateState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"keepShown": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetStateElements": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetStateElements"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"state": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"elements": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"elements"
+			],
+			"additionalProperties": false
+		},
+		"Op_DuplicateState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DuplicateState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id"
+			],
+			"additionalProperties": false
+		},
+		"Op_MoveState": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "MoveState"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"index": {
+					"type": "integer",
+					"minimum": 0
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id",
+				"index"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetStatePosition": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetStatePosition"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"position": {
+					"type": [
+						"array",
+						"null"
+					],
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"id",
+				"position"
+			],
+			"additionalProperties": false
+		},
+		"Op_ArrangeStates": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "ArrangeStates"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"scene"
 			],
 			"additionalProperties": false
 		},

@@ -13,8 +13,16 @@ def milliseconds(seconds):
 def parts(stage):
     """Tween を持つもの。(名前, tweens) の組で、シーン全体の名前は None とする。"""
     found = [(None, stage.document.data.get("tweens"))]
-    found += [(node.key, node.element.get("tweens")) for node in stage.walk()]
-    return [(key, tweens) for key, tweens in found if tweens and (tweens["enter"] or tweens["exit"])]
+    return [(key, tweens) for key, tweens in found if _moving(tweens)] + inside(stage.walk())
+
+
+def _moving(tweens):
+    return tweens and (tweens["enter"] or tweens["exit"])
+
+
+def inside(nodes):
+    """部品の並びの中の、Tween を持つもの。"""
+    return [(node.key, node.element["tweens"]) for node in nodes if _moving(node.element.get("tweens"))]
 
 
 def only(items, phase, keys):

@@ -1,6 +1,6 @@
 """シーン編集の画面。1 つのシーンか、プレハブの UI デザインを編集する。
 
-documents/05-GuiSpecification.md 第 3 章。編集は、すべて操作列に直して host に渡す。
+documents/05-GuiSpecification.md 第 3 章と第 12 章。編集は、すべて操作列に直して host に渡す。
 """
 
 import json
@@ -8,11 +8,11 @@ import json
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction, QCursor
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QVBoxLayout,
-    QWidget)
+    QAbstractSpinBox, QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
+    QStackedWidget, QVBoxLayout, QWidget)
 
 from ..adapters import settings
-from ..application import composing, flowing, library, rendering
+from ..application import composing, flowing, library, rendering, stating
 from ..application.easel import Easel
 from ..core import graph
 from ..core.model import elements
@@ -31,8 +31,12 @@ from .scene_settings import PrefabPanel, ManyPanel, SettingPanel, align_buttons
 from .scene_tree import PartTabs, SceneTree, part_tip, part_words
 from .schema_fields import choices
 from .shelves import Shelves
+from .state_desk import SceneTweens, StateDesk
+from .state_flow import StateFlow
+from .state_icons import button_icon
+from .state_list import StateBar, StateList
+from .state_panel import SharedPanel, StateCard, StatePanel
 from .tips import attach
-from .tween_panel import TweenPanel
 from .widgets import Number, scene_label
 
 K, CONTROL = Qt.Key, Qt.KeyboardModifier.ControlModifier
@@ -41,7 +45,7 @@ CLIP = "SceneFlowMasterElements"
 TYPING = QLineEdit, QPlainTextEdit, QAbstractSpinBox
 
 
-class ScenePage(QWidget):
+class ScenePage(StateDesk, QWidget):
     """prefab なら、プレハブを編集する。"""
 
     def __init__(self, host, id, prefab=False):
@@ -54,6 +58,9 @@ class ScenePage(QWidget):
         self.pastes = 0
         # ヒエラルキーの目の印で、編集の間だけ隠した部品の ID。データには残さない
         self.veiled = set()
+        # キャンバスでの操作。place（配置）か focus（カーソルの移動）
+        self.mode = "place"
+        self.begin_states()
         self.canvas = SceneCanvas(self.make_easel)
         self.build()
         canvas = self.canvas
@@ -73,13 +80,14 @@ class ScenePage(QWidget):
         self.tree.dropped.connect(self.drop_row)
         self.tree.menu_wanted.connect(lambda spot: self.show_menu(None, spot))
         self.tree.veil_wanted.connect(self.veil)
+        self.tree.show_wanted.connect(self.switch_show)
         self.palette_list.wanted.connect(self.add_part)
         self.palette_list.switched.connect(lambda name: settings.save(scenePartTab=name))
         self.shelves = left = Shelves((
             ("Parts", "UI", "追加できる UI の一覧を、開くか折り畳みます", self.palette_list, 230),
             ("Tree", "ヒエラルキー", "このシーンに置いた UI の一覧を、開くか折り畳みます", self.tree, 400)))
         left.switched.connect(lambda name, on: settings.save(**{f"scene{name}": on}))
-        self.tween_panel, self.problems = TweenPanel(self), ProblemList(self.host, False)
+        self.tween_panel, self.problems = SceneTweens(self), ProblemList(self.host, False)
         self.problems.located.connect(self.locate_problem)
         self.below = FoldTabs(190, "Tween と検証を、折り畳むか、開きます")
         self.below.switched.connect(lambda on: settings.save(sceneBelow=on))
@@ -89,19 +97,30 @@ class ScenePage(QWidget):
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         self.bar = CanvasBar()
         self.bar.chosen.connect(self.set_grid)
+        self.state_bar = StateBar()
+        self.state_bar.called.connect(self.set_caller)
+        self.state_bar.faded.connect(self.set_faint)
+        self.state_bar.pointed.connect(lambda on: self.show_mode("focus" if on else "place"))
         stand = QWidget()
         room = QVBoxLayout(stand)
         room.setContentsMargins(0, 0, 0, 0)
         room.setSpacing(2)
         room.addWidget(self.bar)
+        room.addWidget(self.state_bar)
         room.addWidget(self.canvas, 1)
-        middle.addWidget(stand)
+        # ステートグラフは、キャンバスと入れ替えて示す
+        self.board = QStackedWidget()
+        self.board.addWidget(stand)
+        self.flow = None if self.prefab else StateFlow(self)
+        if self.flow:
+            self.board.addWidget(self.flow)
+        middle.addWidget(self.board)
         middle.addWidget(self.below)
         middle.setStretchFactor(0, 1)
         whole = QSplitter(childrenCollapsible=False)
         self.side_box = SideBox(self._build_inspector(), 360, "右側を折り畳み、画面を広く示します", "右側の、選んだものの編集を開きます")
         self.side_box.switched.connect(lambda on: settings.save(sceneSide=on))
-        for widget in (left, middle, self.side_box):
+        for widget in (self._build_left(), middle, self.side_box):
             whole.addWidget(widget)
         whole.setStretchFactor(1, 1)
         self.whole_split, self.middle_split = whole, middle
@@ -112,14 +131,55 @@ class ScenePage(QWidget):
         self.show_folds()
         column.addWidget(whole, 1)
 
+    def _build_left(self):
+        """左側。画面を切り替えるボタンを、いつも一番上に置く。"""
+        if self.prefab:
+            self.state_list = self.stage_button = None
+            return self.shelves
+        self.state_list = StateList(self)
+        self.stage_button = QPushButton("", objectName="primary")
+        self.stage_button.clicked.connect(lambda: dict(scene=self.open_graph, graph=self.open_scene, state=self.leave_state)[self.stage]())
+        self.lists = QStackedWidget()
+        for widget in (self.shelves, self.state_list):
+            self.lists.addWidget(widget)
+        left = QWidget()
+        column = QVBoxLayout(left)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        column.addWidget(self.stage_button)
+        column.addWidget(self.lists, 1)
+        return left
+
+    def _show_stage(self):
+        """今の画面で使うものだけを示す。"""
+        stage = self.stage
+        self.canvas.rule = None if stage != "state" else "place" if self.named else "show"
+        self.tree.fix(stage == "state")
+        self.shelves.show_only(("Parts", "Tree") if stage == "scene" else ("Tree",))
+        self.board.setCurrentIndex(int(self.graphing))
+        # 「共通」では、動きを決めない
+        self.below.setVisible(stage == "scene" or bool(self.editing))
+        self.below.setTabVisible(1, stage == "scene")
+        if self.prefab:
+            return
+        self.lists.setCurrentIndex(int(self.graphing))
+        text, tip = dict(scene=("ステート編集", "このシーンの中で、示すものと操作を段階ごとに変える、ステートと、その間の遷移を編集します"),
+                         graph=("シーン編集へ戻る", "このシーンの UI を編集する画面に戻ります"),
+                         state=("ステート選択へ戻る", "ステートの一覧と、グラフに戻ります"))[stage]
+        icon = button_icon(self.document.kind if self.graphing else None, stage != "scene")
+        self.stage_button.setIconSize(icon.availableSizes()[0])
+        self.stage_button.setIcon(icon)
+        self.stage_button.setText(text)
+        self.stage_button.setToolTip(tip)
+
     def _build_tools(self):
         line = QHBoxLayout()
         self.place_mode = QPushButton("配置", checkable=True, checked=True, toolTip="部品を選び、動かします")
         self.focus_mode = QPushButton("カーソルの移動", checkable=True, toolTip="コンソール操作のカーソルの移動先を、矢印で示します。部品の辺の丸からドラッグして、移動先を指定します")
-        self.place_mode.clicked.connect(lambda: self.show_moves(False))
-        self.focus_mode.clicked.connect(lambda: self.show_moves(True))
-        line.addWidget(self.place_mode)
-        line.addWidget(self.focus_mode)
+        self.modes = dict(place=self.place_mode, focus=self.focus_mode)
+        for name, widget in self.modes.items():
+            widget.clicked.connect(lambda _, name=name: self.show_mode(name))
+            line.addWidget(widget)
         self.behind_label, self.behind_box = QLabel("背後"), QComboBox(toolTip="背後に薄く示すスクリーンです。データは変わりません")
         self.behind_box.activated.connect(lambda _: self.set_screen(self.behind_box.currentData()))
         self.layout_button = QPushButton("レイアウト", toolTip="一緒に示すレイアウトを選びます。データは変わりません")
@@ -138,7 +198,8 @@ class ScenePage(QWidget):
         for name, device in DEVICES.items():
             self.device_box.addItem(name, device)
         self.device_box.activated.connect(lambda _: self.refresh())
-        line.addWidget(QLabel("図柄"))
+        self.device_label = QLabel("図柄")
+        line.addWidget(self.device_label)
         line.addWidget(self.device_box)
         self.note = QLabel("")
         line.addWidget(self.note, 1)
@@ -146,15 +207,16 @@ class ScenePage(QWidget):
         line.addWidget(self.play_button)
         self.zoom_label = QLabel("")
         line.addWidget(self.zoom_label)
-        line.addWidget(button("全体", "画面の全体が収まるように示します", self.canvas.fit))
-        line.addWidget(button("100%", "仮想画面の 1 ピクセルを、モニターの 1 ピクセルで示します", lambda: self.canvas.zoom_to(1)))
+        line.addWidget(button("全体", "全体が収まるように示します", lambda: self.flow.view_all() if self.graphing else self.canvas.fit()))
+        line.addWidget(button("100%", "等倍で示します。キャンバスでは、仮想画面の 1 ピクセルを、モニターの 1 ピクセルで示します", lambda: (self.flow.view if self.graphing else self.canvas).zoom_to(1)))
         return line
 
     def _build_inspector(self):
         self.element_panel, self.many_panel = ElementPanel(self), ManyPanel(self)
         self.setting_panel = PrefabPanel(self) if self.prefab else SettingPanel(self)
         self.start_panel = StartPanel(self)
-        self.panels = self.element_panel, self.many_panel, self.setting_panel, self.start_panel
+        self.state_panel, self.state_card, self.shared_panel = (None, None, None) if self.prefab else (StatePanel(self), StateCard(self), SharedPanel(self))
+        self.panels = [panel for panel in (self.element_panel, self.many_panel, self.setting_panel, self.start_panel, self.state_panel, self.state_card, self.shared_panel) if panel]
         body = QWidget(objectName="panel")
         column = QVBoxLayout(body)
         for widget in self.panels:
@@ -187,13 +249,19 @@ class ScenePage(QWidget):
 
     @property
     def dragging(self):
-        return self.canvas.drag is not None or self.tween_panel.timeline.drag is not None
+        return self.canvas.drag is not None or self.flow is not None and bool(self.flow.view.drag) or self.tween_panel.timeline.drag is not None
 
     def make_easel(self, document):
         states = {}
         if self.element_panel.state != "Normal" and len(self.canvas.chosen) == 1:
             states = {self.canvas.chosen[0]: {self.element_panel.state}}
-        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.veiled, self.moving, DEVICES[self.device_box.currentText()])
+        return Easel(self.project, document, self.area, self.screen, self.shown_layouts(), states, self.moment, self.covered, self.moving, DEVICES[self.device_box.currentText()],
+                     faint=self.faint and self.marking)
+
+    @property
+    def covered(self):
+        """編集の間だけ隠した部品。ステート編集では、ステートのとおりに示す。"""
+        return set() if self.marking else self.veiled
 
     def refresh(self):
         """今の内容に合わせる。"""
@@ -215,15 +283,23 @@ class ScenePage(QWidget):
         self.tween_panel.stop()
         self.canvas.still = False
         self.veiled &= set(composing.names(document))
+        self.fit_state()
+        self._show_stage()
         self._load_tools(resolution)
-        self.canvas.show_document(document)
-        self.filter_problems()
-        self.show_tree()
+        if self.graphing:
+            self.state_list.show_states(document, self.state)
+            self.filter_problems()
+            self.flow.refresh()
+        else:
+            self.canvas.replaced = self.replaced_parts()
+            self.canvas.show_document(self.shown)
+            self.filter_problems()
+            self.show_tree()
         self.show_folds()
         self.show_chosen(True)
 
     def show_tree(self):
-        self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked, self.project.model, self.veiled)
+        self.tree.show_document(self.document, self.canvas.chosen, self.canvas.marked, self.project.model, self.veiled, self.shows, self.canvas.replaced)
 
     def veil(self, id, on):
         """編集の間だけ、部品とその子を隠す。on なら隠す。"""
@@ -243,7 +319,13 @@ class ScenePage(QWidget):
 
     def _load_tools(self, resolution):
         kind, model = self.document.kind, self.project.model
-        below = kind in ("Layout", "Dialog")
+        # 画面ごとに、使うものだけを示す
+        plain = not self.graphing
+        for widget in self.modes.values():
+            widget.setVisible(self.stage == "scene")
+        for widget in (self.device_label, self.device_box, self.zoom_label):
+            widget.setVisible(plain)
+        below = plain and kind in ("Layout", "Dialog")
         for widget in (self.behind_label, self.behind_box):
             widget.setVisible(below)
         if below:
@@ -251,8 +333,8 @@ class ScenePage(QWidget):
             for value, text in choices(model, "screen", "なし"):
                 self.behind_box.addItem(text, value)
             self.behind_box.setCurrentIndex(max(0, self.behind_box.findData(self.screen)))
-        self.layout_button.setVisible(kind == "Screen" and bool(self.document.data["layouts"]) or below and self.screen is not None)
-        variable = resolution["mode"] == "Variable" and not self.prefab
+        self.layout_button.setVisible(plain and kind == "Screen" and bool(self.document.data["layouts"]) or below and self.screen is not None)
+        variable = plain and resolution["mode"] == "Variable" and not self.prefab
         for widget in (self.area_label, self.width_box, self.height_box, self.area_button):
             widget.setVisible(variable)
         for box, value, low in zip((self.width_box, self.height_box), self.area or resolution["size"], resolution.get("minSize", (1, 1))):
@@ -262,6 +344,8 @@ class ScenePage(QWidget):
             box.blockSignals(False)
         self.area_button.setEnabled(self.area is not None)
         self.play_button.setVisible(not self.prefab)
+        self.play_button.setToolTip(f"この{'ステート' if self.named else 'シーン'}から再生します  Shift+F5")
+        self.state_bar.show_state(model, self.document, self.state if self.marking else None, self.calls, self.canvas.arrows)
         self.show_bar()
 
     def show_chosen(self, forced=False):
@@ -273,7 +357,18 @@ class ScenePage(QWidget):
             if self.element_panel.state != "Normal":
                 self.element_panel.state = "Normal"
                 self.canvas.redraw()
-        if len(chosen) == 1:
+        if self.graphing:
+            self.flow.sync()
+            if picked := self.flow.picked():
+                self.start_panel.show_port(*picked)
+                shown = self.start_panel
+            elif self.named:
+                self.state_card.show_state(self.state)
+                shown = self.state_card
+            else:
+                self.shared_panel.show_machine(self.document, False)
+                shown = self.shared_panel
+        elif len(chosen) == 1:
             self.element_panel.show_element(chosen[0])
             shown = self.element_panel
         elif chosen:
@@ -282,6 +377,12 @@ class ScenePage(QWidget):
         elif self.prefab:
             self.setting_panel.show_prefab(self.document)
             shown = self.setting_panel
+        elif self.named:
+            self.state_panel.show_state(self.state)
+            shown = self.state_panel
+        elif self.marking:
+            self.shared_panel.show_machine(self.document, True)
+            shown = self.shared_panel
         else:
             port = self.start and next((port for port in graph.ports(self.project.model, self.document) if port.element is None and not port.path and
                                         (port.start, port.fixed) == self.start), None)
@@ -311,6 +412,8 @@ class ScenePage(QWidget):
         self.palette_list.forget()
         if self.exists:
             self.refresh()
+        if self.flow:
+            self.flow.view.viewport().update()
         self.problems.fill()
 
     # ---- 示し方
@@ -366,10 +469,12 @@ class ScenePage(QWidget):
         self._load_tools(resolution)
         self.canvas.redraw()
 
-    def show_moves(self, on):
-        self.place_mode.setChecked(not on)
-        self.focus_mode.setChecked(on)
-        self.canvas.arrows = on
+    def show_mode(self, name):
+        """name は、place（配置）か focus（カーソルの移動）。"""
+        self.mode = name
+        for key, widget in self.modes.items():
+            widget.setChecked(key == name)
+        self.canvas.arrows = name == "focus"
         self.canvas.redraw()
 
     def show_bar(self):
@@ -415,20 +520,37 @@ class ScenePage(QWidget):
         self.canvas.update()
         entries = [] if self.prefab else [entry for entry in library.suppressions(self.project.model, self.hidden) if entry[0] == self.id]
         self.problems.show_problems(errors, warnings, entries)
+        if self.flow:
+            self.flow.show_problems(errors, warnings)
         self.below.setTabText(1, f"検証（エラー {len(errors)}、警告 {len(warnings)}）" if errors or warnings else "検証")
 
     def locate_problem(self, problem):
         element = problem.place.get("element")
-        self.canvas.choose([element] if element in composing.names(self.document) else [])
+        state = None if self.prefab else stating.problem_state(self.document, problem)
+        known = element in composing.names(self.document)
+        if state and known:
+            self.open_state(state)
+        elif state:
+            self.open_graph(state)
+        self.canvas.choose([element] if known else [])
 
     def locate(self, element):
         """ほかの画面から、部品を選ぶ。"""
         if element in composing.names(self.document):
+            if self.stage != "scene":
+                self.open_scene()
             self.canvas.choose([element])
 
     # ---- 編集の入口
 
     def apply(self, items, label, merge=None, confirm=False, follow=None):
+        if follow and self.graphing and self.flow.picked():
+            # きっかけの ID を変えた後も、同じ端子を選び続ける
+            state, port = self.flow.view.chosen_port[0], self.flow.picked()[1]
+            done = self.host.edit(items, label, merge, confirm)
+            if done:
+                self.flow.pick_start(state, port.element, follow[2])
+            return done
         if follow and self.start:
             # きっかけの ID を変えた後も、同じきっかけを選び続ける
             before, self.start = self.start, (follow[2], self.start[1])
@@ -453,7 +575,7 @@ class ScenePage(QWidget):
 
     def place(self, rects, label, keyed):
         """ドラッグか矢印キーで変えた配置。矢印キーで続けて動かしたものは、1 つの操作にまとめる。"""
-        if not self.apply(composing.set_rects(self.document, rects), label, ("keys", *map(str, rects)) if keyed else None):
+        if not self.set_rects(rects, label, ("keys", *map(str, rects)) if keyed else None):
             self.canvas.redraw()
 
     # ---- 部品
@@ -486,7 +608,7 @@ class ScenePage(QWidget):
         """一覧からヒエラルキーへドラッグした部品を、その行の親のピボットの位置に加える。"""
         if parent is None and self.prefab:
             parent, index = self.document.data["root"]["id"], None
-        node = self.canvas.node(parent) if parent else None
+        node = self.node_of(parent) if parent else None
         if node and node.element["type"] not in composing.HOLDERS:
             node = None
         self._add(kind, source or None, node, None, index)
@@ -519,7 +641,8 @@ class ScenePage(QWidget):
         except Problem as exc:
             self.tell(exc.message)
             return
-        if self.apply([composing.add_element(self.document, element, parent and parent.key, index)], f"{element['id']} を追加する"):
+        more = stating.added(self.document, None, [] if parent else [element["id"]])
+        if self.apply([composing.add_element(self.document, element, parent and parent.key, index), *more], f"{element['id']} を追加する"):
             self.canvas.choose([element["id"]])
             self.canvas.setFocus()
 
@@ -607,14 +730,14 @@ class ScenePage(QWidget):
         except (Problem, KeyError, TypeError, AttributeError) as exc:
             self.tell(f"貼り付けられません。{getattr(exc, 'message', '')}")
             return
-        if self.apply(items, "貼り付け"):
+        if self.apply(items + stating.added(document, None, [] if parent else ids), "貼り付け"):
             self.canvas.choose(ids)
 
     def duplicate(self):
         ids = self.usable()
         if ids:
             items, made = composing.duplicated(self.project, self.document, ids, self.step)
-            if self.apply(items, "複製"):
+            if self.apply(items + stating.duplicated(self.project, self.document, ids, items, self.step), "複製"):
                 self.canvas.choose(made)
 
     def delete(self, word="削除する"):
@@ -624,7 +747,8 @@ class ScenePage(QWidget):
 
     def move_into(self, ids, parent, index):
         items = composing.move_into(self.document, ids, parent, index)
-        if not items or not self.apply(items, "ヒエラルキーを変える"):
+        inner = [id for id in ids if composing.place(self.document, id)[0] is not None] if parent is None else []
+        if not items or not self.apply(items + stating.released(self.document, inner), "ヒエラルキーを変える"):
             self.show_tree()
 
     def reorder(self, step):
@@ -642,7 +766,7 @@ class ScenePage(QWidget):
     def align(self, mode):
         ids = [node.key for node in composing.outermost(self.canvas.nodes())]
         word = "DistributeElements" if mode in ("Horizontal", "Vertical") else "AlignElements"
-        self.apply([dict(op=word, **composing.key_of(self.document), ids=ids, mode=mode)], "揃える" if word == "AlignElements" else "等しい間隔に並べる")
+        self.apply_rects([dict(op=word, **composing.key_of(self.document), ids=ids, mode=mode)], ids, "揃える" if word == "AlignElements" else "等しい間隔に並べる")
 
     def build_align(self, lines, ids):
         lines.addRow(align_buttons(self, ids))
@@ -707,8 +831,9 @@ class ScenePage(QWidget):
     def open_prefab(self, id):
         self.host.open_prefab(id)
 
-    def add_start(self, scene, element, event):
-        items, place = flowing.add_start(self.project, scene, element, event)
+    def add_start(self, scene, element, event, state=None):
+        """state があれば、そのステートの間だけ働くきっかけとする。"""
+        items, place = flowing.add_start(self.project, scene, element, event, state=state)
         if self.apply(items, "きっかけを追加する"):
             self.show_start(element, place.start, event)
 
@@ -718,6 +843,9 @@ class ScenePage(QWidget):
 
     def show_start(self, element, start, event, fixed=None):
         """きっかけの内容を、右に示す。"""
+        if self.graphing:
+            self.flow.pick_start(self.named, element, start, event)
+            return
         if element is not None:
             self.element_panel.id, self.element_panel.trigger = element, (event, fixed)
             self.canvas.choose([element])
@@ -729,6 +857,8 @@ class ScenePage(QWidget):
 
     def pick_node(self, _):
         self.start = None
+        if self.graphing:
+            self.flow.pick_state(self.named)
         self.canvas.choose([])
         self.show_chosen(True)
 
@@ -762,6 +892,10 @@ class ScenePage(QWidget):
                     entry.triggered.connect(lambda _, id=element["id"]: self.canvas.choose([id]))
                 menu.addSeparator()
         some = bool(self.usable())
+        if self.marking:
+            self.fill_shows(menu)
+            self._open_menu(menu, spot)
+            return
         add("切り取り\tCtrl+X", "選んだ部品を、写してから削除します", self.cut, some)
         add("コピー\tCtrl+C", "選んだ部品を写します", self.copy, some)
         add("貼り付け\tCtrl+V", "写した部品を追加します", self.paste, self.clip() is not None)
@@ -778,19 +912,25 @@ class ScenePage(QWidget):
         if not self.prefab:
             kind = one and next(element["type"] for _, element in elements(self.document) if element["id"] == chosen[0])
             add("プレハブを作成…", "選んだ部品と同じ内容の、プレハブを作ります", self.make_prefab, bool(one and kind != "Prefab"))
+        self._open_menu(menu, spot)
+
+    def _open_menu(self, menu, spot):
         attach(menu)
         self.host.hold(lambda: menu.exec(spot if isinstance(spot, QPoint) else QCursor.pos()))
         menu.deleteLater()
 
     def keyPressEvent(self, event):
         key, control = event.key(), bool(event.modifiers() & CONTROL)
-        if isinstance(self.focusWidget(), TYPING) or self.canvas.still and key != K.Key_Escape:
+        if isinstance(self.focusWidget(), TYPING) or self.graphing and self.flow.view.hasFocus() or self.canvas.still and key != K.Key_Escape:
             event.ignore()
             return
         actions = {K.Key_C: self.copy, K.Key_X: self.cut, K.Key_V: self.paste, K.Key_D: self.duplicate, K.Key_L: self.switch_lock, K.Key_A: self.choose_all}
+        if self.marking:
+            # ステート編集では、UI を増やしも減らしもしない
+            actions = {K.Key_A: self.choose_all}
         if control and key in actions:
             self.host.guard(actions[key])
-        elif key == K.Key_Delete:
+        elif key == K.Key_Delete and not self.marking:
             self.host.guard(self.delete)
         elif key == K.Key_Escape:
             self.escape()
@@ -798,7 +938,7 @@ class ScenePage(QWidget):
             event.ignore()
 
     def choose_all(self):
-        self.canvas.choose([node.element["id"] for node in self.canvas.easel.stage.nodes if not node.element["locked"] and not composing.veiled(node, self.veiled)])
+        self.canvas.choose([node.element["id"] for node in self.canvas.easel.stage.nodes if not node.element["locked"] and not composing.veiled(node, self.covered)])
 
     def escape(self):
         """親の部品を選ぶ。親がなければ、選択を外す。"""

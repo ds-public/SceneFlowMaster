@@ -109,5 +109,6 @@
 			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
 			"focusable": true
 		}
-	]
+	],
+	"stateMachine": null
 }

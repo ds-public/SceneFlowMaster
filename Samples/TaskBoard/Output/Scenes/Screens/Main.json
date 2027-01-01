@@ -235,5 +235,6 @@
 				}
 			]
 		}
-	]
+	],
+	"stateMachine": null
 }

@@ -13,7 +13,7 @@ from .editing import numbered
 # 端子からシーンへ引いた線の動作と、移る先の項目
 OPENING = dict(Screen=("GoToScreen", "screen"), Layout=("OpenLayout", "layout"), Dialog=("OpenDialog", "dialog"))
 # 同じ並びには、ほかの移る動作と並べず、置き換えるか分岐にするもの
-MOVING = {"GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "OpenCommonDialog", "CloseDialog", "CloseAllDialogs", "Quit"}
+MOVING = {"GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "OpenCommonDialog", "CloseDialog", "CloseAllDialogs", "Quit", "GoToState", "CallState", "ReturnState"}
 REPLACE, BRANCH = "replace", "branch"
 SCENE_EVENTS = ("Shown", "Timer", "Input", "RuntimeEvent")
 
@@ -56,13 +56,24 @@ def _saved_element(project, scene, id):
     raise Problem("UNKNOWN_ID", f"部品 {id} は存在しません。", value=id)
 
 
+def holders(data):
+    """きっかけを持つ、シーンと、そのステート。"""
+    return [data, *(data.get("stateMachine") or {}).get("states", ())]
+
+
+def state_of(project, place):
+    """きっかけの入っているステートの ID。シーンのきっかけでは None。"""
+    return next((state["id"] for state in holders(project.model.scenes[place.scene].data)[1:] if any(item["id"] == place.start for item in state["triggers"])), None)
+
+
 def start(project, place):
     """きっかけの、保存する形の内容。まだなければ None。"""
     if place.scene not in project.model.scenes:
         return None
     data = project.saved(project.model.scenes[place.scene])
     try:
-        items = data.get("triggers", ()) if place.element is None else _saved_element(project, place.scene, place.element).get("interactions", ())
+        items = [item for holder in holders(data) for item in holder.get("triggers", ())] if place.element is None else \
+            _saved_element(project, place.scene, place.element).get("interactions", ())
     except Problem:
         return None
     return next((copy.deepcopy(item) for item in items if item["id"] == place.start), None)
@@ -127,7 +138,7 @@ def new_start_id(project, scene, element, event):
     """きっかけの ID の案。"""
     document = project.model.scenes[scene]
     used = {item["id"].casefold() for _, found in elements(document) for item in found.get("interactions", ())}
-    used |= {item["id"].casefold() for item in document.data.get("triggers", ())}
+    used |= {item["id"].casefold() for holder in holders(document.data) for item in holder.get("triggers", ())}
     return numbered(f"{element or scene}_{event}"[:60], used)
 
 
@@ -139,22 +150,22 @@ def store(project, place, items):
     if place.screen is not None:
         return [dict(op="SetScreenLayout", screen=place.screen, layout=place.scene, overrides={place.start: items})]
     found = start(project, place) or dict(id=place.start or new_start_id(project, place.scene, place.element, place.event), event=place.event)
-    return [set_start(place, found | dict(actions=items))]
+    return [set_start(place, found | dict(actions=items), state_of(project, place))]
 
 
-def set_start(place, value):
+def set_start(place, value, state=None):
     if place.element is None:
-        return dict(op="SetTrigger", scene=place.scene, trigger=value)
+        return dict(op="SetTrigger", scene=place.scene, trigger=value) | (dict(state=state) if state else {})
     return dict(op="SetInteraction", scene=place.scene, element=place.element, interaction=value)
 
 
-def add_start(project, scene, element, event, id=None, **values):
-    """空のきっかけを加える操作と、その場所。"""
+def add_start(project, scene, element, event, id=None, state=None, **values):
+    """空のきっかけを加える操作と、その場所。state があれば、そのステートの間だけ働くものとする。"""
     values = dict(Timer=dict(seconds=1), RuntimeEvent=dict(name="Event"), Input=dict(input="Cancel")).get(event, {}) | values
     if element is not None:
         values = {}
     place = Place(scene, element, id or new_start_id(project, scene, element, event), event)
-    return [set_start(place, dict(id=place.start, event=event) | values)], place
+    return [set_start(place, dict(id=place.start, event=event) | values, state if element is None else None)], place
 
 
 def delete_start(place):
@@ -165,10 +176,12 @@ def delete_start(place):
 
 def rename_start(project, place, to):
     """きっかけの ID を変える操作。並びの順と、スクリーンごとの上書きを保つ。"""
-    data = project.saved(project.model.scenes[place.scene])
-    items = data.get("triggers", []) if place.element is None else _saved_element(project, place.scene, place.element)["interactions"]
+    data, state = project.saved(project.model.scenes[place.scene]), state_of(project, place) if place.element is None else None
+    holder = next(item for item in holders(data) if state is None or item.get("id") == state)
+    items = holder.get("triggers", []) if place.element is None else _saved_element(project, place.scene, place.element)["interactions"]
     items = [item | dict(id=to) if item["id"] == place.start else item for item in items]
-    result = [dict(op="SetScene", id=place.scene, values=dict(triggers=items)) if place.element is None else
+    result = [dict(op="SetState", scene=place.scene, id=state, values=dict(triggers=items)) if state else
+              dict(op="SetScene", id=place.scene, values=dict(triggers=items)) if place.element is None else
               dict(op="SetElement", scene=place.scene, id=place.element, values=dict(interactions=items))]
     for screen in overriding(project, place.scene, place.start):
         kept = actions(project, Place(place.scene, place.element, place.start, place.event, screen))
@@ -206,8 +219,18 @@ def connect(project, place, path, target, how=None, kind=None):
     model = project.model
     new = kind is not None
     kind = kind or model.scenes[target].kind
+    whole = with_move(project, place, path, new_action(kind, target), how)
+    listed = []
+    if kind == "Layout":
+        listed = [dict(op="SetScreenLayout", screen=id, layout=target) for id in shown_on(model, place.scene, place.screen)] if new \
+            else list_layouts(model, place.scene, target, place.screen)
+    return store(project, place, whole) + listed
+
+
+def with_move(project, place, path, action, how=None):
+    """場所 path の並びに、移る動作を加えた、きっかけの全体の並び。how は、すでに移る動作があるときの、置き換えるか分岐にするか。"""
     whole = actions(project, place)
-    items, action = inner(whole, path), new_action(kind, target)
+    items = inner(whole, path)
     first = next((index for index, item in enumerate(items) if item["action"] in MOVING or item["action"] == "Branch"), None)
     if first is None:
         items.append(action)
@@ -227,11 +250,22 @@ def connect(project, place, path, target, how=None, kind=None):
         branch["cases"].append(dict(name=f"行き先 {number}", actions=[action]))
     else:
         raise Problem("INVALID_VALUE", "この端子には、移る動作がすでにあります。")
-    listed = []
-    if kind == "Layout":
-        listed = [dict(op="SetScreenLayout", screen=id, layout=target) for id in shown_on(model, place.scene, place.screen)] if new \
-            else list_layouts(model, place.scene, target, place.screen)
-    return store(project, place, whole) + listed
+    return whole
+
+
+def connect_state(project, place, path, action, target=None, how=None):
+    """端子から、ステート target へ移る操作。action が ReturnState なら、target はない。"""
+    return store(project, place, with_move(project, place, path, dict(action=action) | (dict(state=target) if target else {}), how))
+
+
+def change_way(project, place, spot, action):
+    """ステートへ移る動作を、GoToState か CallState に替える操作。"""
+    whole = actions(project, place)
+    items = inner(whole, spot[:-1])
+    old = items[spot[-1]]
+    # 遷移元の記録を消す設定は、CallState にはない
+    items[spot[-1]] = {key: value for key, value in old.items() if key != "clearCalls"} | dict(action=action)
+    return store(project, place, whole)
 
 
 def set_tab(project, scene, element, layout, new=False):
@@ -350,6 +384,11 @@ def free_place(project, place, inside=None):
     places = graph.places(project.model, shapes)
     boxes = [(x, y, *shapes[id].size) for id, (x, y) in places.items()]
     boxes += [graph.frame(item, members, shapes, places) for index, item, members in graph.containers(project.model, shapes) if index != inside]
+    return free_spot(place, boxes)
+
+
+def free_spot(place, boxes):
+    """place に最も近い、boxes の (左, 上, 横幅, 縦幅) のどれにも重ならない位置。"""
     # 新しいノードの高さは、まだ端子がないので、低めに見る
     width, height = graph.WIDTH, graph.HEADER + graph.PICTURE
     # グリッドに揃えた位置から始めれば、ずらした先も揃う

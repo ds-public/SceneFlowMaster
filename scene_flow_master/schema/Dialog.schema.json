@@ -180,6 +180,328 @@
 			},
 			"default": []
 		},
+		"stateMachine": {
+			"type": [
+				"object",
+				"null"
+			],
+			"properties": {
+				"initial": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "state"
+				},
+				"onReturn": {
+					"type": "string",
+					"enum": [
+						"Initial",
+						"Last"
+					],
+					"default": "Initial"
+				},
+				"common": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"type": "string",
+						"enum": [
+							"Shown",
+							"Frozen",
+							"Hidden"
+						]
+					},
+					"default": {}
+				},
+				"states": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string",
+								"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+								"x-id": true
+							},
+							"name": {
+								"type": "string",
+								"maxLength": 100,
+								"default": ""
+							},
+							"memo": {
+								"type": "string",
+								"maxLength": 4000,
+								"default": ""
+							},
+							"keepCaller": {
+								"type": "boolean",
+								"default": false
+							},
+							"elements": {
+								"type": "object",
+								"propertyNames": {
+									"type": "string",
+									"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+									"x-id": true
+								},
+								"additionalProperties": {
+									"type": "object",
+									"properties": {
+										"show": {
+											"type": [
+												"string",
+												"null"
+											],
+											"enum": [
+												"Shown",
+												"Frozen",
+												"Hidden",
+												null
+											],
+											"default": null
+										},
+										"place": {
+											"type": [
+												"object",
+												"null"
+											],
+											"properties": {
+												"anchorMin": {
+													"type": "array",
+													"items": {
+														"type": "number",
+														"minimum": 0,
+														"maximum": 1
+													},
+													"minItems": 2,
+													"maxItems": 2
+												},
+												"anchorMax": {
+													"type": "array",
+													"items": {
+														"type": "number",
+														"minimum": 0,
+														"maximum": 1
+													},
+													"minItems": 2,
+													"maxItems": 2
+												},
+												"pivot": {
+													"type": "array",
+													"items": {
+														"type": "number"
+													},
+													"minItems": 2,
+													"maxItems": 2
+												},
+												"position": {
+													"type": "array",
+													"items": {
+														"type": "number"
+													},
+													"minItems": 2,
+													"maxItems": 2
+												}
+											},
+											"required": [],
+											"additionalProperties": false,
+											"default": null
+										},
+										"tweens": {
+											"type": [
+												"object",
+												"null"
+											],
+											"properties": {
+												"enter": {
+													"type": "array",
+													"items": {
+														"oneOf": [
+															{
+																"$ref": "#/$defs/Tween_position"
+															},
+															{
+																"$ref": "#/$defs/Tween_rotation"
+															},
+															{
+																"$ref": "#/$defs/Tween_scale"
+															},
+															{
+																"$ref": "#/$defs/Tween_opacity"
+															},
+															{
+																"$ref": "#/$defs/Tween_color"
+															}
+														],
+														"x-discriminator": "property",
+														"x-names": [
+															"position",
+															"rotation",
+															"scale",
+															"opacity",
+															"color"
+														]
+													}
+												},
+												"exit": {
+													"type": "array",
+													"items": {
+														"oneOf": [
+															{
+																"$ref": "#/$defs/Tween_position"
+															},
+															{
+																"$ref": "#/$defs/Tween_rotation"
+															},
+															{
+																"$ref": "#/$defs/Tween_scale"
+															},
+															{
+																"$ref": "#/$defs/Tween_opacity"
+															},
+															{
+																"$ref": "#/$defs/Tween_color"
+															}
+														],
+														"x-discriminator": "property",
+														"x-names": [
+															"position",
+															"rotation",
+															"scale",
+															"opacity",
+															"color"
+														]
+													}
+												}
+											},
+											"required": [],
+											"additionalProperties": false,
+											"default": null
+										}
+									},
+									"required": [],
+									"additionalProperties": false
+								},
+								"default": {}
+							},
+							"focus": {
+								"type": "object",
+								"properties": {
+									"initial": {
+										"type": [
+											"string",
+											"null"
+										],
+										"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+										"x-id": true,
+										"x-ref": "element",
+										"default": null
+									},
+									"remember": {
+										"type": "boolean",
+										"default": true
+									}
+								},
+								"required": [],
+								"additionalProperties": false,
+								"default": {}
+							},
+							"cancelElement": {
+								"type": [
+									"string",
+									"null"
+								],
+								"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+								"x-id": true,
+								"x-ref": "element",
+								"default": null
+							},
+							"guides": {
+								"type": [
+									"array",
+									"null"
+								],
+								"items": {
+									"type": "object",
+									"properties": {
+										"source": {
+											"type": "string",
+											"enum": [
+												"Input",
+												"Directions",
+												"Pointer",
+												"Scroll"
+											],
+											"default": "Input"
+										},
+										"input": {
+											"type": "string",
+											"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+											"x-id": true,
+											"x-ref": "input",
+											"default": "Submit"
+										},
+										"text": {
+											"type": [
+												"string",
+												"null"
+											],
+											"maxLength": 100,
+											"default": null
+										}
+									},
+									"required": [],
+									"additionalProperties": false
+								},
+								"default": null
+							},
+							"triggers": {
+								"type": "array",
+								"items": {
+									"oneOf": [
+										{
+											"$ref": "#/$defs/Trigger_Shown"
+										},
+										{
+											"$ref": "#/$defs/Trigger_Timer"
+										},
+										{
+											"$ref": "#/$defs/Trigger_Input"
+										},
+										{
+											"$ref": "#/$defs/Trigger_RuntimeEvent"
+										}
+									],
+									"x-discriminator": "event",
+									"x-names": [
+										"Shown",
+										"Timer",
+										"Input",
+										"RuntimeEvent"
+									]
+								},
+								"default": []
+							}
+						},
+						"required": [
+							"id"
+						],
+						"additionalProperties": false
+					},
+					"minItems": 1
+				}
+			},
+			"required": [
+				"initial",
+				"states"
+			],
+			"additionalProperties": false,
+			"default": null
+		},
 		"suppressedWarnings": {
 			"type": "array",
 			"items": {
@@ -7385,6 +7707,75 @@
 			],
 			"additionalProperties": false
 		},
+		"Action_GoToState": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "GoToState"
+				},
+				"state": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "state"
+				},
+				"overlap": {
+					"type": "boolean",
+					"default": false
+				},
+				"clearCalls": {
+					"type": "boolean",
+					"default": false
+				}
+			},
+			"required": [
+				"action",
+				"state"
+			],
+			"additionalProperties": false
+		},
+		"Action_CallState": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "CallState"
+				},
+				"state": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "state"
+				},
+				"overlap": {
+					"type": "boolean",
+					"default": false
+				}
+			},
+			"required": [
+				"action",
+				"state"
+			],
+			"additionalProperties": false
+		},
+		"Action_ReturnState": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "ReturnState"
+				},
+				"overlap": {
+					"type": "boolean",
+					"default": false
+				}
+			},
+			"required": [
+				"action"
+			],
+			"additionalProperties": false
+		},
 		"Action_Quit": {
 			"type": "object",
 			"properties": {
@@ -7439,6 +7830,15 @@
 						"$ref": "#/$defs/Action_RuntimeCall"
 					},
 					{
+						"$ref": "#/$defs/Action_GoToState"
+					},
+					{
+						"$ref": "#/$defs/Action_CallState"
+					},
+					{
+						"$ref": "#/$defs/Action_ReturnState"
+					},
+					{
 						"$ref": "#/$defs/Action_Quit"
 					}
 				],
@@ -7456,6 +7856,9 @@
 					"PlaySe",
 					"Branch",
 					"RuntimeCall",
+					"GoToState",
+					"CallState",
+					"ReturnState",
 					"Quit"
 				]
 			}

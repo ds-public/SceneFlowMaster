@@ -540,7 +540,7 @@ class TweenPanel(QWidget):
         self.preset_menu.clear()
         targets = self.targets()
         id, many = targets[0], len(targets) > 1
-        usable = not many and (id is not None or self.document.kind != "Prefab")
+        usable = not many and self.target_of_add()[2]
         title = self.titles()[id]
         for name, item in self.desk.project.model.styles.data["tweenPresets"].items():
             entry = self.preset_menu.addAction(f"{name}　{item['name']}" if item["name"] else name)

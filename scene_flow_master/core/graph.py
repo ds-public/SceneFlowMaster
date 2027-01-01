@@ -22,7 +22,8 @@ TITLE, INSIDE = 40, GRID
 EMPTY = WIDTH + 2 * INSIDE, 200
 EVENTS = dict(Click="押す", LongPress="長押し", Selected="選択", ValueChanged="値の変化", Submit="入力の決定", ItemFocused="項目へ移動",
               ItemSubmit="項目の決定", Focused="カーソル", Shown="表示の完了", Timer="時間", Input="入力", RuntimeEvent="通知", Cancel="キャンセル")
-MARKS = dict(OpenCommonDialog="汎用ダイアログ", ShowToast="トースト", GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了")
+MARKS = dict(OpenCommonDialog="汎用ダイアログ", ShowToast="トースト", GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了",
+             GoToState="ステート", CallState="ステート", ReturnState="前のステート")
 
 
 @dataclass
@@ -72,6 +73,13 @@ def _follow(model, port, actions, ports):
             _follow(model, ports[-1], following, ports)
 
 
+def followed(model, port, actions):
+    """port と、その並びの中の分岐と結果の端子。"""
+    found = [port]
+    _follow(model, port, actions, found)
+    return found
+
+
 def common_results(item):
     """汎用ダイアログの戻り値と、画面に示す名前。"""
     found = [(str(index), f"{index}：{button['text']}".replace("\n", " ")) for index, button in enumerate(item["buttons"])]
@@ -91,24 +99,26 @@ def _result(model, dialog, id):
     return next((item["name"] for item in items if item["id"] == id and item["name"]), id)
 
 
-def _title(document, element, start):
+def title(document, element, start, owned=True):
+    """端子の見出し。owned なら、ステートのきっかけに、ステートの名前も付ける。"""
     if element is None:
         detail = dict(Timer=f" {start.get('seconds')} 秒", Input=f" {start.get('input')}", RuntimeEvent=f" {start.get('name')}")
-        return f"（{EVENTS[start['event']]}{detail.get(start['event'], '')}）"
+        owner = next((state for state in (document.data.get("stateMachine") or {}).get("states", ()) if owned and any(item is start for item in state["triggers"])), None)
+        return f"（{f'{owner['name'] or owner['id']}：' if owner else ''}{EVENTS[start['event']]}{detail.get(start['event'], '')}）"
     words = element.get("text")
     name = element["name"] or (words["value"].replace("\n", " ") if isinstance(words, dict) else "") or element["id"]
     return f"{name}：{EVENTS.get(start['event'], start['event'])}"
 
 
-def ports(model, document):
-    """1 つのシーンの端子。部品の階層の順、シーンのきっかけの順に並べる。"""
+def ports(model, document, owned=True):
+    """1 つのシーンの端子。部品の階層の順、シーンのきっかけの順に並べる。owned は、title に渡す。"""
     found, written = [], {}
     for element, _, start, actions in starts(document):
         written.setdefault(element and element["id"], []).append((element, start, actions))
 
     def add(items):
         for element, start, actions in items:
-            port = Port(_title(document, element, start), start=start["id"], empty=not actions, element=element and element["id"], event=start["event"])
+            port = Port(title(document, element, start, owned), start=start["id"], empty=not actions, element=element and element["id"], event=start["event"])
             found.append(port)
             _follow(model, port, actions, found)
     for _, element in elements(document):
@@ -116,10 +126,10 @@ def ports(model, document):
         add(items)
         if element["type"] == "TabButton" and (element["layout"] is not None or not items):
             opened = [("OpenLayout", element["layout"])] if element["layout"] is not None else []
-            found.append(Port(_title(document, element, dict(event="Selected")), links=opened, spots=[None] * len(opened),
+            found.append(Port(title(document, element, dict(event="Selected")), links=opened, spots=[None] * len(opened),
                               marks=[] if opened else ["レイアウトなし"], element=element["id"], event="Selected", fixed="tab"))
         elif element["type"] == "Button" and not items:
-            found.append(Port(_title(document, element, dict(event="Click")), empty=True, element=element["id"], event="Click"))
+            found.append(Port(title(document, element, dict(event="Click")), empty=True, element=element["id"], event="Click"))
     add(written.get(None, ()))
     if document.kind == "Dialog" and document.data["cancelResult"] is not None:
         found.append(Port("（キャンセル）", marks=[f"閉じる {_result(model, document.id, document.data['cancelResult'])}"], event="Cancel", fixed="cancel"))
@@ -233,7 +243,7 @@ def arrangement(model, shapes=None):
             sizes[index], near[index], owner[index] = tuple(item["size"] or EMPTY), [], index
             rest.append(index)
             continue
-        spots = _lay(sizes, near, [id for id in rest if id in members], first)
+        spots = lay(sizes, near, [id for id in rest if id in members], first)
         inner[index] = spots
         owner |= dict.fromkeys(members, index)
         near[index] = [target for id in members for target in near[id]]
@@ -242,7 +252,7 @@ def arrangement(model, shapes=None):
             sized.add(index)
     near = {key: [owner[target] for target in targets if target in owner] for key, targets in near.items()}
     found = {}
-    for key, (x, y) in _lay(sizes, near, list(dict.fromkeys(owner[id] for id in rest)), owner.get(first)).items():
+    for key, (x, y) in lay(sizes, near, list(dict.fromkeys(owner[id] for id in rest)), owner.get(first)).items():
         if key in shapes or key in inner:
             found |= {id: (x + INSIDE + left, y - INSIDE - TITLE + top) for id, (left, top) in inner[key].items()} if key in inner else {key: (x, y)}
         if key in sized or key not in shapes and key not in inner:
@@ -250,7 +260,7 @@ def arrangement(model, shapes=None):
     return found, blank
 
 
-def _lay(sizes, near, rest, first):
+def lay(sizes, near, rest, first):
     """rest のものを、つながりに沿って並べた位置。左上を (0, 0) とする。"""
     known, levels, seen = set(rest), [], set()
     for start in rest:
@@ -293,12 +303,18 @@ def places(model, shapes=None):
     """表示する位置。決めていないノードは、自動で並べたものを、決めたノードの下に置く。"""
     shapes = shapes or nodes(model)
     known = {id: tuple(map(float, item["position"])) for id, item in model.view.data["nodes"].items() if id in shapes}
+    return filled_places(shapes, known, lambda: arranged(model, shapes))
+
+
+def filled_places(shapes, known, arrange):
+    """known にないノードを、arrange の並びのまま、決めたノードの下に置いた位置。"""
     if len(known) == len(shapes):
         return known
+    found = arrange()
     if not known:
-        return arranged(model, shapes)
+        return found
     left = min(x for x, _ in known.values())
     bottom = min(y - shapes[id].size[1] for id, (_, y) in known.items()) - GAP[1]
-    free = {id: place for id, place in arranged(model, shapes).items() if id not in known}
+    free = {id: place for id, place in found.items() if id not in known}
     corner = min(x for x, _ in free.values()), max(y for _, y in free.values())
     return known | {id: (left + x - corner[0], bottom + y - corner[1]) for id, (x, y) in free.items()}

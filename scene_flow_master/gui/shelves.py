@@ -14,6 +14,8 @@ class Shelves(QSplitter):
         """entries は、(名前, 見出し, 見出しの説明, 中身, 高さ) の並び。"""
         super().__init__(Qt.Orientation.Vertical, childrenCollapsible=False)
         self.boxes, self.folds, self.bodies, self.rooms = {}, {}, {}, {}
+        # 今の画面では示さないもの
+        self.absent = set()
         for name, title, tip, body, room in entries:
             box = QWidget(objectName="panel")
             column = QVBoxLayout(box)
@@ -34,10 +36,23 @@ class Shelves(QSplitter):
     def opened(self, name):
         return self.folds[name].opened
 
+    def _free(self, name):
+        """高さを変えられるか。"""
+        return self.opened(name) and name not in self.absent
+
+    def show_only(self, names):
+        """並べるものを変える。"""
+        absent = self.boxes.keys() - set(names)
+        if absent != self.absent:
+            self.absent = absent
+            for name, box in self.boxes.items():
+                box.setVisible(name not in absent)
+            self._share()
+
     def _keep(self):
         """開いているものの高さを、畳んだ後に戻せるように覚える。"""
         for name, size in zip(self.boxes, self.sizes()):
-            if self.opened(name) and size:
+            if self._free(name) and size:
                 self.rooms[name] = size
 
     def show_rooms(self, rooms):
@@ -62,12 +77,12 @@ class Shelves(QSplitter):
         self.bodies[name].setVisible(on)
         # 畳んだものは、見出しの高さだけとする
         self.boxes[name].setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred if on else QSizePolicy.Policy.Fixed)
-        self.rest.setVisible(not any(fold.opened for fold in self.folds.values()))
         self.boxes[name].layout().activate()
         self._share()
 
     def _share(self):
-        heads = [box.minimumSizeHint().height() for box in self.boxes.values()]
-        left = max(0, self.height() - sum(head for name, head in zip(self.boxes, heads) if not self.opened(name)))
-        whole = sum(room for name, room in self.rooms.items() if self.opened(name)) or 1
-        self.setSizes([*(round(left * self.rooms[name] / whole) if self.opened(name) else head for name, head in zip(self.boxes, heads)), left if whole == 1 else 0])
+        self.rest.setVisible(not any(self._free(name) for name in self.folds))
+        heads = [0 if name in self.absent else box.minimumSizeHint().height() for name, box in self.boxes.items()]
+        left = max(0, self.height() - sum(head for name, head in zip(self.boxes, heads) if not self._free(name)))
+        whole = sum(room for name, room in self.rooms.items() if self._free(name)) or 1
+        self.setSizes([*(round(left * self.rooms[name] / whole) if self._free(name) else head for name, head in zip(self.boxes, heads)), left if whole == 1 else 0])

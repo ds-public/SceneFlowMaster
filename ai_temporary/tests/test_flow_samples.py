@@ -47,6 +47,8 @@ def parts(items):
 def flow(data):
     """遷移に関わる内容だけを取り出す。"""
     found = {name: data[name] for name in FLOW if name in data}
+    if "stateMachine" in data:
+        found["states"] = [(state["id"], state.get("triggers", [])) for state in data["stateMachine"]["states"]]
     return found | {item["id"]: [item.get("interactions"), item.get("layout")] for item in parts(data.get("elements", ()))}
 
 
@@ -60,6 +62,8 @@ def make(hand, wanted, create=True):
             hand.part(data["id"], item["type"], item["id"], item.get("itemPrefab"))
         if data.get("layouts"):
             hand.layouts(data["id"], data["layouts"])
+        if data.get("stateMachine"):
+            hand.add_states(data["id"], data["stateMachine"])
     hand.click(hand.page, "並べ直す")
     for data in wanted.values():
         for item in parts(data.get("elements", ())):

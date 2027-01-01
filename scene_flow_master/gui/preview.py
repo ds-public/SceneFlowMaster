@@ -7,8 +7,8 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from ..adapters import settings, sounds
-from ..application import rendering, simulating, viewing
-from ..core import guiding
+from ..application import rendering, simulating, stating, viewing
+from ..core import guiding, states
 from ..core.player import MOUSE, SCROLLS, TOUCH
 from ..core.problem import Problem
 from . import theme
@@ -28,7 +28,7 @@ NARROW = "表示領域に収まりません。ウィンドウを広げると選�
 # 1 回に進める時間の上限（秒）。ウィンドウの移動などで止まった間の分を、まとめて進めない
 LEAP = 0.1
 LOGS = 500
-SHOWN = ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name")
+SHOWN = ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state")
 
 
 class PreviewWindow(QWidget):
@@ -110,10 +110,13 @@ class PreviewWindow(QWidget):
 
     def _build_starts(self):
         line = QHBoxLayout()
-        self.starts = self._combo("このシーンから再生を始めます", self.restart)
+        self.starts = self._combo("このシーンから再生を始めます", self._scene_chosen)
+        self.from_state = self._combo("このステートから再生を始めます", self._state_chosen)
+        self.from_caller = self._combo("「前のステートに戻る」で戻る先です。遷移元の表示を残すステートでは、その表示を背後に残します", self.restart)
+        self.from_state_label, self.from_caller_label = QLabel("ステート"), QLabel("遷移元")
         self.behind = self._combo("レイアウト、ダイアログ、トーストから始めるときに、背後に表示するスクリーンです", self.restart)
         self.behind_label = QLabel("背後のスクリーン")
-        for widget in (QLabel("始めるシーン"), self.starts, self.behind_label, self.behind):
+        for widget in (QLabel("始めるシーン"), self.starts, self.from_state_label, self.from_state, self.from_caller_label, self.from_caller, self.behind_label, self.behind):
             line.addWidget(widget)
         line.addStretch(1)
         self.room_label = QLabel("画面の広さ")
@@ -191,7 +194,7 @@ class PreviewWindow(QWidget):
         column.addWidget(self.runtime_box)
         shown, box = panel("今の状態")
         self.fields = {}
-        for name in ("スクリーン", "レイアウト", "ダイアログ", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
+        for name in ("スクリーン", "レイアウト", "ダイアログ", "ステート", "遷移元", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
             line = QHBoxLayout()
             title, value = QLabel(name, objectName="weak"), plain()
             title.setFixedWidth(76)
@@ -216,10 +219,12 @@ class PreviewWindow(QWidget):
 
     # ---- 内容
 
-    def load(self, project, scene=None):
-        """project の内容を、最初から再生する。scene を省くと、選んであるシーンか、開始スクリーンから始める。"""
+    def load(self, project, scene=None, state=None, caller=None):
+        """project の内容を、最初から再生する。scene を省くと、選んであるシーンとステートか、開始スクリーンから始める。"""
         self.newer = None
         self.notice.hide()
+        if scene is None:
+            state, caller = self.from_state.currentData(), self.from_caller.currentData()
         scene = scene or self.starts.currentData()
         if self.project is None or project.root != self.project.root:
             self.answers, self.size_wanted = {}, None
@@ -237,6 +242,7 @@ class PreviewWindow(QWidget):
                 self.behind.addItem(scene_label(document), document.id)
         self.starts.setCurrentIndex(max(0, self.starts.findData(scene)))
         self.behind.setCurrentIndex(max(0, self.behind.findData(behind)))
+        self.fill_states(state, caller)
         names = viewing.events(model)
         self.events.clear()
         for name, memo in names.items():
@@ -260,6 +266,44 @@ class PreviewWindow(QWidget):
             box.blockSignals(False)
         assets = model.assets.data["assets"].values()
         self.audio.load([sounds.place(project, item["path"]) for item in assets if item["kind"] == "Se"])
+        self.restart()
+
+    def fill_states(self, state=None, caller=None):
+        """始めるシーンのステートを並べる。state を省くと、最初のステートを選ぶ。"""
+        document = self.project.model.scenes.get(self.starts.currentData())
+        names = states.names(document) if document is not None else []
+        self.from_state.clear()
+        for id in names:
+            self.from_state.addItem(stating.word(document, id), id)
+        for widget in (self.from_state_label, self.from_state):
+            widget.setVisible(bool(names))
+        if names:
+            self.from_state.setCurrentIndex(max(0, self.from_state.findData(state if state in names else states.machine(document)["initial"])))
+        self.fill_callers(caller)
+
+    def fill_callers(self, caller=None):
+        """選んだステートの遷移元を並べる。表示を残すステートでは、初めから 1 つを選ぶ。"""
+        model, state = self.project.model, self.from_state.currentData()
+        self.from_caller.clear()
+        if state:
+            document = model.scenes[self.starts.currentData()]
+            keeping = states.find(document, state)["keepCaller"]
+            known, found = stating.callers(model, document, state)
+            if known or keeping:
+                for id in ([] if known and keeping else [None]) + found:
+                    self.from_caller.addItem(stating.word(document, id) if id else "なし", id)
+                self.from_caller.setCurrentIndex(max(0, self.from_caller.findData(caller)))
+        for widget in (self.from_caller_label, self.from_caller):
+            widget.setVisible(self.from_caller.count() > 0)
+
+    def _scene_chosen(self):
+        if self.project:
+            self.fill_states()
+        self.restart()
+
+    def _state_chosen(self):
+        if self.project:
+            self.fill_callers()
         self.restart()
 
     def offer(self, project):
@@ -297,7 +341,8 @@ class PreviewWindow(QWidget):
         self.behind_label.setVisible(not alone)
         self.canvas.area = self._area()
         self.playback = Playback(self.project, self.canvas.area, self.audio, scene, None if alone else self.behind.currentData(),
-                                 same_branch=self.same.isChecked(), manual_calls=self.manual.isChecked(), answers=self.answers)
+                                 same_branch=self.same.isChecked(), manual_calls=self.manual.isChecked(), answers=self.answers,
+                                 state=self.from_state.currentData(), caller=self.from_caller.currentData())
         self.playback.player.pad = self.pads.currentData() or "Xbox"
         self.canvas.smooth = self.playback.painter.smooth
         self.paused, self.last, self.rest = False, self.clock(), 0.0
@@ -641,7 +686,8 @@ class PreviewWindow(QWidget):
         if self.fields["時間"].text() != time:
             self.fields["時間"].setText(time)
         now = simulating.state(player)
-        state = now, id(player.question), [item[0] for item in player.calls], self.paused, self.playback.running
+        # レイアウトとダイアログの遷移元の記録は、now に含まれない
+        state = now, [shown.callers for shown in player.base() + player.dialogs], id(player.question), [item[0] for item in player.calls], self.paused, self.playback.running
         if state == self.state and not force:
             return
         self.state = state
@@ -650,6 +696,8 @@ class PreviewWindow(QWidget):
                                     else "最初から再生します")
         for name, value in dict(スクリーン=now["screen"], レイアウト="、".join(now["layouts"]), ダイアログ=" → ".join([*now["dialogs"], *(["汎用ダイアログ"] if now["commonDialog"] else [])]),
                                 トースト="、".join(f"{item['slot']}「{item['text']}」".replace("\n", " ") for item in now["toasts"]), 履歴=" → ".join(now["history"]),
+                                ステート="、".join(self._state_word(id, state, len(now["states"]) > 1) for id, state in now["states"].items()),
+                                遷移元=" → ".join(self._caller_words(player)),
                                 カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), 入力モード=MODE_NAMES[now["mode"]], BGM=now["bgm"]).items():
             self.fields[name].setText(value or "なし")
         self._show_question(player)
@@ -657,6 +705,16 @@ class PreviewWindow(QWidget):
         lines = [f"{name}: {self.memos.get(name) or '説明なし'}" for name in waiting]
         self.call_text.setText("完了を待っています\n" + "\n".join(lines) if lines else "待っている処理はありません")
         self.call_button.setEnabled(bool(lines))
+
+    def _state_word(self, scene, state, many=False):
+        """ステートの名前。many なら、シーンの名前も付ける。"""
+        document = self.project.model.scenes[scene]
+        return (f"{scene_label(document)}: " if many else "") + stating.word(document, state)
+
+    def _caller_words(self, player):
+        """手前のシーンの、遷移元の記録。古い順に並べる。"""
+        main = next((shown for shown in (player.base() + player.dialogs)[::-1] if shown.state and shown.callers), None)
+        return [self._state_word(main.id, state) for state in main.callers] if main else []
 
     def _show_question(self, player):
         while self.question_buttons.count():
@@ -693,7 +751,7 @@ class PreviewWindow(QWidget):
 
     # ---- 開閉
 
-    def open(self, project, scene=None):
+    def open(self, project, scene=None, state=None, caller=None):
         """手前に出す。"""
         self.setStyleSheet(theme.style())
         self.show()
@@ -701,7 +759,7 @@ class PreviewWindow(QWidget):
         self.raise_()
         self.activateWindow()
         self.audio.set_muted(not self.sound.isChecked())
-        self.load(project, scene)
+        self.load(project, scene, state, caller)
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.ActivationChange and not self.isActiveWindow() and hasattr(self, "canvas"):

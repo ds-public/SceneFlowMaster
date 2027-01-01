@@ -6,6 +6,10 @@ from .forms import joined, located, marked
 from .model import Document, elements
 
 
+class Key(str):
+    """値ではなく、項目の名前としての参照。場所の最後に使う。"""
+
+
 @dataclass(frozen=True)
 class Reference:
     document: Document
@@ -29,6 +33,14 @@ def references(model, document):
         if name is None or (kind == "move" and name in ("Auto", "None")):
             continue
         yield Reference(document, path, "element" if kind == "move" else kind, name)
+    # ステートの、部品の ID をキーとする表
+    machine = document.data.get("stateMachine")
+    if machine:
+        tables = [(("stateMachine", "common"), machine.get("common", {}))]
+        tables += [(("stateMachine", "states", index, "elements"), item.get("elements", {})) for index, item in enumerate(machine["states"])]
+        for path, table in tables:
+            for name in table:
+                yield Reference(document, (*path, Key(name)), "element", name)
     # 画像を表す見本の値は、Schema では参照と分からない
     for path, element in elements(document):
         data = element.get("data")

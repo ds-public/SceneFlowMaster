@@ -45,7 +45,7 @@
 			"conditions": [],
 			"action": "GoBack",
 			"target": null,
-			"overridden": false
+			"overridden": true
 		},
 		{
 			"screen": "Setting",
@@ -71,57 +71,13 @@
 		},
 		{
 			"screen": "Shop",
-			"scene": "ConfirmBuy",
-			"element": "Yes",
-			"trigger": "Yes_Click",
-			"event": "Click",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
-			"screen": "Shop",
-			"scene": "ConfirmBuy",
-			"element": "No",
-			"trigger": "No_Click",
-			"event": "Click",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
-			"screen": "Shop",
-			"scene": "ConfirmBuy",
-			"element": null,
-			"trigger": null,
-			"event": "Cancel",
-			"conditions": [],
-			"action": "CloseDialog",
-			"target": null,
-			"overridden": false
-		},
-		{
-			"screen": "Shop",
-			"scene": "Footer",
-			"element": "Back",
-			"trigger": "Back_Click",
+			"scene": "Shop",
+			"element": "Leave",
+			"trigger": "Leave_Click",
 			"event": "Click",
 			"conditions": [],
 			"action": "GoToScreen",
 			"target": "Title",
-			"overridden": true
-		},
-		{
-			"screen": "Shop",
-			"scene": "Shop",
-			"element": "Goods",
-			"trigger": "Goods_Submit",
-			"event": "ItemSubmit",
-			"conditions": [],
-			"action": "OpenDialog",
-			"target": "ConfirmBuy",
 			"overridden": false
 		},
 		{
@@ -178,6 +134,129 @@
 			"action": "Quit",
 			"target": null,
 			"overridden": false
+		}
+	],
+	"stateTransitions": [
+		{
+			"scene": "Shop",
+			"state": "Top",
+			"source": "Shop",
+			"element": "Buy",
+			"trigger": "Buy_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "CallState",
+			"targets": ["Category"]
+		},
+		{
+			"scene": "Shop",
+			"state": "Category",
+			"source": "Shop",
+			"element": "Categories",
+			"trigger": "Categories_Submit",
+			"event": "ItemSubmit",
+			"conditions": [],
+			"action": "CallState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "Category",
+			"source": "Shop",
+			"element": "Back",
+			"trigger": "Back_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ReturnState",
+			"targets": ["Top"]
+		},
+		{
+			"scene": "Shop",
+			"state": "GoodsList",
+			"source": "Shop",
+			"element": "Goods",
+			"trigger": "Goods_Submit",
+			"event": "ItemSubmit",
+			"conditions": [],
+			"action": "CallState",
+			"targets": ["ConfirmBuy"]
+		},
+		{
+			"scene": "Shop",
+			"state": "GoodsList",
+			"source": "Shop",
+			"element": "Back",
+			"trigger": "Back_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ReturnState",
+			"targets": ["Category"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmBuy",
+			"source": "Shop",
+			"element": "BuyYes",
+			"trigger": "BuyYes_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "装備できる品を買えた" } ],
+			"action": "GoToState",
+			"targets": ["ConfirmEquip"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmBuy",
+			"source": "Shop",
+			"element": "BuyYes",
+			"trigger": "BuyYes_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "装備できない品を買えた" } ],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmBuy",
+			"source": "Shop",
+			"element": "BuyYes",
+			"trigger": "BuyYes_Click",
+			"event": "Click",
+			"conditions": [ { "kind": "Branch", "name": "持ちきれない" } ],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmBuy",
+			"source": "Shop",
+			"element": "BuyNo",
+			"trigger": "BuyNo_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmEquip",
+			"source": "Shop",
+			"element": "EquipYes",
+			"trigger": "EquipYes_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmEquip",
+			"source": "Shop",
+			"element": "EquipNo",
+			"trigger": "EquipNo_Click",
+			"event": "Click",
+			"conditions": [],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
 		}
 	]
 }

@@ -24,6 +24,8 @@ def examples():
             yield dict(type="Screen", formatVersion=1, triggers=[dict(id="A", event="Shown", actions=[data])])
         elif "key" in data:
             yield dict(type="Screen", formatVersion=1, elements=[dict(id="A", type="Label", rect=RECT, data=data)])
+        elif "stateMachine" in data:
+            yield dict(type="Screen", formatVersion=1, **data)
         elif "enter" in data:
             yield dict(type="Screen", formatVersion=1, tweens=data)
         else:
@@ -34,7 +36,7 @@ EXAMPLES = list(examples())
 
 
 def test_all_examples_are_found():
-    assert len(EXAMPLES) == TEXT.count("```json") == 12
+    assert len(EXAMPLES) == TEXT.count("```json") == 13
 
 
 @pytest.mark.parametrize("data", EXAMPLES, ids=lambda data: data["type"])

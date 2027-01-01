@@ -22,7 +22,7 @@ from scene_flow_master.gui.help import AboutDialog
 from scene_flow_master.gui.import_dialog import ImportDialog
 from scene_flow_master.gui.input_panel import PressDialog
 from scene_flow_master.gui.record_dialogs import AutosaveDialog, HistoryDialog
-from scene_flow_master.gui.scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog, SuppressDialog
+from scene_flow_master.gui.scene_dialogs import WordsDialog, NameDialog, NoteDialog, PartDialog, SceneDialog, StateDialog, SuppressDialog
 from scene_flow_master.gui.start import NewProject, Start
 from scene_flow_master.gui.tween_panel import PresetDialog
 from test_scene_page import SAMPLES, opened, sample
@@ -138,7 +138,7 @@ def test_dialogs(shop, tmp_path):
     window.check_problems()
     made = [
         AboutDialog(window), IconDialog(window, project), DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
-        WordsDialog(window, "x", "決定"), NameDialog(window, "x", "x", "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
+        WordsDialog(window, "x", "決定"), NameDialog(window, "x", "x", "A", []), StateDialog(window, "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
         SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window)]
     missing = []
     for dialog in made:

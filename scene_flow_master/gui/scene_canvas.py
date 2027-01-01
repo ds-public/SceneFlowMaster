@@ -69,11 +69,15 @@ class SceneCanvas(QWidget):
         self.chosen = []
         self.drag, self.hits, self.over = None, [], None
         self.arrows, self.still = False, False
+        # 変えられる範囲。None ならすべて、place なら位置だけとし、show なら何も変えられない
+        self.rule = None
         # 前に押したところに重なっていた部品の ID。手前から順に並べる
         self.stack = []
         # グリッドの大きさ。1 なら、線を示さず、1 ピクセル単位とする
         self.grid = 1
         self.marked, self.message = {}, ""
+        # 選んだステートだけの位置か Tween を持つ部品の ID
+        self.replaced = set()
         self.moves = [], []
         # 広さを変えないように、キャンバスの上に重ねる
         self.bars = [QScrollBar(way, self) for way in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical)]
@@ -264,7 +268,7 @@ class SceneCanvas(QWidget):
     def grips(self):
         """選んだ 1 つの部品のつまみ。(種類, 向き, 位置) の一覧とする。"""
         targets = self.targets()
-        if len(targets) != 1 or self.still or self.arrows:
+        if len(targets) != 1 or self.still or self.arrows or self.rule:
             return []
         node = targets[0]
         if composing.locked(self.easel.stage, node):
@@ -296,6 +300,8 @@ class SceneCanvas(QWidget):
 
     def dots(self):
         """移動先を指定するための、部品の辺の丸。(部品の ID, 向き, 位置)"""
+        if self.rule:
+            return []
         found = {}
         for now in self.moves[0]:
             id = self._holder(now)
@@ -366,7 +372,7 @@ class SceneCanvas(QWidget):
         elif node is None:
             self.choose([])
         nodes = composing.outermost(self.nodes())
-        if node and nodes and not self.still and not self.arrows and all(composing.movable(self.easel.stage, found) for found in nodes):
+        if node and nodes and not self.still and not self.arrows and self.rule != "show" and all(composing.movable(self.easel.stage, found) for found in nodes):
             # 動かさずに放したら、押したところに重なる部品を選び直す
             boxes = [layout.bounds(found.matrix, found.size) for found in nodes]
             box = min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes), max(box[3] for box in boxes)
@@ -570,7 +576,7 @@ class SceneCanvas(QWidget):
     def nudge(self, way, far):
         """矢印キー。1 ピクセルか、グリッド 1 つ分だけ動かす。"""
         nodes = composing.outermost(self.targets())
-        if not nodes or self.still:
+        if not nodes or self.still or self.rule == "show":
             return
         stuck = next((node for node in nodes if not composing.movable(self.easel.stage, node)), None)
         if stuck:
@@ -593,7 +599,7 @@ class SceneCanvas(QWidget):
     # ---- 一覧からのドラッグ
 
     def dragEnterEvent(self, event):
-        if event.mimeData().hasFormat(MIME) and self.easel and not self.still:
+        if event.mimeData().hasFormat(MIME) and self.easel and not self.still and not self.rule:
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event):
@@ -680,6 +686,10 @@ class SceneCanvas(QWidget):
             node = self.node(hidden)
             if node and self.visible(node):
                 self._mark(painter, self.to_view(layout.corners(node.matrix, node.size)[3]), self.marked[hidden])
+        for id in self.replaced:
+            node = self.node(id)
+            if node and self.visible(node):
+                self._diamond(painter, self.to_view(layout.corners(self.shown_node(node).matrix, node.size)[2]))
         if self.arrows:
             self._arrows(painter)
         if self.over:
@@ -714,6 +724,14 @@ class SceneCanvas(QWidget):
         path = QPainterPath()
         path.addPolygon(QPolygonF([spot + QPointF(1, 1), spot + QPointF(13, 1), spot + QPointF(1, 13)]))
         painter.fillPath(path, QColor("#E5484D") if level == "error" else QColor("#FFB454"))
+
+    @staticmethod
+    def _diamond(painter, spot):
+        """選んだステートだけの位置か Tween を持つ部品の印。"""
+        painter.setPen(QPen(QColor("#20262E"), 1))
+        painter.setBrush(theme.color("accent"))
+        painter.drawPolygon(QPolygonF([spot + QPointF(*way) for way in ((-7, -6), (-1, 0), (-7, 6), (-13, 0))]))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _handles(self, painter):
         chosen = theme.color("chosen")

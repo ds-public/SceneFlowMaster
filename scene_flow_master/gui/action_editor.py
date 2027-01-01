@@ -8,8 +8,9 @@ import copy
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from ..application import flowing
-from ..core import graph
+from ..application import flowing, stating
+from ..core import graph, states
+from ..core.flow import STATES
 from ..core.structure import FINAL
 from .fields import Check, Choice, Form, Line, Maybe, Memo, Real, Tint
 from .tips import attach
@@ -18,17 +19,21 @@ from .widgets import scene_label
 ROLE = Qt.ItemDataRole.UserRole
 NAMES = dict(GoToScreen="スクリーンへ移る", GoBack="前のスクリーンに戻る", OpenLayout="レイアウトを表示する", CloseLayout="レイアウトを閉じる",
              OpenDialog="ダイアログを開く", OpenCommonDialog="汎用ダイアログを開く", CloseDialog="このダイアログを閉じる", CloseAllDialogs="すべてのダイアログを閉じる", ShowToast="トーストを表示する",
-             PlaySe="SE を鳴らす", Branch="分岐", RuntimeCall="ランタイムの処理を呼ぶ", Quit="アプリケーションを終了する")
+             PlaySe="SE を鳴らす", Branch="分岐", RuntimeCall="ランタイムの処理を呼ぶ", Quit="アプリケーションを終了する",
+             GoToState="ステートへ移る", CallState="ステートを呼ぶ", ReturnState="前のステートに戻る")
 TIPS = dict(GoToScreen="指定したスクリーンへ移ります。並びの最後に置きます", GoBack="履歴の最後のスクリーンに戻ります。並びの最後に置きます",
             OpenLayout="レイアウトを表示し、出現が終わるまで待ちます", CloseLayout="レイアウトを閉じ、消失が終わるまで待ちます",
             OpenDialog="ダイアログを開き、閉じた後に、結果に対応する動作を続けます", OpenCommonDialog="文とボタンだけを決めて開き、閉じた後に、押したボタンに対応する動作を続けます",
             CloseDialog="結果を付けて閉じます。並びの最後に置きます",
             CloseAllDialogs="すべて閉じて、スクリーンに戻ります。並びの最後に置きます", ShowToast="トーストを表示します。消えるのは待ちません",
             PlaySe="SE を鳴らします。鳴り終わるのは待ちません", Branch="ランタイムが、行き先の 1 つを選びます",
-            RuntimeCall="保存や購入など、ランタイムが行う処理を呼びます", Quit="アプリケーションを終了します。並びの最後に置きます")
+            RuntimeCall="保存や購入など、ランタイムが行う処理を呼びます", Quit="アプリケーションを終了します。並びの最後に置きます",
+            GoToState="指定したステートへ移ります", CallState="指定したステートへ移り、後で戻れるようにします", ReturnState="呼んだステートに戻ります")
 HISTORY = (("Push", "今のスクリーンを加える"), ("Replace", "今のスクリーンを加えない"), ("Clear", "履歴をすべて消す"))
 TARGETS = dict(GoToScreen=("screen", "Screen"), OpenLayout=("layout", "Layout"), CloseLayout=("layout", "Layout"), OpenDialog=("dialog", "Dialog"))
 NONE = dict(Screen="スクリーンがありません", Layout="レイアウトがありません", Dialog="ダイアログがありません")
+# 移る先のステートを持つ動作
+MOVES = "GoToState", "CallState"
 ALIGNS = (("Left", "左揃え"), ("Center", "中央揃え"), ("Right", "右揃え"))
 SLOTLESS = "使うスロットがありません。フロー編集の「トースト…」で、スロットを使う設定にしてください"
 
@@ -45,6 +50,10 @@ def describe(model, item):
         text += f"（{dict(Replace='履歴に加えない', Clear='履歴を消す')[item['history']]}）"
     if kind == "CloseDialog" and item.get("result"):
         text += f": 結果 {item['result']}"
+    if kind in ("GoToState", "CallState"):
+        text += f": {item['state']}"
+    if item.get("clearCalls"):
+        text += "（遷移元の記録を消す）"
     if kind == "PlaySe":
         text += f": {item['asset']}"
     if kind == "RuntimeCall":
@@ -73,6 +82,9 @@ class ActionEditor(QWidget):
         self.store = store
         # 並びのあるシーンの ID。ダイアログの結果を選ぶために使う
         self.owner = None
+        # 移るステートのあるシーンの ID。スクリーンが上書きしたレイアウトの動作では、スクリーンとする
+        self.stage = None
+        self.at_state = None
         self.project, self.items, self.holder, self.path, self.key = None, [], "Screen", None, None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -203,6 +215,8 @@ class ActionEditor(QWidget):
         self.menu.clear()
         model, items = self.project.model, self.inside(self.spot()[0])
         for name in allowed(model, self.holder):
+            if name in STATES and not self.state_names():
+                continue
             entry = self.menu.addAction(NAMES[name])
             tip = TIPS[name]
             if name in TARGETS and not scenes(model, TARGETS[name][1]) and name != "CloseLayout":
@@ -220,6 +234,11 @@ class ActionEditor(QWidget):
             entry.setToolTip(tip)
             entry.triggered.connect(lambda _, name=name: self.add(name))
         attach(self.menu)
+
+    def state_names(self):
+        """移れるステートの (ID, 表示)。"""
+        document = self.project.model.scenes.get(self.stage)
+        return [(id, stating.word(document, id)) for id in states.names(document)] if document is not None else []
 
     def sounds(self):
         assets = self.project.model.assets.data["assets"]
@@ -239,6 +258,10 @@ class ActionEditor(QWidget):
             if not found:
                 return None
             item[key] = found[0][0]
+        if name in MOVES:
+            # 今のステートへは移らないため、ほかのステートを先にする
+            found = self.state_names()
+            item["state"] = next((id for id, _ in found if id != self.at_state), found[0][0])
         if name == "PlaySe":
             item["asset"] = self.sounds()[0][0]
         if name == "Branch":
@@ -314,7 +337,7 @@ class ActionEditor(QWidget):
         # 欄の数か、選べるものが変わったら、作り直す
         parts = repr(self.slots()) if item and item.get("action") == "ShowToast" else (len(item["buttons"]), bool(item.get("title"))) if item and "buttons" in item else None
         dialog = self.dialog_results() if item and item.get("action") == "CloseDialog" else None
-        key = self.path, item and item.get("action", "case"), repr(options), parts, repr(dialog), item and sorted(item.get("fade", {}))
+        key = self.path, item and item.get("action", "case"), repr(options), repr(self.state_names()) if self.project else "", parts, repr(dialog), item and sorted(item.get("fade", {}))
         values = self.values(item)
         if key == self.key and values.keys() == self.form.fields.keys():
             self.form.load(values)
@@ -366,6 +389,9 @@ class ActionEditor(QWidget):
         kind, found = item["action"], {}
         if kind in TARGETS:
             found["target"] = item.get(TARGETS[kind][0])
+        if kind in STATES:
+            found |= (dict(state=item["state"]) if kind in MOVES else {}) | dict(overlap=item.get("overlap", False)) | (
+                dict(clearCalls=item.get("clearCalls", False)) if kind == "GoToState" else {})
         if kind == "GoToScreen":
             found["history"] = item.get("history", "Push")
         if kind in ("GoToScreen", "GoBack"):
@@ -405,6 +431,13 @@ class ActionEditor(QWidget):
             if kind == "CloseLayout" and self.holder == "Layout":
                 found = [(None, "自分"), *found]
             form.add("target", "対象", Choice(found, item.get(key), lambda value: self.retarget(key, value), "移る先か、開閉するシーンです"))
+        if kind in MOVES:
+            form.add("state", "対象", Choice(self.state_names(), item["state"], lambda value: self.change("state", value), "移る先のステートです"))
+        if kind in STATES:
+            form.add("overlap", "", Check("消失と出現を同時に行う", False, lambda on: self.change("overlap", on, default=False), "外すと、消える部品の動きが終わってから、次の部品が現れます"))
+        if kind == "GoToState":
+            form.add("clearCalls", "", Check("遷移元の記録を消す", False, lambda on: self.change("clearCalls", on, default=False),
+                                              "入れると、「前のステートに戻る」で戻る先を、すべて忘れます。最初の段階に戻すときに使います"))
         if kind == "GoToScreen":
             form.add("history", "履歴", Choice(HISTORY, item.get("history", "Push"), lambda value: self.change("history", value, default="Push"),
                                              "「戻る」で戻れるように、今のスクリーンを履歴に加えるかを選びます"))

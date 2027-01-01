@@ -34,6 +34,11 @@ def _overview(model, assets):
     rows = [(LABELS[kind], f"`{id}`", item.data["name"], f"[PNG](Images/{kind}s/{id}.png)", item.data["memo"])
             for kind in SCENE_KINDS for id, item in sorted(model.scenes.items()) if item.kind == kind]
     lines += ["", _table(["種類", "ID", "名前", "姿", "説明"], rows), "", "全体の遷移は [遷移図](Images/Flow.png) にあります。"]
+    rows = [(f"`{id}`", f"`{state['id']}`", state["name"], f"[PNG](Images/States/{id}/{state['id']}.png)", state["memo"])
+            for id, item in sorted(model.scenes.items()) if item.data["stateMachine"] for state in item.data["stateMachine"]["states"]]
+    if rows:
+        names = "、".join(f"[{id}](Images/States/{id}.png)" for id, item in sorted(model.scenes.items()) if item.data["stateMachine"])
+        lines += ["", f"シーンのステート（第 11 章）。遷移図は {names} にあります。", "", _table(["シーン", "ID", "名前", "姿", "説明"], rows)]
     slots = [(name, item["name"], f"[PNG](Images/Toasts/{name}.png)") for name, item in data["toast"]["slots"].items() if item["enabled"]]
     if slots:
         lines += ["", "使うトーストのスロット（文は見本）:", "", _table(["番号", "名前", "姿"], slots)]
@@ -61,7 +66,7 @@ def _points(model):
                     elif item["action"] in ("ShowToast", "OpenCommonDialog"):
                         said = [item] if item["action"] == "ShowToast" else [item["title"] or {}, item["message"], *item["buttons"]]
                         spoken += [(part["key"], spot, part["text"]) for part in said if part.get("key")]
-        for start in document.data.get("triggers", ()):
+        for _, _, start, _ in starts(document):
             if start["event"] == "RuntimeEvent":
                 events.append((start["name"], document.id, start["memo"]))
     for document in (*sorted(model.scenes.values(), key=lambda item: item.id), *sorted(model.prefabs.values(), key=lambda item: item.id)):

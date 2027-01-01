@@ -7,6 +7,7 @@ from ..adapters import transactions, work
 from ..adapters.locking import FOLDER as MANAGED, access, editing
 from ..adapters.project import Project
 from ..core.forms import encode
+from ..core.structure import starts
 from . import saving
 
 
@@ -71,7 +72,7 @@ def events(model):
     """RuntimeEvent の {名前: 説明}。"""
     found = {}
     for document in model.scenes.values():
-        for trigger in document.data.get("triggers", ()):
+        for _, _, trigger, _ in starts(document):
             if trigger["event"] == "RuntimeEvent":
                 found[trigger["name"]] = found.get(trigger["name"]) or trigger["memo"]
     return dict(sorted(found.items()))

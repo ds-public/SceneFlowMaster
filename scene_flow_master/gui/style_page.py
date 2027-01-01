@@ -224,8 +224,11 @@ class StylePage(Desk):
         self.style = self.preset = self.key = self.sample_key = None
         self.state, self.moment = "Normal", None
         self.preset_panel.timer.stop()
-        self.style_list.clear()
-        self.preset_list.clear()
+        # 消す途中で、隣の行を選んだと知らせないようにする
+        for found in (self.style_list, self.preset_list):
+            found.blockSignals(True)
+            found.clear()
+            found.blockSignals(False)
 
     def recolor(self):
         self.states_view.update()

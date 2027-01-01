@@ -1,7 +1,7 @@
 """情報の取得。CLI と GUI で共有する。"""
 
 from ..adapters import asset_files, images, json_io, runtime
-from ..core import layout, scene_groups, visuals
+from ..core import layout, scene_groups, states, visuals
 from ..core.flow import all_transitions
 from ..core.model import SCENE_KINDS, elements
 from ..core.problem import Problem
@@ -89,7 +89,26 @@ def flow(project, start=None):
     if start is not None and start not in model.scenes:
         raise Problem("UNKNOWN_ID", f"シーン {start} は存在しません。", value=start)
     return dict(type="RuntimeSceneFlow", formatVersion=1, startScreen=model.project.data["startScreen"],
-                transitions=[item.exported() for item in all_transitions(model) if start in (None, item.scene)])
+                transitions=[item.exported() for item in all_transitions(model) if start in (None, item.scene)],
+                stateTransitions=[item for id, document in sorted(model.scenes.items()) if start in (None, id) for item in states.transitions(model, document)])
+
+
+def state_flow(project, scene):
+    """1 つのシーンの、ステートと遷移の一覧。"""
+    document = with_states(project, scene)
+    machine = states.machine(document)
+    return dict(scene=scene, initial=machine["initial"], onReturn=machine["onReturn"], states=[dict(id=item["id"], name=item["name"]) for item in machine["states"]],
+                transitions=[{key: value for key, value in item.items() if key != "scene"} for item in states.transitions(project.model, document)])
+
+
+def with_states(project, scene):
+    """ステートを使うシーン。"""
+    document = project.model.scenes.get(scene)
+    if document is None:
+        raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
+    if not states.machine(document):
+        raise Problem("INVALID_ARGUMENT", f"シーン {scene} に、ステートはありません。", value=scene)
+    return document
 
 
 def refs(project, kind, id):
@@ -106,7 +125,8 @@ def visual(project):
     """配置と描画で分かる警告。内容が同じシーンは、調べ直さない。"""
     found = []
     for document in project.model.scenes.values():
-        key = document.file, project.files[document.file]
+        uses = [use["layout"] for use in document.data.get("layouts", ()) if use["layout"] in project.model.scenes] if states.machine(document) else []
+        key = document.file, *(project.files[file] for file in (document.file, *(project.model.scenes[id].file for id in uses)))
         if key not in project.looked:
             project.looked[key] = list(visuals.check(project.model, document, images.painter(project)))
         found += project.looked[key]
@@ -126,14 +146,15 @@ def visual(project):
     return found
 
 
-def rects(project, scene, size=None):
-    """部品ごとの、画面の上での位置と大きさ。"""
+def rects(project, scene, size=None, state=None):
+    """部品ごとの、画面の上での位置と大きさ。state を省くと、ステートに関わらず、すべての部品を示す。"""
     model = project.model
     if scene not in model.scenes:
         raise Problem("UNKNOWN_ID", f"シーン {scene} は存在しません。", value=scene)
     area = rendering.area(model, size)
     found = []
-    for node in Stage(model, model.scenes[scene], area).walk():
+    document = model.scenes[scene] if state is None else rendering.settled(model, model.scenes[scene], state)
+    for node in Stage(model, document, area).walk():
         if node.direct:
             left, bottom, right, top = layout.bounds(node.matrix, node.size)
             found.append(dict(id=node.element["id"], type=node.element["type"], parent=node.parent and node.parent.key,

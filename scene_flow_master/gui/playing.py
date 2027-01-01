@@ -9,7 +9,8 @@ from .compositor import Compositor
 class Playback:
     """same_branch なら、同じ分岐で、前と同じ行き先を選ぶ。answers は、最初から再生し直しても使い続ける。"""
 
-    def __init__(self, project, area, audio, scene=None, screen=None, *, same_branch=False, manual_calls=False, answers=None):
+    def __init__(self, project, area, audio, scene=None, screen=None, *, same_branch=False, manual_calls=False, answers=None, state=None, caller=None):
+        """state と caller は、始めるステートと、その遷移元。"""
         self.project, self.audio, self.same_branch = project, audio, same_branch
         self.answers = {} if answers is None else answers
         self.player, self.error, self.heard = None, "", 0
@@ -19,7 +20,7 @@ class Playback:
         self.paths = {name: sounds.place(project, item["path"]) for name, item in assets.items() if item["kind"] in ("Bgm", "Se")}
 
         def begin():
-            self.player = Player(project.model, area, self.painter.fonts, scene, screen, manual_calls)
+            self.player = Player(project.model, area, self.painter.fonts, scene, screen, manual_calls, state, caller)
         self.run(begin)
 
     @property
