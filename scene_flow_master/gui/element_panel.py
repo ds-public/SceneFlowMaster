@@ -201,8 +201,8 @@ class ElementPanel(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         self.fields, self.loaders = {}, []
         self.caption = Caption()
+        self.caption.show_words(part_icon(element["type"]), f"{PARTS[element['type']]}のプロパティ")
         column.addWidget(self.caption)
-        self.loaders.append(lambda element: self.caption.show_words(part_icon(element["type"]), f"{PARTS[element['type']]}　{element['name'] or element['id']}のプロパティ"))
         for title, build in (("基本", self.build_basic), ("配置", self.build_place), ("見た目", self.build_look), ("内容", self.build_content),
                              ("ランタイムで表示する情報", self.build_data), ("操作", self.build_starts), ("カーソルの移動", self.build_moves)):
             self.section = Section(title, self.closed)

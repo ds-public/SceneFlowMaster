@@ -8,7 +8,7 @@ from decimal import Decimal
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QSizePolicy, QWidget)
+    QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QWidget)
 
 from .qt_dialogs import untouched
 
@@ -289,9 +289,7 @@ class Caption(QWidget):
         line = QHBoxLayout(self)
         line.setContentsMargins(8, 5, 8, 5)
         line.setSpacing(6)
-        self.mark, self.label, self.words = QLabel(), QLabel(textFormat=Qt.TextFormat.PlainText), ""
-        # 長い名前でも、右側の幅を広げない
-        self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.mark, self.label = QLabel(), QLabel()
         line.addWidget(self.mark)
         line.addWidget(self.label, 1)
 
@@ -300,22 +298,7 @@ class Caption(QWidget):
         self.mark.setVisible(icon is not None)
         if icon:
             self.mark.setPixmap(icon.pixmap(QSize(16, 16), self.devicePixelRatioF()))
-        self.words = text
-        self._fit()
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._fit()
-
-    def _fit(self):
-        """収まらない文は、終わりの「のプロパティ」を残して、途中を省く。全体は TIPS で示す。"""
-        self.label.ensurePolished()
-        room, metrics = self.label.contentsRect().width() - 4, self.label.fontMetrics()
-        shown, end = self.words, "のプロパティ"
-        if metrics.horizontalAdvance(shown) > room:
-            shown = metrics.elidedText(shown.removesuffix(end), Qt.TextElideMode.ElideRight, max(0, room - metrics.horizontalAdvance(end))) + end
-        self.label.setText(shown)
-        self.label.setToolTip(self.words if shown != self.words else "")
+        self.label.setText(text)
 
 
 def head(text):

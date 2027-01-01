@@ -307,21 +307,14 @@ def test_caption_tells_whose_settings(shop, id, text):
 
 
 def test_caption_of_parts(shop):
-    """部品を選ぶと、種類の印と、名前（なければ ID）を示す。"""
+    """部品を選ぶと、種類の印と名前を示す。"""
     page = shop.open("Title")
-    page.canvas.choose(["Start"])
-    QApplication.processEvents()
-    panel = page.element_panel
-    element = panel.element
-    assert panel.caption.words == f"ボタン　{element['name'] or 'Start'}のプロパティ" == panel.caption.label.text()
-    assert panel.caption.mark.pixmap().toImage() == part_icon("Button").pixmap(16, 16).toImage()
-    width = page.inspector.widget().width()
-    for name in ("決定のボタン", "とても長い名前" * 12, ""):
-        assert panel.set("名前を変える", name=name)
+    for id, kind, text in (("Start", "Button", "ボタン"), ("Logo", "Label", "ラベル")):
+        page.canvas.choose([id])
         QApplication.processEvents()
-        text = panel.caption.label.text()
-        assert panel.caption.words == f"ボタン　{name or 'Start'}のプロパティ" and text.endswith("のプロパティ")
-        assert ("…" in text) == (len(name) > 50) == bool(panel.caption.label.toolTip()) and page.inspector.widget().width() == width
+        caption = page.element_panel.caption
+        assert caption.isVisible() and caption.label.text() == f"{text}のプロパティ"
+        assert caption.mark.pixmap().toImage() == part_icon(kind).pixmap(16, 16).toImage()
     page.canvas.choose(["Start", "Setting"])
     assert page.many_panel.caption.label.text() == "2 個の部品のプロパティ" and not page.many_panel.caption.mark.isVisible()
 
