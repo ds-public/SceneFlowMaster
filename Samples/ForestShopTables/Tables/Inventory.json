@@ -1,0 +1,15 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "持ち物",
+	"memo": "持っている品と数",
+	"kind": "readWrite",
+	"columns": [
+		{ "name": "goods", "reference": { "table": "Goods", "column": "id", "display": "name" }, "displayName": "品" },
+		{ "name": "count", "type": "int", "range": [ 0, 99 ], "displayName": "個数" }
+	],
+	"primaryKey": { "columns": [ "goods" ] },
+	"rows": [
+		{ "goods": 3101, "count": 2 }
+	]
+}

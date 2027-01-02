@@ -23,7 +23,7 @@ EMPTY = WIDTH + 2 * INSIDE, 200
 EVENTS = dict(Click="押す", LongPress="長押し", Selected="選択", ValueChanged="値の変化", Submit="入力の決定", ItemFocused="項目へ移動",
               ItemSubmit="項目の決定", Focused="カーソル", Shown="表示の完了", Timer="時間", Input="入力", RuntimeEvent="通知", Cancel="キャンセル")
 MARKS = dict(OpenCommonDialog="汎用ダイアログ", ShowToast="トースト", GoBack="戻る", CloseLayout="閉じる", CloseDialog="閉じる", CloseAllDialogs="すべて閉じる", Quit="終了",
-             GoToState="ステート", CallState="ステート", ReturnState="前のステート")
+             GoToState="ステート", CallState="ステート", ReturnState="前のステート", MoveSelection="選んだものを動かす")
 
 
 @dataclass
@@ -66,9 +66,11 @@ def _follow(model, port, actions, ports):
             inner = [(_result(model, item["dialog"], name), item["results"].get(name, []), (*spot, "results", name)) for name in _results(model, item)]
         elif action == "OpenCommonDialog":
             inner = [(text, item["results"].get(name, []), (*spot, "results", name)) for name, text in common_results(item)]
+        elif action == "RuntimeCall":
+            inner = [(name, following, (*spot, "results", name)) for name, following in (item["results"] or {}).items()]
         for name, following, path in inner:
             ports.append(Port(name, port.depth + 1, start=port.start, element=port.element, event=port.event, path=path))
-            if action != "Branch" and not following:
+            if action in ("OpenDialog", "OpenCommonDialog") and not following:
                 ports[-1].marks.append("閉じるだけ")
             _follow(model, ports[-1], following, ports)
 

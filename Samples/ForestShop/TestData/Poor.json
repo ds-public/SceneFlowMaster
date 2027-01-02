@@ -1,0 +1,9 @@
+{
+	"type": "TestData",
+	"formatVersion": 1,
+	"name": "お金が少ない",
+	"memo": "所持金 100。最初の品だけを買え、買うと 50 になり、もう 1 つ買える",
+	"tables": { "Player": [ { "money": 100 } ] },
+	"selections": { "shop.category": 1, "shop.goods": 1101 },
+	"calls": { "BuyGoods": { "result": "Bought", "seconds": 0.3, "tables": { "Player": [ { "money": 50 } ] } } }
+}

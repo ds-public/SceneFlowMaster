@@ -425,7 +425,7 @@ def test_halt_at_branch(preview):
 
 
 def test_halt_after_buying(preview):
-    """品を買った後の分岐。「停止する」で、プレビューを閉じる。"""
+    """品を買った後の、結果の選択。「停止する」で、プレビューを閉じる。"""
     player = preview.start(SAMPLES / "ForestShop", "Shop", state="GoodsList")
     preview.driver.wait(1)
     preview.driver.perform(dict(do="Click", element="Goods", item=0))
@@ -433,7 +433,7 @@ def test_halt_after_buying(preview):
     assert player.screen.state == "ConfirmBuy" and preview.box is None
     preview.driver.perform(dict(do="Click", element="Yes"))
     preview.driver.wait(1)
-    assert "装備できる品を買えた" in preview.box.text()
+    assert "BuyGoods」の結果（Equippable、Bought、Full、Failed）" in preview.box.text()
     press_box(preview, "停止する")
     assert not preview.isVisible() and preview.box is None and preview.playback is None
 

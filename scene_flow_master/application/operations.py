@@ -6,7 +6,7 @@
 import copy
 
 from ..adapters import json_io
-from ..core import graph, scene_groups, state_graph
+from ..core import dataset, graph, scene_groups, state_graph
 from ..core.model import SCENE_KINDS, Document, elements, ordered
 from ..core.problem import Problem, Problems
 from . import arranging
@@ -121,6 +121,43 @@ def _delete_entry(edit, document, group, label, item, kinds):
     _entry(edit, table, item["id"], label)
     edit.refuse_used(edit.places(kinds, item["id"]), f"{label} {item['id']} ")
     del table[item["id"]]
+
+
+@operation
+def rename_selection(edit, item):
+    """選んだものの名前を変え、使っている部品と動作も直す。"""
+    document, old, new = edit.model.project, item["id"], item["to"]
+    table = document.data.get("selections", {})
+    _entry(edit, table, old, "選んだもの")
+    if new != old and new in table:
+        raise edit.problem("DUPLICATE_ID", f"選んだもの {new} がすでに存在します。", document, value=new)
+    places = edit.places({"selection"}, old)
+    edit.replace([(document, ("selections", Key(old))), *places], old, new)
+
+
+@operation
+def set_test_data(edit, item):
+    """確認用データを変える。なければ作る。"""
+    tests, id = edit.model.tests, item["id"]
+    if id not in tests:
+        edit.new_name(id, tests, "確認用データ")
+        tests[id] = Document("TestData", f"{FOLDERS['TestData']}/{id}.json", dict(type="TestData", formatVersion=1), id)
+    merge(tests[id].data, _values(edit, item["values"]))
+    edit.check(tests[id])
+
+
+def _test(edit, id):
+    return _entry(edit, edit.model.tests, id, "確認用データ")
+
+
+@operation
+def rename_test_data(edit, item):
+    _rename_document(edit, edit.model.tests, _test(edit, item["id"]), item["to"], {"test-data"}, "確認用データ")
+
+
+@operation
+def delete_test_data(edit, item):
+    _delete_document(edit, edit.model.tests, _test(edit, item["id"]), edit.places({"test-data"}, item["id"]), "確認用データ")
 
 
 @operation
@@ -850,11 +887,23 @@ def set_asset(edit, item):
 
 @operation
 def rename_asset(edit, item):
+    if found := _in_tables(edit, item["id"]):
+        where = f"確認用データ {found[6].id} の行" if found[6] else "TableMaster"
+        edit.confirm(f"素材 {item['id']} は、テーブル {found[4].name} でも使っています。テーブルの中の ID は変わらないため、{where}で直してください。", edit.model.assets, value=item["id"])
     _rename_entry(edit, edit.model.assets, "assets", "素材", item, {"asset"})
+
+
+def _in_tables(edit, id):
+    """素材を画像に使う、テーブルの行。なければ None。"""
+    return next((item for item in dataset.table_images(edit.filled()) if item[0] == id), None) if edit.model.tables else None
 
 
 @operation
 def delete_asset(edit, item):
+    if found := _in_tables(edit, item["id"]):
+        _, document, element, path, table, key, test = found
+        raise edit.problem("REFERENCE_IN_USE", f"素材 {item['id']} は、{f'確認用データ {test.id} の' if test else ''}テーブル {table.name} の {key} の行で使い、{document.id} {element['id']} が示しているため、削除できません。", document,
+                           element=element["id"], path=path, value=item["id"])
     _delete_entry(edit, edit.model.assets, "assets", "素材", item, {"asset"})
     edit.confirm(f"素材 {item['id']} を削除します。", edit.model.assets, value=item["id"])
 

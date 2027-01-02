@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabBar, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import VERSION
-from ..adapters import autosaves, handover, settings, sounds
+from ..adapters import autosaves, handover, settings, sounds, tables
 from ..application import library, queries, saving, viewing
 from ..application.session import Session
 from ..core.problem import Problem, Problems
@@ -34,12 +34,18 @@ from .scene_list import kind_icon
 from .scene_page import ScenePage
 from .style_page import StylePage
 from .tips import SWITCH, Tips, attach
+from .trial_page import TrialPage
 from .widgets import plain, scene_name, scene_tip
 from .work_lock import WorkLock
 
 UNSAVED = "画面に保存していない変更があるため、作業を始められません。利用者に、保存するよう伝えてください。"
 # 自動で退避する間隔（ミリ秒）
 AUTOSAVE = 60000
+
+
+def word_of(tables):
+    """テーブルの内容が変わったかを調べる印。読めないときは、その理由とする。"""
+    return tables.message if isinstance(tables, Problem) else tables
 
 
 class Window(QMainWindow):
@@ -355,6 +361,7 @@ class Window(QMainWindow):
 
     def changed(self):
         """編集した内容を、画面に反映する。"""
+        self.read_tables()
         self.flow.refresh()
         for page in self.pages():
             index = self.tabs.indexOf(page)
@@ -647,7 +654,16 @@ class Window(QMainWindow):
 
     # ---- 外の変更
 
+    def read_tables(self):
+        """テーブルを読み直す。内容が変わっていれば True。同じファイルは、読み直さない。"""
+        model = self.project.model
+        before, model.tables = model.tables, tables.read(self.project.root, model.project)
+        return word_of(before) != word_of(model.tables)
+
     def check_outside(self):
+        if self.session is not None and not self.work_lock.suspended and not self.busy() and self.read_tables():
+            self.inform("TableMaster のデータが変わりました。新しい内容を表示しています" if not isinstance(self.project.model.tables, Problem) else f"TableMaster のデータを読めません。\n{self.project.model.tables.message}")
+            self.changed()
         # 編集している間は、保存するときに確かめる
         if self.session is None or self.session.dirty or self.work_lock.suspended or self.busy():
             return
@@ -691,8 +707,8 @@ class Window(QMainWindow):
         return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), ScenePage)]
 
     def notices(self):
-        """開いている、トーストと汎用ダイアログのタブ。"""
-        return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), NoticePage)]
+        """開いている、トースト、汎用ダイアログ、確認用データのタブ。"""
+        return [page for index in range(self.tabs.count()) if isinstance(page := self.tabs.widget(index), (NoticePage, TrialPage))]
 
     def selected(self):
         """選んでいるシーン。シーンのタブを開いていれば、そのシーンとする。"""
@@ -729,6 +745,13 @@ class Window(QMainWindow):
     def open_common_dialog(self):
         """汎用ダイアログのタブを開く。"""
         return self._open_notice(CommonDialogPage, "どのシーンからも開けるダイアログの、見た目の編集")
+
+    def open_tests(self, id=None):
+        """確認用データのタブを開く。id があれば、それを選ぶ。"""
+        page = self._open_notice(TrialPage, "画面を確かめるための、テーブルの行や、処理の結果の編集")
+        if id:
+            page.select(id)
+        return page
 
     def _open_notice(self, kind, tip):
         self.settle_fields()
@@ -796,6 +819,8 @@ class Window(QMainWindow):
         elif file == "Styles.json":
             self.tabs.setCurrentWidget(self.styles)
             self.styles.select(*((None, id) if group == "tweenPresets" else (id,)))
+        elif file.startswith("TestData/"):
+            self.open_tests(file.removeprefix("TestData/").removesuffix(".json")).show_place(path)
         elif file == self.project.model.project.file:
             page = self.open_toast() if group == "toast" else self.open_common_dialog() if group == "commonDialog" else self.common
             self.tabs.setCurrentWidget(page)
@@ -806,7 +831,7 @@ class Window(QMainWindow):
         QTimer.singleShot(0, self, lambda: self.guard(run))
 
     def close_tab(self, index):
-        if isinstance(self.tabs.widget(index), (ScenePage, NoticePage)):
+        if isinstance(self.tabs.widget(index), (ScenePage, NoticePage, TrialPage)):
             self.drop_tab(index)
 
     def drop_tab(self, index):
@@ -825,7 +850,7 @@ class Window(QMainWindow):
     def playable(self):
         """再生に関わる内容の印。ノードの位置と注釈は含めない。"""
         project = self.project
-        return project.shared, *sorted(item for item in project.files.items() if item[0].startswith("Scenes/"))
+        return project.shared, word_of(project.model.tables), *sorted(item for item in project.files.items() if item[0].startswith(("Scenes/", "TestData/")))
 
     def offer_preview(self):
         """再生に関わる内容が変わったら、再生し直すかを尋ねる。"""

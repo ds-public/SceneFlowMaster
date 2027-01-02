@@ -767,57 +767,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -1091,57 +1168,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -1347,57 +1501,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -1608,57 +1839,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -1935,57 +2243,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -2272,57 +2657,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -2788,57 +3250,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -3269,62 +3808,422 @@
 					},
 					"default": []
 				},
-				"data": {
+				"bind": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"type": "string",
+						"maxLength": 400,
+						"minLength": 1
+					},
+					"default": {}
+				},
+				"selection": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1,
+					"x-ref": "selection",
+					"default": null
+				},
+				"itemEnabledWhen": {
 					"type": [
 						"object",
 						"null"
 					],
 					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
+						"all": {
 							"type": "array",
 							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+								"type": "object",
+								"properties": {
+									"left": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									},
+									"is": {
+										"type": "string",
+										"enum": [
+											"Equal",
+											"NotEqual",
+											"Less",
+											"LessOrEqual",
+											"Greater",
+											"GreaterOrEqual"
+										]
+									},
+									"right": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"left",
+									"is",
+									"right"
+								],
+								"additionalProperties": false
 							},
-							"default": []
+							"minItems": 1
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						"any": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"left": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									},
+									"is": {
+										"type": "string",
+										"enum": [
+											"Equal",
+											"NotEqual",
+											"Less",
+											"LessOrEqual",
+											"Greater",
+											"GreaterOrEqual"
+										]
+									},
+									"right": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"left",
+									"is",
+									"right"
+								],
+								"additionalProperties": false
+							},
+							"minItems": 1
 						}
 					},
-					"required": [
-						"key",
-						"valueType"
-					],
+					"required": [],
 					"additionalProperties": false,
+					"default": null
+				},
+				"data": {
+					"type": [
+						"object",
+						"null"
+					],
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"where": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"column": {
+														"type": "string",
+														"maxLength": 400,
+														"minLength": 1
+													},
+													"is": {
+														"type": "string",
+														"enum": [
+															"Equal",
+															"NotEqual",
+															"Less",
+															"LessOrEqual",
+															"Greater",
+															"GreaterOrEqual"
+														]
+													},
+													"value": {
+														"type": "object",
+														"properties": {
+															"const": {
+																"type": [
+																	"string",
+																	"number",
+																	"boolean"
+																]
+															},
+															"selection": {
+																"type": "string",
+																"maxLength": 100,
+																"minLength": 1,
+																"x-ref": "selection"
+															},
+															"table": {
+																"type": "string",
+																"maxLength": 200,
+																"minLength": 1
+															},
+															"column": {
+																"type": "string",
+																"maxLength": 400,
+																"minLength": 1
+															},
+															"state": {
+																"type": "string",
+																"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+																"x-id": true,
+																"x-ref": "scene"
+															}
+														},
+														"required": [],
+														"additionalProperties": false
+													},
+													"whenNone": {
+														"type": "string",
+														"enum": [
+															"Empty",
+															"All"
+														],
+														"default": "Empty"
+													}
+												},
+												"required": [
+													"column",
+													"is",
+													"value"
+												],
+												"additionalProperties": false
+											},
+											"default": []
+										},
+										"orderBy": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"column": {
+														"type": "string",
+														"maxLength": 400,
+														"minLength": 1
+													},
+													"descending": {
+														"type": "boolean",
+														"default": false
+													}
+												},
+												"required": [
+													"column"
+												],
+												"additionalProperties": false
+											},
+											"default": []
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								}
+							},
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
+						}
+					],
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -3602,57 +4501,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -4104,57 +5080,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -4548,57 +5601,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -4972,57 +6102,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -5232,57 +6439,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -5673,57 +6957,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -6098,57 +7459,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -6452,62 +7890,422 @@
 					},
 					"default": []
 				},
-				"data": {
+				"bind": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"type": "string",
+						"maxLength": 400,
+						"minLength": 1
+					},
+					"default": {}
+				},
+				"selection": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1,
+					"x-ref": "selection",
+					"default": null
+				},
+				"itemEnabledWhen": {
 					"type": [
 						"object",
 						"null"
 					],
 					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
+						"all": {
 							"type": "array",
 							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+								"type": "object",
+								"properties": {
+									"left": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									},
+									"is": {
+										"type": "string",
+										"enum": [
+											"Equal",
+											"NotEqual",
+											"Less",
+											"LessOrEqual",
+											"Greater",
+											"GreaterOrEqual"
+										]
+									},
+									"right": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"left",
+									"is",
+									"right"
+								],
+								"additionalProperties": false
 							},
-							"default": []
+							"minItems": 1
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						"any": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"left": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									},
+									"is": {
+										"type": "string",
+										"enum": [
+											"Equal",
+											"NotEqual",
+											"Less",
+											"LessOrEqual",
+											"Greater",
+											"GreaterOrEqual"
+										]
+									},
+									"right": {
+										"type": "object",
+										"properties": {
+											"const": {
+												"type": [
+													"string",
+													"number",
+													"boolean"
+												]
+											},
+											"selection": {
+												"type": "string",
+												"maxLength": 100,
+												"minLength": 1,
+												"x-ref": "selection"
+											},
+											"table": {
+												"type": "string",
+												"maxLength": 200,
+												"minLength": 1
+											},
+											"column": {
+												"type": "string",
+												"maxLength": 400,
+												"minLength": 1
+											},
+											"state": {
+												"type": "string",
+												"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+												"x-id": true,
+												"x-ref": "scene"
+											}
+										},
+										"required": [],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"left",
+									"is",
+									"right"
+								],
+								"additionalProperties": false
+							},
+							"minItems": 1
 						}
 					},
-					"required": [
-						"key",
-						"valueType"
-					],
+					"required": [],
 					"additionalProperties": false,
+					"default": null
+				},
+				"data": {
+					"type": [
+						"object",
+						"null"
+					],
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"where": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"column": {
+														"type": "string",
+														"maxLength": 400,
+														"minLength": 1
+													},
+													"is": {
+														"type": "string",
+														"enum": [
+															"Equal",
+															"NotEqual",
+															"Less",
+															"LessOrEqual",
+															"Greater",
+															"GreaterOrEqual"
+														]
+													},
+													"value": {
+														"type": "object",
+														"properties": {
+															"const": {
+																"type": [
+																	"string",
+																	"number",
+																	"boolean"
+																]
+															},
+															"selection": {
+																"type": "string",
+																"maxLength": 100,
+																"minLength": 1,
+																"x-ref": "selection"
+															},
+															"table": {
+																"type": "string",
+																"maxLength": 200,
+																"minLength": 1
+															},
+															"column": {
+																"type": "string",
+																"maxLength": 400,
+																"minLength": 1
+															},
+															"state": {
+																"type": "string",
+																"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+																"x-id": true,
+																"x-ref": "scene"
+															}
+														},
+														"required": [],
+														"additionalProperties": false
+													},
+													"whenNone": {
+														"type": "string",
+														"enum": [
+															"Empty",
+															"All"
+														],
+														"default": "Empty"
+													}
+												},
+												"required": [
+													"column",
+													"is",
+													"value"
+												],
+												"additionalProperties": false
+											},
+											"default": []
+										},
+										"orderBy": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"column": {
+														"type": "string",
+														"maxLength": 400,
+														"minLength": 1
+													},
+													"descending": {
+														"type": "boolean",
+														"default": false
+													}
+												},
+												"required": [
+													"column"
+												],
+												"additionalProperties": false
+											},
+											"default": []
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								}
+							},
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
+						}
+					],
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -6886,57 +8684,134 @@
 						"object",
 						"null"
 					],
-					"properties": {
-						"key": {
-							"type": "string",
-							"maxLength": 100,
-							"minLength": 1
-						},
-						"valueType": {
-							"type": "string",
-							"enum": [
-								"Text",
-								"Integer",
-								"Number",
-								"Boolean",
-								"Image",
-								"List"
-							]
-						},
-						"sample": {
-							"type": [
-								"string",
-								"number",
-								"boolean",
-								"null"
-							],
-							"default": null
-						},
-						"format": {
-							"type": "string",
-							"maxLength": 200,
-							"default": "{value}"
-						},
-						"indexKeys": {
-							"type": "array",
-							"items": {
-								"type": "string",
-								"maxLength": 100,
-								"minLength": 1
+					"oneOf": [
+						{
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "object",
+									"properties": {
+										"table": {
+											"type": "string",
+											"maxLength": 200,
+											"minLength": 1
+										},
+										"key": {
+											"type": "object",
+											"properties": {
+												"const": {
+													"type": [
+														"string",
+														"number",
+														"boolean"
+													]
+												},
+												"selection": {
+													"type": "string",
+													"maxLength": 100,
+													"minLength": 1,
+													"x-ref": "selection"
+												},
+												"table": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"column": {
+													"type": "string",
+													"maxLength": 400,
+													"minLength": 1
+												},
+												"state": {
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+													"x-id": true,
+													"x-ref": "scene"
+												}
+											},
+											"required": [],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"table"
+									],
+									"additionalProperties": false
+								},
+								"value": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 1000
+								}
 							},
-							"default": []
+							"required": [
+								"from"
+							],
+							"additionalProperties": false
 						},
-						"memo": {
-							"type": "string",
-							"maxLength": 4000,
-							"default": ""
+						{
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string",
+									"maxLength": 100,
+									"minLength": 1
+								},
+								"valueType": {
+									"type": "string",
+									"enum": [
+										"Text",
+										"Integer",
+										"Number",
+										"Boolean",
+										"Image",
+										"List"
+									]
+								},
+								"sample": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null"
+									],
+									"default": null
+								},
+								"format": {
+									"type": "string",
+									"maxLength": 200,
+									"default": "{value}"
+								},
+								"indexKeys": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"default": []
+								},
+								"memo": {
+									"type": "string",
+									"maxLength": 4000,
+									"default": ""
+								}
+							},
+							"required": [
+								"key",
+								"valueType"
+							],
+							"additionalProperties": false
+						},
+						{
+							"type": "null"
 						}
-					},
-					"required": [
-						"key",
-						"valueType"
 					],
-					"additionalProperties": false,
+					"x-present": "from",
 					"default": null
 				},
 				"tweens": {
@@ -8173,6 +10048,51 @@
 					"maxLength": 100,
 					"minLength": 1
 				},
+				"arguments": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"type": "object",
+						"properties": {
+							"const": {
+								"type": [
+									"string",
+									"number",
+									"boolean"
+								]
+							},
+							"selection": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1,
+								"x-ref": "selection"
+							},
+							"table": {
+								"type": "string",
+								"maxLength": 200,
+								"minLength": 1
+							},
+							"column": {
+								"type": "string",
+								"maxLength": 400,
+								"minLength": 1
+							},
+							"state": {
+								"type": "string",
+								"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+								"x-id": true,
+								"x-ref": "scene"
+							}
+						},
+						"required": [],
+						"additionalProperties": false
+					},
+					"default": {}
+				},
 				"memo": {
 					"type": "string",
 					"maxLength": 4000,
@@ -8181,11 +10101,54 @@
 				"wait": {
 					"type": "boolean",
 					"default": true
+				},
+				"results": {
+					"type": [
+						"object",
+						"null"
+					],
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true
+					},
+					"additionalProperties": {
+						"$ref": "#/$defs/Actions"
+					},
+					"default": null
 				}
 			},
 			"required": [
 				"action",
 				"name"
+			],
+			"additionalProperties": false
+		},
+		"Action_MoveSelection": {
+			"type": "object",
+			"properties": {
+				"action": {
+					"type": "string",
+					"const": "MoveSelection"
+				},
+				"selection": {
+					"type": "string",
+					"maxLength": 100,
+					"minLength": 1,
+					"x-ref": "selection"
+				},
+				"by": {
+					"type": "integer",
+					"default": 1
+				},
+				"loop": {
+					"type": "boolean",
+					"default": true
+				}
+			},
+			"required": [
+				"action",
+				"selection"
 			],
 			"additionalProperties": false
 		},
@@ -8312,6 +10275,9 @@
 						"$ref": "#/$defs/Action_RuntimeCall"
 					},
 					{
+						"$ref": "#/$defs/Action_MoveSelection"
+					},
+					{
 						"$ref": "#/$defs/Action_GoToState"
 					},
 					{
@@ -8338,6 +10304,7 @@
 					"PlaySe",
 					"Branch",
 					"RuntimeCall",
+					"MoveSelection",
 					"GoToState",
 					"CallState",
 					"ReturnState",

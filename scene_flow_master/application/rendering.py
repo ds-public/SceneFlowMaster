@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from ..adapters import images
 from ..adapters.files import replace
-from ..core import assembling, guiding, icons, layout, showing, states, tweening
+from ..core import assembling, dataset, guiding, icons, layout, showing, states, tweening
 from ..core.problem import Problem
 from ..core.stage import Stage
 from ..core.text import Face
@@ -132,6 +132,7 @@ class Scenery:
         documents["Layout"].sort(key=lambda document: document.data["order"])
         self.documents = [document for group in documents.values() for document in group]
         self.target, self.live = target, {document.id: {} for document in self.documents}
+        self.source = dataset.still(self.model, self.documents, strict=True)
 
     def _scene(self, id, kind=None, raw=False):
         document = self.model.scenes.get(id)
@@ -144,7 +145,7 @@ class Scenery:
         return self.shapes[id]
 
     def stage(self, document):
-        return Stage(self.model, document, self.area, self.live[document.id], device=self.device)
+        return Stage(self.model, document, self.area, self.live[document.id], device=self.device, source=self.source)
 
     def find(self, name):
         """部品の指定から、シーンと部品の名前を求める。描く対象、手前のシーンの順に探す。

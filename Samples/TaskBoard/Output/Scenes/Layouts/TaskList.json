@@ -97,7 +97,14 @@
 							"dialog": "EditTask",
 							"results": {
 								"Save": [
-									{ "action": "RuntimeCall", "name": "SaveTask", "memo": "入力した内容で、新しい作業を作る", "wait": true },
+									{
+										"action": "RuntimeCall",
+										"name": "SaveTask",
+										"arguments": {},
+										"memo": "入力した内容で、新しい作業を作る",
+										"wait": true,
+										"results": null
+									},
 									{ "action": "ShowToast", "text": "作業を保存しました", "key": null, "slot": 0, "duration": null }
 								],
 								"Delete": [
@@ -106,7 +113,14 @@
 										"dialog": "ConfirmDelete",
 										"results": {
 											"Delete": [
-												{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する", "wait": true },
+												{
+													"action": "RuntimeCall",
+													"name": "DeleteTask",
+													"arguments": {},
+													"memo": "選んだ作業を削除する",
+													"wait": true,
+													"results": null
+												},
 												{ "action": "ShowToast", "text": "作業を削除しました", "key": null, "slot": 0, "duration": null }
 											]
 										}
@@ -183,6 +197,9 @@
 						{ "values": { "name": "説明書の下書き", "limit": "1/20" }, "state": "Normal" },
 						{ "values": { "name": "要件をまとめる", "limit": "12/20" }, "state": "Disabled" }
 					],
+					"bind": {},
+					"selection": null,
+					"itemEnabledWhen": null,
 					"data": { "key": "tasks", "valueType": "List", "sample": null, "format": "{value}", "indexKeys": [], "memo": "" },
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [
@@ -196,7 +213,14 @@
 									"dialog": "EditTask",
 									"results": {
 										"Save": [
-											{ "action": "RuntimeCall", "name": "SaveTask", "memo": "選んだ作業に、入力した内容を反映する", "wait": true },
+											{
+												"action": "RuntimeCall",
+												"name": "SaveTask",
+												"arguments": {},
+												"memo": "選んだ作業に、入力した内容を反映する",
+												"wait": true,
+												"results": null
+											},
 											{ "action": "ShowToast", "text": "作業を保存しました", "key": null, "slot": 0, "duration": null }
 										],
 										"Delete": [
@@ -205,7 +229,14 @@
 												"dialog": "ConfirmDelete",
 												"results": {
 													"Delete": [
-														{ "action": "RuntimeCall", "name": "DeleteTask", "memo": "選んだ作業を削除する", "wait": true },
+														{
+															"action": "RuntimeCall",
+															"name": "DeleteTask",
+															"arguments": {},
+															"memo": "選んだ作業を削除する",
+															"wait": true,
+															"results": null
+														},
 														{ "action": "ShowToast", "text": "作業を削除しました", "key": null, "slot": 0, "duration": null }
 													]
 												}

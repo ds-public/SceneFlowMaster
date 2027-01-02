@@ -42,26 +42,26 @@
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
 | 4.4 | `test_operations.py::test_prefabs`、`test_player.py::test_prefab_events` | |
-| 4.5 | `test_tab_view.py::test_index_is_kept`、`test_tab_view.py::test_unknown_index_and_guide`、`test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
+| 4.5 | `test_data_pages.py`、`test_sample_shop.py`、`test_dataset.py`、`test_dataset_gui.py`、`test_tables.py`、`test_shop_tables.py`、`test_tab_view.py::test_index_is_kept`、`test_tab_view.py::test_unknown_index_and_guide`、`test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
 | 4.6 | `test_golden.py::test_gallery`、`test_drawing.py::test_nine_slice_keeps_corners`、`test_drawing.py::test_wrap_keeps_words_and_brackets` | M4 の開始前に、見本の画像を承認 |
 | 5.1 | `test_player.py::test_every_mode_switch`、`test_player.py::test_stick_pointer`、`test_player.py::test_stick_drags_and_scrolls`、`test_preview.py::test_modes_hide_the_mouse_cursor`、`test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |
 | 5.2 | `test_player.py::test_cancel_button`、`test_player.py::test_cancel_button_that_cannot_be_used`、`test_preview.py::test_right_button_is_cancel` | |
 | 5.3 | `test_player.py::test_hover_then_direction_then_move`、`test_player.py::test_hover_focus_shows_cursor_only_on_parts` | |
-| 5.4 | `test_player.py::test_auto_prefers_straight_line`、`test_player.py::test_wrap_and_explicit_navigation`、`test_player.py::test_initial_and_remember`、`test_player.py::test_list_edge` | |
+| 5.4 | `test_player.py::test_auto_prefers_straight_line`、`test_player.py::test_wrap_and_explicit_navigation`、`test_player.py::test_initial_and_remember`、`test_player.py::test_list_edge`、`test_dataset.py::test_shared_between_scenes` | |
 | 5.5 | `test_desk.py::test_inputs`、`test_preview.py::test_keys_repeat_and_are_released`、`test_preview.py::test_gamepad_names`、`test_input_guides.py::test_button_input`、`test_input_guides.py::test_switch_swaps_submit_and_cancel` | |
 | 5.6 | `test_input_guides.py` | ゲームパッドの実機では未確認 |
 | 6.1 | `test_player.py::test_input_trigger`、`test_player.py::test_runtime_event`、`test_player.py::test_timer_stops_behind_dialog` | |
-| 6.2 | `test_player.py::test_result_runs_following_actions`、`test_player.py::test_branch_and_call_wait_for_human`、`test_player.py::test_close_all_and_leaving_drop_following_actions`、`test_player.py::test_quit` | |
+| 6.2 | `test_player.py::test_result_runs_following_actions`、`test_player.py::test_branch_and_call_wait_for_human`、`test_player.py::test_close_all_and_leaving_drop_following_actions`、`test_player.py::test_quit`、`test_dataset.py::test_wearer_moves_around`、`test_test_data.py::test_every_result`、`test_test_data.py::test_failed_dialog_ends_the_sequence`、`test_test_data.py::test_failed_can_be_handled`、`test_test_data.py::test_arguments_do_not_change` | |
 | 6.3 | `test_player.py::test_history`、`test_player.py::test_go_back_restores_layouts_and_position` | |
 | 7.1 | `test_player.py::test_switch_at_each_moment`、`test_player.py::test_action_fade_overrides_project` | |
-| 7.2 | `test_player.py::test_easing_matches_table`、`test_player.py::test_tween_values` | |
+| 7.2 | `test_player.py::test_easing_matches_table`、`test_player.py::test_tween_values`、`test_dataset.py::test_leaving_parts_keep_their_words` | |
 | 7.3 | `test_player.py::test_bgm`、`test_player.py::test_submit_sound_gives_way_to_play_se`、`test_preview_audio.py` | 音の聞こえ方は未確認 |
 | 8 | `test_importing.py`、`test_drawing.py::test_supported_characters` | M1 の開始前に、付属のフォントを選択 |
-| 9 | `test_preview.py`、`test_player.py::test_start_from_layout_and_dialog` | 到達点 B、C |
+| 9 | `test_test_data.py`、`test_data_pages.py::test_trials_in_the_preview`、`test_data_pages.py::test_exported_again`、`test_dataset_gui.py::test_result_is_chosen_in_the_preview`、`test_preview.py`、`test_player.py::test_start_from_layout_and_dialog` | 到達点 B、C |
 | 10 | `test_operations.py::test_locked_scene`、`test_operations.py::test_locked_elements`、`test_saving.py::test_work_with_screen`、`test_window.py::test_forced_release` | |
 | 11 | `test_saving.py::test_kill_at_every_file_change`、`test_saving.py::test_history`、`test_session.py::test_autosave_and_restore` | |
-| 12 | `test_project.py::test_errors`、`test_project.py::test_warnings`、`test_project.py::test_warnings_can_be_suppressed`、`test_format.py::test_broken_documents` | |
-| 13 | `test_deploy.py`、`test_acceptance.py` | |
+| 12 | `test_dataset.py::test_errors`、`test_dataset.py::test_warnings`、`test_dataset.py::test_every_row_is_measured`、`test_test_data.py::test_signatures`、`test_test_data.py::test_wrong_test_data`、`test_test_data.py::test_empty_list_is_asked_for`、`test_test_data.py::test_unused_parts_of_test_data`、`test_project.py::test_errors`、`test_project.py::test_warnings`、`test_project.py::test_warnings_can_be_suppressed`、`test_format.py::test_broken_documents` | |
+| 13 | `test_deploy.py`、`test_test_data.py::test_deploy`、`test_acceptance.py` | |
 | 14 | 初版で扱わないため、試験はない | |
 
 ほかの仕様書は、次の試験で確かめる。

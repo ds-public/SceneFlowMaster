@@ -56,6 +56,11 @@ def reads(run):
     return wrapped
 
 
+def tested(run):
+    """確認用データを選べる、読むだけのコマンド。"""
+    return reads(lambda project, args, warnings: run(queries.using(project, args.test_data), args, warnings))
+
+
 def choices(args):
     """変更するコマンドに共通の指定。"""
     return dict(dry_run=args.dry_run, confirm=args.confirm, strict=args.strict, expected=args.expect_revision)
@@ -224,6 +229,7 @@ PROJECT = argument("--project", "プロジェクトのフォルダ", metavar="PA
 KIND = argument("kind", "種別", choices=list(queries.KINDS), metavar="種別")
 ID = argument("id", "ID", metavar="ID")
 SIZE = argument("--size", "仮想画面の広さ。解像度可変だけで変えられる", type=size, metavar="WxH")
+TEST = argument("--test-data", "使う確認用データ。省くと、管理ファイルの testData", metavar="ID")
 OUTPUT = argument("--output", "出力する PNG。既存のファイルは置き換える", required=True, metavar="FILE")
 ZOOM = argument("--zoom", "1〜4 の倍率", type=int, choices=[1, 2, 3, 4], default=1, metavar="N")
 TOKEN = argument("--id", "autosaves で示される ID", required=True, metavar="ID")
@@ -264,15 +270,23 @@ COMMANDS = {
                     (PROJECT, argument("--from", "このシーンからの遷移だけを示す", dest="start", metavar="シーン"),
                      argument("--states", "このシーンの、ステートと遷移だけを示す", metavar="シーン"))),
     "refs": Command("参照元を示す", reads(lambda project, args, warnings: queries.refs(project, args.kind, args.id)), "種別 ID",
-                    (PROJECT, KIND, ID)),
+                    (PROJECT, argument("kind", "種別。選んだものは selection", choices=[*queries.KINDS, "selection"], metavar="種別"), ID)),
+    "tables": Command("TableMaster から読み込んだテーブルと、列の一覧を示す", reads(lambda project, args, warnings: queries.table_list(project)), "", (PROJECT,)),
+    "rows": Command("テーブルから読む一覧の、絞り込みと並べ替えを終えた行を示す",
+                    tested(lambda project, args, warnings: queries.rows(project, args.scene, args.element, args.size, args.screen, args.scene_state, args.caller)),
+                    "シーン --element 部品 [--screen ID] [--scene-state ステート] [--test-data ID]",
+                    (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), argument("--element", "ListView か TabView の ID", required=True, metavar="部品"), SIZE, TEST,
+                     argument("--screen", "レイアウトなどの背後に表示するスクリーン", metavar="ID"),
+                     argument("--scene-state", "シーンのステート。省くと、最初のステート", metavar="ステート"),
+                     argument("--caller", "遷移元の表示を残すステートの、遷移元", metavar="ステート"))),
     "validate": Command("検証の結果を示す", reads(validate), "[シーン]",
                         (PROJECT, argument("scene", "このシーンの問題だけを示す", nargs="?", metavar="シーン"))),
     "rects": Command("部品ごとの、画面の上での位置と大きさを示す",
                      reads(lambda project, args, warnings: queries.rects(project, args.scene, args.size, args.scene_state)), "シーン [--size WxH] [--scene-state ステート]",
                      (PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
                       argument("--scene-state", "このステートで示す部品だけを示す。省くと、すべての部品", metavar="ステート"))),
-    "render": Command("シーンの PNG を作る", reads(render), "シーン --output FILE", (
-        PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE,
+    "render": Command("シーンの PNG を作る", tested(render), "シーン --output FILE", (
+        PROJECT, argument("scene", "シーンの ID", metavar="シーン"), SIZE, TEST,
         OUTPUT, ZOOM,
         argument("--layouts", "重ねるレイアウト。省くと、最初から表示するもの", type=names, metavar="ID,..."),
         argument("--dialogs", "重ねるダイアログ", type=names, metavar="ID,..."),
@@ -298,9 +312,9 @@ COMMANDS = {
         PROJECT, OUTPUT, argument("--states", "このシーンの、ステートの遷移図にする", metavar="シーン"))),
     "deploy": Command("指示書を Output/ に出力する", deploy, "[--verify]", (
         *CHANGE, argument("--verify", "指示書だけから描いた画像を、制作データから描いた画像と比べる", action="store_true"))),
-    "simulate": Command("手順のとおりにプレビューを進める", reads(simulate), "--input FILE [--output-dir DIR]", (
+    "simulate": Command("手順のとおりにプレビューを進める", tested(simulate), "--input FILE [--output-dir DIR] [--test-data ID]", (
         PROJECT, argument("--input", "手順の JSON。- は標準入力", required=True, metavar="FILE"),
-        argument("--output-dir", "Capture の PNG を出力するフォルダ", metavar="DIR"))),
+        argument("--output-dir", "Capture の PNG を出力するフォルダ", metavar="DIR"), TEST)),
     "import": Command("素材を取り込む", import_files, "FILE... --kind 種別", (
         *CHANGE, argument("files", "取り込むファイル", nargs="+", metavar="FILE"),
         argument("--kind", "image、bgm、se、font", required=True, choices=list(importing.KINDS), metavar="種別"),

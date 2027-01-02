@@ -7,7 +7,7 @@ from PIL import ImageChops
 from ..adapters import json_io, runtime
 from ..adapters.files import digest
 from ..adapters.locking import access
-from ..core import guiding, progress, states, tweening
+from ..core import dataset, guiding, progress, states, tweening
 from ..core.forms import encode
 from ..core.problem import Problem, Problems
 from ..core.references import references
@@ -20,7 +20,7 @@ PREFIX = runtime.FOLDER + "/"
 def used(model):
     """シーンと共通設定から参照される、プレハブ、スタイル、素材の ID。"""
     found = dict(prefab=set(), style=set(), asset=set())
-    waiting = [model.project, *model.scenes.values()]
+    waiting = [model.project, *model.scenes.values(), *([model.test] if model.test else [])]
     while waiting:
         document = waiting.pop()
         for item in references(model, document):
@@ -34,12 +34,14 @@ def used(model):
                     waiting.append(model.prefabs[item.name])
                 elif kind == "style" and model.styles not in waiting:
                     waiting.append(model.styles)
+    found["asset"] |= {name for name, document, *_, test in dataset.table_images(model)
+                       if (document.kind != "Prefab" or document.id in found["prefab"]) and test in (None, model.test)}
     return found
 
 
 def _runtime(document, **replaced):
     """制作用の項目を除いた、指示書の文書。"""
-    left_out = {"locked", "suppressedWarnings", "tweenPresets"}
+    left_out = {"locked", "suppressedWarnings", "tweenPresets", "tables", "testData"}
     data = {key: value for key, value in (document.data | replaced).items() if key not in left_out}
     data["type"] = runtime.kind_of(document.kind)
 
@@ -84,6 +86,7 @@ def build(project):
             if guiding.PREFIX + name in model.assets.data["assets"]:
                 chosen["asset"].add(guiding.PREFIX + name)
     assets = {name: item for name, item in sorted(model.assets.data["assets"].items()) if name in chosen["asset"]}
+    files |= {runtime.TABLES + name: raw for name, raw in getattr(model.tables, "files", {}).items()}
     files["Styles.json"] = _runtime(model.styles, styles=styles)
     files["Assets.json"] = _runtime(model.assets, assets=assets)
     for item in assets.values():
@@ -153,6 +156,8 @@ def deploy(root, warnings, verify=False, dry_run=False, confirm=False, strict=Fa
         warnings += found
         files = build(project)
         output = runtime.Output(files)
+        # 画像は、既定の確認用データで描く。確認用データは指示書に含めないため、ここだけで渡す
+        output.model.tests, output.model.using = project.model.tests, project.model.project.data["testData"]
         if output.flow != json_io.parse(encode(queries.flow(output))):
             raise Problem("INTERNAL_ERROR", "指示書の遷移の一覧が、シーンの内容と一致しません。")
         compared = compare(project, output) if verify else None
@@ -171,7 +176,7 @@ def deploy(root, warnings, verify=False, dry_run=False, confirm=False, strict=Fa
         check_strict(strict, warnings)
         changes = {file: data for file, data in files.items() if hashes[file] != current.get(file)}
         removed = current.keys() - files.keys()
-        record = dict(source=project.revision, output=runtime.VERSION, files=hashes)
+        record = dict(source=project.source, output=runtime.VERSION, files=hashes)
         changed = bool(changes or removed)
         if (changed or record != known) and not dry_run:
             before = project.files | {PREFIX + file: value for file, value in current.items()}

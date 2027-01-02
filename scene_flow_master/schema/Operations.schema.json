@@ -19,6 +19,18 @@
 						"$ref": "#/$defs/Op_SetProject"
 					},
 					{
+						"$ref": "#/$defs/Op_RenameSelection"
+					},
+					{
+						"$ref": "#/$defs/Op_SetTestData"
+					},
+					{
+						"$ref": "#/$defs/Op_RenameTestData"
+					},
+					{
+						"$ref": "#/$defs/Op_DeleteTestData"
+					},
+					{
 						"$ref": "#/$defs/Op_SetInput"
 					},
 					{
@@ -208,6 +220,10 @@
 				"x-discriminator": "op",
 				"x-names": [
 					"SetProject",
+					"RenameSelection",
+					"SetTestData",
+					"RenameTestData",
+					"DeleteTestData",
 					"SetInput",
 					"RenameInput",
 					"DeleteInput",
@@ -295,6 +311,98 @@
 			"required": [
 				"op",
 				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameSelection": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameSelection"
+				},
+				"id": {
+					"type": "string",
+					"maxLength": 100,
+					"minLength": 1
+				},
+				"to": {
+					"type": "string",
+					"maxLength": 100,
+					"minLength": 1
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetTestData": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetTestData"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"values": {
+					"type": "object"
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"values"
+			],
+			"additionalProperties": false
+		},
+		"Op_RenameTestData": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "RenameTestData"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id",
+				"to"
+			],
+			"additionalProperties": false
+		},
+		"Op_DeleteTestData": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "DeleteTestData"
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				}
+			},
+			"required": [
+				"op",
+				"id"
 			],
 			"additionalProperties": false
 		},

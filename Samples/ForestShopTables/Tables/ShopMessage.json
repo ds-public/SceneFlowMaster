@@ -1,0 +1,15 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "店の人の言葉",
+	"memo": "お店の画面の、ステートごとの言葉",
+	"columns": [
+		{ "name": "state", "type": "string", "displayName": "ステート", "description": "ForestShop の Shop の、ステートの ID" },
+		{ "name": "text", "type": "string", "displayName": "言葉" }
+	],
+	"primaryKey": { "columns": [ "state" ] },
+	"rows": [
+		{ "state": "Top", "text": "いらっしゃい！ 何にする？" },
+		{ "state": "Category", "text": "どんな品を お探しかな？" }
+	]
+}

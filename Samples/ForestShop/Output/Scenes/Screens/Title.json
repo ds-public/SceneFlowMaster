@@ -206,7 +206,14 @@
 											"name": "セーブデータあり",
 											"memo": "保存したデータが 1 つ以上ある",
 											"actions": [
-												{ "action": "RuntimeCall", "name": "LoadGame", "memo": "最後に保存したデータを読み込む", "wait": true },
+												{
+													"action": "RuntimeCall",
+													"name": "LoadGame",
+													"arguments": {},
+													"memo": "最後に保存したデータを読み込む",
+													"wait": true,
+													"results": null
+												},
 												{ "action": "GoToScreen", "screen": "Shop", "history": "Clear" }
 											]
 										},

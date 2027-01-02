@@ -60,6 +60,8 @@
 						<tr><td><code>render</code>、<code>render-flow</code></td><td>シーンと遷移図の画像を作る</td></tr>
 						<tr><td><code>simulate</code></td><td>操作の手順を進めて、着く画面とステートを確かめる</td></tr>
 						<tr><td><code>flow --states</code>、<code>render-flow --states</code></td><td>シーンの中のステートと、その遷移を調べる</td></tr>
+						<tr><td><code>tables</code></td><td>プロジェクトの設定 <code>tables</code> で指定した、TableMaster の出力のテーブルと列を調べる</td></tr>
+						<tr><td><code>rows</code></td><td>テーブルから読む一覧に並ぶ行と、選べるかを調べる</td></tr>
 						<tr><td><code>history</code>、<code>undo</code>、<code>redo</code></td><td>保存の履歴</td></tr>
 						<tr><td><code>deploy</code></td><td>指示書を出力する</td></tr>
 					</tbody>
@@ -67,6 +69,24 @@
 			</div>
 			<pre><code>.\sfm.bat validate --project Samples\ForestShop</code></pre>
 			<p>すべてのコマンドは <code>.\sfm.bat help</code> で示します。詳しくは <a href="../documents/04-CliSpecification.md">CLI 仕様</a>と、<a href="../documents/08-AiGuide.md">AI 向けの制作手順</a>にあります。</p>
+			<h2 id="tables">テーブルのデータを示す</h2>
+			<p>TableMaster のテーブルを、リストビュー、タブビュー、文、画像などに示せます。<a href="scene.html#table">画面での設定</a>と同じことを、CLI でもできます。</p>
+			<ul>
+				<li>「選んだもの」に名前を付けると、一覧で選んだ行に合わせて、ほかの一覧、説明、確認の文が替わります。</li>
+				<li>絞り込み、並べ替え、お金が足りない品を選べなくするような条件も指定できます。</li>
+				<li>プレビューの右の「選んだもの」で、今のキーと、その行の名前を確かめられます。</li>
+				<li>購入などのランタイムの処理には、選んだ品などの値を渡せます。処理の結果ごとに、続きの動作を変えられます。プレビューでは、右の「分岐の選択」で結果を選びます。</li>
+				<li>処理に失敗したときは、決めた文のダイアログで知らせます。</li>
+			</ul>
+			<p>見本の「森のお店」のお店が、その例です。データは、隣の <code>Samples/ForestShopTables</code> にあります。</p>
+			<h3>確認用データ</h3>
+			<p>お金が少ないとき、品が 1 つもないとき、名前が長いときなど、確かめたい状況を、操作 <code>SetTestData</code> か、<a href="preview.html#trial">確認用データの画面</a>で作れます。テーブルの行、処理の結果、掛かる秒数を決められ、TableMaster のデータは変わりません。「森のお店」には、ふつう、お金が少ない、品がない、長い文と多い品の 4 つがあります。</p>
+			<ul>
+				<li>編集画面とプレビューは、プロジェクトの設定 <code>testData</code> で選んだものを使います。</li>
+				<li><code>render</code>、<code>simulate</code>、<code>rows</code> では、<code>--test-data</code> で一時的に切り替えられます。</li>
+				<li>指示書には含めません。代わりに、TableMaster の出力を <code>Output/Tables/</code> に複製します。</li>
+			</ul>
+			<p>書き方は<a href="../documents/03-DataFormat.md">データ形式</a>の第 13 章にあります。</p>
 		</main>
 	</div>
 </body>

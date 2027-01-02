@@ -10,8 +10,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHeaderView, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from ..application import composing, flowing, stating
+from ..application import composing, flowing, stating, tabling
 from ..core import focusing, graph, guiding
+from ..core.dataset import LISTS, tabled
 from ..core.looks import look
 from ..core.model import elements, index_keys
 from .anchor_picker import AnchorPicker
@@ -21,13 +22,14 @@ from .part_icons import part_icon
 from .scene_tree import part_words
 from .scene_names import FIELDS, LOOKS, PARTS, SIDES, STATES, TEXT, VALUES
 from .schema_fields import choices, field, number, put
+from .table_panel import TablePanel
 from .tips import attach
 from .widgets import plain, scene_name
 
 ROLE = Qt.ItemDataRole.UserRole
 # ほかの分類で扱う項目
 COMMON = {"id", "type", "name", "memo", "locked", "visible", "enabled", "opacity", "rect", "style", "styleOverrides", "data", "tweens", "interactions",
-          "navigation", "focusable", "children", "text", "options", "overrides", "sampleItems"}
+          "navigation", "focusable", "children", "text", "options", "overrides", "sampleItems", "bind", "selection", "itemEnabledWhen"}
 NUMBERS = {"min", "max", "value", "step"}
 
 
@@ -136,7 +138,7 @@ def worded(value):
     return "" if value is None else ("オン" if value else "オフ") if isinstance(value, bool) else str(value)
 
 
-class ElementPanel(QWidget):
+class ElementPanel(TablePanel, QWidget):
     """desk は、編集を受け付けるシーン編集の画面。"""
 
     def __init__(self, desk):
@@ -185,11 +187,11 @@ class ElementPanel(QWidget):
         self.stretch = tuple(composing.stretched(element["rect"], axis) for axis in (0, 1))
         data = element["data"]
         published = self.prefab_of(element)
-        key = (self.document.kind, self.document.id, id, self.arranged, self.root, self.stretch, data and data["valueType"], self.state,
+        key = (self.document.kind, self.document.id, id, self.arranged, self.root, self.stretch, data and data.get("valueType"), self.state,
                repr(published and (published.data["properties"], published.data["events"])), repr(composing.names(self.document)),
                repr([sorted(model.scenes), sorted(model.prefabs), sorted(model.styles.data["styles"]), sorted(model.assets.data["assets"]), {id: item["name"] for id, item in model.project.data["inputs"].items()}]),
                repr([item["id"] for item in element.get("options", ())]), self.desk.canvas.document.kind, repr(self.targets()), repr(self.desk.state_words(id)),
-               data and (repr(data["indexKeys"]), repr([(name, [(document.id, item["id"], item["name"]) for document, item in found]) for name, found in index_keys(model).items()])))
+               data and (repr(data.get("indexKeys")), self.table_key(element), repr([(name, [(document.id, item["id"], item["name"]) for document, item in found]) for name, found in index_keys(model).items()])))
         if key != self.key:
             self.key = key
             self.rebuild(element)
@@ -472,7 +474,7 @@ class ElementPanel(QWidget):
                     self.model, name, spec, start, lambda value, name=name, spec=spec: self.set(f"{TEXT[name][0]}を変える", self.counted(f"text.{name}", spec), text={name: value}), label, tip),
                     lambda element, name=name: element["text"][name])
         for name, spec in specs.items():
-            if name in COMMON or name == "group" and composing.select_groups(self.document)[self.id][1] == "TabView":
+            if name in COMMON or name == "indexKey" and tabled(element) or name == "group" and composing.select_groups(self.document)[self.id][1] == "TabView":
                 continue
             label, tip = FIELDS[name]
             if name in NUMBERS and kind in ("Slider", "ProgressBar"):
@@ -531,7 +533,10 @@ class ElementPanel(QWidget):
             known = self.model.prefabs[value].data["properties"]
             items = [dict(item, values={key: found for key, found in item["values"].items() if key in known and known[key] == self.prefab_of(self.element).data["properties"].get(key)})
                      for item in self.element["sampleItems"]] if self.prefab_of(self.element) else []
-            return self.set(label, itemPrefab=value, sampleItems=items)
+            gone = {key: None for key in self.element["bind"] if key not in known}
+            bound = gone | ({key: column for key, column in tabling.paired(self.model, self.element | dict(itemPrefab=value), self.table).items() if key not in self.element["bind"]}
+                            if tabled(self.element) and self.table else {})
+            return self.set(label, itemPrefab=value, sampleItems=items, **(dict(bind=bound) if bound else {}))
         if name == "prefab":
             return self.set(label, prefab=value, overrides={key: None for key in self.element["overrides"]})
         return self.set(label, self.counted(name, spec), **{name: value})
@@ -599,6 +604,8 @@ class ElementPanel(QWidget):
     # ---- リストの見本
 
     def build_samples(self, element):
+        if tabled(element):
+            return
         prefab = self.prefab_of(element)
         names = ["文"] if element["type"] == "TabView" else list(prefab.data["properties"]) if prefab else []
         table = Table([*names, "状態"], self.sample_changed, "編集画面とプレビューで示す、見本の項目です。押して書き換えられます", 160)
@@ -711,6 +718,10 @@ class ElementPanel(QWidget):
         self.add("data", "", Check(label, False, self.switch_data, tip), lambda element: element["data"] is not None)
         if data is None:
             return
+        self.build_source(element)
+        if tabled(element):
+            self.build_table(element)
+            return
         self.add("data.key", "名前", Line("", lambda value: self.set("情報の名前を変える", data=dict(key=value)) if value.strip() else False, "ランタイムの、どの情報かを表す名前です（例: player.money）"),
                  lambda element: element["data"]["key"])
         kinds = [(name, label) for name, label in VALUES["valueType"].items() if (name == "List") == (element["type"] in ("ListView", "TabView")) or name == data["valueType"]]
@@ -760,13 +771,18 @@ class ElementPanel(QWidget):
 
     def switch_data(self, on):
         kind = self.element["type"]
+        if not on and tabled(self.element):
+            return self.set("テーブルの表示をやめる", data=None, **(dict(bind=None, selection=None, itemEnabledWhen=None) if kind in LISTS else {}))
         if kind == "TabView":
             lost = [tab["id"] for tab in self.element["children"][1:] if tab["layout"] or tab["interactions"]] if on and self.document.kind != "Prefab" else []
             if lost and self.desk.host.ask("タブの並べ方を変える", f"{'、'.join(lost)} の遷移がなくなります。最初のタブの遷移を、どのタブでも使います。", ["変える", "キャンセル"]) != 0:
                 return False
             return self.apply(composing.tabs_from_data(self.desk.project, self.document, self.id, on), "タブの並べ方を変える")
-        first = dict(ListView="List", Image="Image", CheckBox="Boolean", Slider="Number", ProgressBar="Number").get(kind, "Text")
-        return self.set("ランタイムの情報を追加する" if on else "ランタイムの情報をやめる", data=dict(key=self.id, valueType=first) if on else None)
+        return self.set("ランタイムの情報を追加する" if on else "ランタイムの情報をやめる", data=dict(key=self.id, valueType=self.first_type(kind)) if on else None)
+
+    @staticmethod
+    def first_type(kind):
+        return dict(ListView="List", TabView="List", Image="Image", CheckBox="Boolean", Slider="Number", ProgressBar="Number").get(kind, "Text")
 
     def set_type(self, kind):
         return self.set("情報の型を変える", data=dict(valueType=kind, sample=None))

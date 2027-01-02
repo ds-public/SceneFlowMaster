@@ -18,8 +18,8 @@
 			"id": "Question",
 			"type": "Label",
 			"rect": { "position": [0, 20], "sizeDelta": [224, 32] },
-			"text": { "align": "Center" },
-			"data": { "key": "shop.selected.equipQuestion", "valueType": "Text", "sample": "木の剣を 装備しますか？", "memo": "買った品の名前を入れる" }
+			"text": { "align": "Center", "wrap": true },
+			"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "format": "{name}を 装備しますか？" }
 		},
 		{
 			"id": "Yes",

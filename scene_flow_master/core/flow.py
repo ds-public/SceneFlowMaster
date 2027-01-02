@@ -10,7 +10,7 @@ MOVES = {"GoToScreen": "screen", "OpenLayout": "layout", "CloseLayout": "layout"
 # 同じシーンの中の、ステートの遷移
 STATES = {"GoToState", "CallState", "ReturnState"}
 OPENS = {"OpenLayout", "OpenDialog"}
-RESULTS = dict(Branch="Branch", OpenDialog="DialogResult", OpenCommonDialog="CommonDialogResult")
+RESULTS = dict(Branch="Branch", OpenDialog="DialogResult", OpenCommonDialog="CommonDialogResult", RuntimeCall="CallResult")
 
 
 @dataclass(frozen=True)

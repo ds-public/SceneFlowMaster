@@ -14,7 +14,7 @@ from ..core.problem import Problem, Problems
 from ..core.references import Key, all_references
 from ..core.stage import Stage
 
-FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Prefab": "Prefabs"}
+FOLDERS = {kind: f"Scenes/{kind}s" for kind in SCENE_KINDS} | {"Prefab": "Prefabs", "TestData": "TestData"}
 
 
 def merge(target, values):
@@ -58,7 +58,8 @@ class Edit:
             return Document(document.kind, document.file, copy.deepcopy(project.saved(document)), document.id)
         self.model = Model(copied(old.project), {name: copied(item) for name, item in old.scenes.items()},
                            {name: copied(item) for name, item in old.prefabs.items()},
-                           copied(old.styles), copied(old.assets), copied(old.view), old.schemas)
+                           copied(old.styles), copied(old.assets), copied(old.view), old.schemas, old.tables,
+                           {name: copied(item) for name, item in old.tests.items()}, old.using)
         self.renamed, self.confirmations, self.operation = [], [], None
         # 新しく置く素材のファイル
         self.assets = {}
@@ -141,7 +142,8 @@ class Edit:
         model = self.model
         return Model(filled(model.project), {item.id: filled(item) for item in (model.scenes.values() if scenes is None else scenes)},
                      {name: filled(item) for name, item in model.prefabs.items()},
-                     filled(model.styles), filled(model.assets), filled(model.view), model.schemas)
+                     filled(model.styles), filled(model.assets), filled(model.view), model.schemas, model.tables,
+                     {name: filled(item) for name, item in model.tests.items()}, model.using)
 
     def stage(self, document):
         """初期の広さで展開した、今の配置。"""

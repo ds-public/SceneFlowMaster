@@ -1,0 +1,107 @@
+{
+	"type": "ExportSchema",
+	"formatVersion": 1,
+	"project": "TypeTables",
+	"target": "client",
+	"binary": "TypeTables.tmb",
+	"schemaHash": "e0f5af526559222dfdba6df7f938ed3e5d79c9a13d85838cb3f866c50fa3f002",
+	"tables": [
+		{
+			"name": "EveryArray",
+			"displayName": "すべての型の配列",
+			"description": "試験用",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "code", "type": "string", "nullable": false, "length": 0, "displayName": "名前" },
+				{ "name": "bool_values", "type": "bool", "nullable": true, "length": 3, "displayName": "bool の並び" },
+				{ "name": "byte_values", "type": "byte", "nullable": true, "length": 3, "displayName": "byte の並び" },
+				{ "name": "sbyte_values", "type": "sbyte", "nullable": true, "length": 3, "displayName": "sbyte の並び" },
+				{ "name": "short_values", "type": "short", "nullable": true, "length": 3, "displayName": "short の並び" },
+				{ "name": "ushort_values", "type": "ushort", "nullable": true, "length": 3, "displayName": "ushort の並び" },
+				{ "name": "int_values", "type": "int", "nullable": true, "length": 3, "displayName": "int の並び" },
+				{ "name": "uint_values", "type": "uint", "nullable": true, "length": 3, "displayName": "uint の並び" },
+				{ "name": "long_values", "type": "long", "nullable": true, "length": 3, "displayName": "long の並び" },
+				{ "name": "ulong_values", "type": "ulong", "nullable": true, "length": 3, "displayName": "ulong の並び" },
+				{ "name": "char_values", "type": "char", "nullable": true, "length": 3, "displayName": "char の並び" },
+				{ "name": "float_values", "type": "float", "nullable": true, "length": 3, "displayName": "float の並び" },
+				{ "name": "double_values", "type": "double", "nullable": true, "length": 3, "displayName": "double の並び" },
+				{ "name": "string_values", "type": "string", "nullable": true, "length": 3, "displayName": "string の並び" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "code" ] }
+			]
+		},
+		{
+			"name": "EveryType",
+			"displayName": "すべての型",
+			"description": "試験用",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "番号" },
+				{ "name": "bool_value", "type": "bool", "nullable": true, "length": 0, "displayName": "bool の値" },
+				{ "name": "byte_value", "type": "byte", "nullable": true, "length": 0, "displayName": "byte の値" },
+				{ "name": "sbyte_value", "type": "sbyte", "nullable": true, "length": 0, "displayName": "sbyte の値" },
+				{ "name": "short_value", "type": "short", "nullable": true, "length": 0, "displayName": "short の値" },
+				{ "name": "ushort_value", "type": "ushort", "nullable": true, "length": 0, "displayName": "ushort の値" },
+				{ "name": "int_value", "type": "int", "nullable": true, "length": 0, "displayName": "int の値" },
+				{ "name": "uint_value", "type": "uint", "nullable": true, "length": 0, "displayName": "uint の値" },
+				{ "name": "long_value", "type": "long", "nullable": true, "length": 0, "displayName": "long の値" },
+				{ "name": "ulong_value", "type": "ulong", "nullable": true, "length": 0, "displayName": "ulong の値" },
+				{ "name": "char_value", "type": "char", "nullable": true, "length": 0, "displayName": "char の値" },
+				{ "name": "float_value", "type": "float", "nullable": true, "length": 0, "displayName": "float の値" },
+				{ "name": "double_value", "type": "double", "nullable": true, "length": 0, "displayName": "double の値" },
+				{ "name": "string_value", "type": "string", "nullable": true, "length": 0, "displayName": "string の値" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] }
+			]
+		},
+		{
+			"name": "Nothing",
+			"displayName": "行なし",
+			"description": "試験用",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "番号" },
+				{ "name": "name", "type": "string", "nullable": false, "length": 0, "displayName": "名前" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] }
+			]
+		},
+		{
+			"name": "Pair",
+			"displayName": "組のキー",
+			"description": "試験用",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "group", "type": "string", "nullable": false, "length": 0, "displayName": "組" },
+				{ "name": "rank", "type": "char", "nullable": false, "length": 0, "displayName": "段" },
+				{ "name": "open", "type": "bool", "nullable": false, "length": 0, "displayName": "開いているか" },
+				{ "name": "count", "type": "short", "nullable": false, "length": 0, "displayName": "数" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "group", "rank" ] },
+				{ "name": "by_open", "primary": false, "unique": false, "columns": [ "open", "count" ] },
+				{ "name": "by_count", "primary": false, "unique": false, "columns": [ "count" ] }
+			]
+		},
+		{
+			"name": "Single",
+			"displayName": "1 行だけ",
+			"description": "試験用",
+			"kind": "readOnly",
+			"rowMode": "single",
+			"columns": [
+				{ "name": "rate", "type": "float", "nullable": false, "length": 0, "displayName": "割合" },
+				{ "name": "title", "type": "string", "nullable": false, "length": 0, "displayName": "題" }
+			],
+			"keys": []
+		}
+	],
+	"types": []
+}

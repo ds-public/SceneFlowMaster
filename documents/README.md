@@ -21,6 +21,8 @@
 | [仕様草案](records/SpecificationDraft.md) | 2026-12-30 時点の草案 |
 | [トーストと汎用ダイアログの仕様草案](records/ToastAndCommonDialogDraft.md) | 2026-12-31 時点の草案 |
 | [ステートマシンの仕様草案](records/StateMachineDraft.md) | 2027-01-01 時点の草案。実装の段階は [実装計画](07-ImplementationPlan.md) の S1〜S6 |
+| [ランタイム共通仕様の草案](records/RuntimeCommonDraft.md) | 2027-01-02 時点の草案。同じ日に承認。各ツールの出力を、複数のエンジンで同じように動かすための決まり |
+| [「お店」で実データを使うための改定案](records/ShopDataDraft.md) | 2027-01-02 時点の草案。同じ日に承認し、仕様書に移した。TableMaster のデータを表示するための、仕様書の改定の内容 |
 | [M0 実施記録](records/M0Results.md) | 環境の準備と、技術の確認の結果 |
 | [M1 実施記録](records/M1Results.md) | データの読み取りと検証の結果 |
 | [M2 実施記録](records/M2Results.md) | 保存、排他、一括操作の結果 |

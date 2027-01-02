@@ -23,6 +23,10 @@ SPOTS = {(low, high): name for name, (low, high, _) in composing.SPOTS.items()}
 class Artist(Hand):
     """1 つのシーンかプレハブの画面を動かす。"""
 
+    def __init__(self, window, monkeypatch):
+        super().__init__(window, monkeypatch)
+        self.later = []
+
     def open(self, id, prefab=False):
         self.sheet = self.window.open_prefab(id) if prefab else self.window.open_scene(id)
         self.canvas = self.sheet.canvas
@@ -111,14 +115,25 @@ class Artist(Hand):
         assert (item["type"], item.get("prefab", "")) in self.listed(), PARTS[item["type"]]
         spot, before = self.spot_in(parent), set(composing.names(self.sheet.document))
         self.drop(item["type"], spot or QPointF(self.canvas.width() / 2, self.canvas.height() / 2), source)
-        made, = set(composing.names(self.sheet.document)) - before
-        assert self.canvas.chosen == [made]
+        made, = self.canvas.chosen
+        # タブビューには、タブが初めから入る。中身は、ほかの部品と同じように加えるので、消しておく
+        tabs = set(composing.names(self.sheet.document)) - before - {made}
+        assert made not in before and bool(tabs) == (item["type"] == "TabView")
         if composing.place(self.sheet.document, made)[0] != parent:
             # 親がほかの部品に隠れているときは、階層で動かす
             self.sheet.tree.moved.emit([made], parent, None)
         self.shape(made, item)
+        if tabs and item.get("data"):
+            # 内容がデータで決まるタブビューには、ひな形の 1 つだけが残る
+            left, = tabs & set(composing.names(self.sheet.document))
+            self.shape(left, item["children"][0])
+            return
         for child in item.get("children", ()):
             self.add(child, item["id"])
+        if tabs:
+            self.canvas.choose(sorted(tabs))
+            QTest.keyClick(self.canvas, Qt.Key.Key_Delete)
+            assert not tabs & set(composing.names(self.sheet.document))
 
     def shape(self, made, item):
         panel, id = self.panel, item["id"]
@@ -135,7 +150,7 @@ class Artist(Hand):
         if "text.value" in panel.fields:
             self.fill(panel, **{f"text.{name}": value for name, value in (dict(value="") | text).items()})
         done = {"id", "type", "rect", "name", "memo", "visible", "enabled", "opacity", "style", "focusable", "styleOverrides", "text", "children", "data", "tweens", "options",
-                "sampleItems", "interactions", "navigation", "layout"}
+                "sampleItems", "interactions", "navigation", "layout", "bind", "selection", "itemEnabledWhen"}
         # 範囲を広げてから、値を入れる
         order = sorted(item.keys() - done, key=lambda name: ["max", "min", "step", "value"].index(name) if item["type"] in ("Slider", "ProgressBar") and name in ("max", "min", "step", "value") else 9)
         if item.get("options"):
@@ -143,7 +158,9 @@ class Artist(Hand):
         self.fill(panel, **{name: item[name] for name in order})
         if item.get("sampleItems"):
             self.samples(item["sampleItems"])
-        if data := item.get("data"):
+        if item.get("data") and "from" in item["data"]:
+            self.tabled(item)
+        elif data := item.get("data"):
             self.fill(panel, data=True)
             for name in ("key", "valueType", "format", "memo", "sample"):
                 if name in data:
@@ -152,6 +169,42 @@ class Artist(Hand):
         self.tweens(id, item.get("tweens", {}))
         for side, target in item.get("navigation", {}).items():
             self.fill(panel, **{f"navigation.{side}": panel.shown_move(target)})
+
+    def tabled(self, item):
+        """テーブルから読む設定を、一覧から選んで作る。"""
+        panel, data, source = self.panel, item["data"], item["data"]["from"]
+        self.fill(panel, data=True)
+        self.fill(panel, **{"data.source": "Table"})
+        self.fill(panel, **{"data.from.table": source["table"]})
+        if "state" in source.get("key", ()) and not self.sheet.document.data.get("stateMachine"):
+            # ステートは、部品の後に作る
+            self.later.append((self.sheet.id, item["id"], source["key"]))
+        elif "key" in source:
+            self.fill(panel, **{"data.from.key": source["key"]})
+        if "value" in data:
+            self.fill(panel, **{"data.value": data["value"]})
+        if "format" in data:
+            self.fill(panel, **{"data.way": "format"})
+            self.fill(panel, **{"data.format": data["format"]})
+        for name in [name for name in panel.fields if name.startswith("bind.")]:
+            self.fill(panel, **{name: item["bind"].get(name.removeprefix("bind."))})
+        for group in ("where", "orderBy"):
+            for index, part in enumerate(source.get(group, ())):
+                self.click_field(f"{group}.add")
+                for name, value in part.items():
+                    self.fill(panel, **{f"{group}.{index}.{name}": value == "All" if name == "whenNone" else value})
+        if item.get("selection"):
+            self.fill(panel, selection=item["selection"])
+        for group, parts in (item.get("itemEnabledWhen") or {}).items():
+            self.fill(panel, when=group)
+            for index, part in enumerate(parts):
+                if index:
+                    self.click_field("when.add")
+                for name in ("left", "is", "right"):
+                    self.fill(panel, **{f"when.{index}.{name}": part[name]})
+
+    def click_field(self, name):
+        QTest.mouseClick(self.panel.fields[name], LEFT)
 
     def rect(self, rect):
         """アンカーを選んでから、位置と大きさを入れる。"""
@@ -265,6 +318,11 @@ class Artist(Hand):
     def dress_states(self, id, machine):
         """作ってあるステートに、部品の表示と、そのステートだけの位置、Tween、設定を加える。"""
         page = self.open(id)
+        for scene, element, key in self.later:
+            if scene == id:
+                self.state(None)
+                self.canvas.choose([element])
+                self.fill(self.panel, **{"data.from.key": key})
         self.state(SHARED)
         # ステートを作る前からある部品は、すべて「共通」で示している
         for element in page.document.data["elements"]:

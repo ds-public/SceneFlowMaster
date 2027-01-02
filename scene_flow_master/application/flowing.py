@@ -35,8 +35,8 @@ def place_of(scene, port, screen=None):
 
 def branches(item):
     """続きの動作の並び。既定値を省いた形でも使える。"""
-    if item["action"] in ("OpenDialog", "OpenCommonDialog"):
-        return list(item.get("results", {}).items())
+    if item["action"] in ("OpenDialog", "OpenCommonDialog", "RuntimeCall"):
+        return list((item.get("results") or {}).items())
     if item["action"] == "Branch":
         return [(index, case["actions"]) for index, case in enumerate(item["cases"]) if "actions" in case]
     return []

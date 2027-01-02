@@ -14,7 +14,9 @@ def resolve(root, schema, value):
             schema = root["$defs"][schema["$ref"].rsplit("/", 1)[1]]
         elif "x-discriminator" in schema:
             schema = schema["oneOf"][schema["x-names"].index(value[schema["x-discriminator"]])]
-        elif "oneOf" in schema and value is not None:
+        elif "x-present" in schema and value is not None:
+            schema = schema["oneOf"][schema["x-present"] not in value]
+        elif "oneOf" in schema and "x-present" not in schema and value is not None:
             kind = "object" if isinstance(value, dict) else "string"
             schema = next(part for part in schema["oneOf"] if part["type"] == kind)
         else:

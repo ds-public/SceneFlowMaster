@@ -1,7 +1,9 @@
 """情報の取得。CLI と GUI で共有する。"""
 
-from ..adapters import asset_files, images, json_io, runtime
-from ..core import layout, scene_groups, states, visuals
+import copy
+
+from ..adapters import asset_files, images, json_io, runtime, tables
+from ..core import dataset, layout, scene_groups, states, testing, visuals
 from ..core.flow import all_transitions
 from ..core.model import SCENE_KINDS, elements
 from ..core.problem import Problem
@@ -13,7 +15,7 @@ from . import rendering
 SCENES = {kind.lower(): kind for kind in SCENE_KINDS}
 # 種別と、それを定める JSON の type
 KINDS = dict(project="SceneFlowProject") | SCENES | {
-    "prefab": "Prefab", "style": "StyleList", "tween-preset": "StyleList", "asset": "AssetList", "input": "SceneFlowProject"}
+    "prefab": "Prefab", "style": "StyleList", "tween-preset": "StyleList", "asset": "AssetList", "input": "SceneFlowProject", "test-data": "TestData"}
 
 
 def items(project, kind):
@@ -21,6 +23,8 @@ def items(project, kind):
     model = project.model
     if kind in SCENES:
         return {name: item.data for name, item in model.scenes.items() if item.kind == SCENES[kind]}
+    if kind == "test-data":
+        return {name: item.data for name, item in model.tests.items()}
     return dict(prefab={name: item.data for name, item in model.prefabs.items()}, style=model.styles.data["styles"],
                 asset=model.assets.data["assets"], input=model.project.data["inputs"],
                 project={}).get(kind, model.styles.data["tweenPresets"])
@@ -69,6 +73,8 @@ def get(project, kind, id=None, element=None):
             raise Problem("INVALID_ARGUMENT", "--element は、シーンとプレハブだけで使えます。")
         if kind == "input":
             return items(project, kind)[id]
+        if kind == "test-data":
+            return project.saved(model.tests[id])
         document, group = dict(style=(model.styles, "styles"), asset=(model.assets, "assets")).get(kind, (model.styles, "tweenPresets"))
         return project.saved(document)[group][id]
     document = (model.prefabs if kind == "prefab" else model.scenes)[id]
@@ -114,11 +120,25 @@ def with_states(project, scene):
 def refs(project, kind, id):
     if kind == "project":
         raise Problem("INVALID_ARGUMENT", "project は、参照元を調べられません。")
-    if id not in items(project, kind):
+    if id not in (project.model.project.data["selections"] if kind == "selection" else items(project, kind)):
         raise Problem("UNKNOWN_ID", f"{kind} {id} は存在しません。", value=id)
     wanted = {kind} | ({"scene"} if kind in SCENES else set())
-    return dict(references=[item.place for item in all_references(project.model)
-                            if item.name == id and item.kind.partition(":")[0] in wanted])
+    found = [item.place for item in all_references(project.model) if item.name == id and item.kind.partition(":")[0] in wanted]
+    if kind == "asset":
+        # テーブルの列の値として使うもの
+        for name, document, element, path, *_ in dataset.table_images(project.model):
+            if name == id and (place := document.place | dict(element=element["id"], path=path)) not in found:
+                found.append(place)
+    return dict(references=found)
+
+
+def using(project, id):
+    """既定の代わりに、id の確認用データを使うもの。None なら、そのままとする。"""
+    if id is None:
+        return project
+    made = copy.copy(project)
+    made.model = testing.using(project.model, id)
+    return made
 
 
 def visual(project):
@@ -126,7 +146,7 @@ def visual(project):
     found = []
     for document in project.model.scenes.values():
         uses = [use["layout"] for use in document.data.get("layouts", ()) if use["layout"] in project.model.scenes] if states.machine(document) else []
-        key = document.file, *(project.files[file] for file in (document.file, *(project.model.scenes[id].file for id in uses)))
+        key = document.file, project.model.tables, *(project.files[file] for file in (document.file, *(project.model.scenes[id].file for id in uses)))
         if key not in project.looked:
             project.looked[key] = list(visuals.check(project.model, document, images.painter(project)))
         found += project.looked[key]
@@ -135,7 +155,7 @@ def visual(project):
     for document in model.scenes.values():
         if document.kind in ("Screen", "Dialog"):
             used = [model.scenes[use["layout"]].file for use in document.data.get("layouts", ()) if use["layout"] in model.scenes]
-            key = "focus", *(project.files[file] for file in (document.file, *used)), document.id
+            key = "focus", project.model.tables, *(project.files[file] for file in (document.file, *used)), document.id
             if key not in project.looked:
                 project.looked[key] = list(visuals.unreachable(model, document, stages))
             for problem in project.looked[key]:
@@ -163,6 +183,38 @@ def rects(project, scene, size=None, state=None):
     return dict(size=list(area), elements=found)
 
 
+def read_tables(project):
+    """TableMaster の出力。使わないプロジェクトでは None。読めなければ、Problem とする。出力し直されていれば、読み直す。"""
+    found = project.model.tables = tables.read(project.root, project.model.project)
+    if isinstance(found, Problem):
+        raise found
+    return found
+
+
+def table_list(project):
+    """テーブルと列の一覧。"""
+    found = read_tables(project)
+    if found is None:
+        return dict(path=None, tables=[])
+    return dict(path=project.model.project.data["tables"]["path"], project=found.project, target=found.target, tables=found.listed())
+
+
+def rows(project, scene, element, size=None, screen=None, state=None, caller=None):
+    """一覧に並べる行。絞り込みと並べ替えを終えた順で、項目が有効かも示す。"""
+    scenery = rendering.Scenery(project, scene, size, screen=screen, state=state, caller=caller)
+    source, (owner, _, rest) = scenery.source, element.partition("/")
+    tries = [(document, rest) for document in scenery.documents if document.id == owner and rest] + [(scenery.target, element)]
+    for document, name in tries:
+        for key, item in source.lists(document):
+            if key == name:
+                found = source.rows(item)
+                table, at = found.table, source.place(document.id, key, item)
+                return dict(table=table.name, selection=item["selection"], chosen=None if at is None else table.key(found.indexes[at]),
+                            rows=[dict(key=table.key(index), enabled=on, values=table.rows[index]) for index, on in zip(found.indexes, source.enabled(item))])
+    known = any(item["id"] == element.rpartition("/")[2] for _, item in elements(scenery.target))
+    raise Problem("INVALID_ARGUMENT" if known else "UNKNOWN_ID", f"シーン {scene} の部品 {element} は、{'このステートで示す、テーブルから読む一覧ではありません' if known else '存在しません'}。", value=element)
+
+
 def _short(value):
     value = round(value, 3)
     return int(value) if value == int(value) else value
@@ -170,10 +222,16 @@ def _short(value):
 
 def diagnose(project):
     """(エラー, 警告, 抑制した警告) を返す。"""
+    try:
+        # 出力し直されていれば、新しい内容で調べる
+        read_tables(project)
+        broken = []
+    except Problem as exc:
+        broken = [exc]
     errors, warnings, suppressed = validate_model(project.model, visual(project))
     errors += [item for item in warnings if item.code == "COMMON_DIALOG_OVERFLOW"]
     warnings = [item for item in warnings if item.code != "COMMON_DIALOG_OVERFLOW"]
-    errors += asset_files.check(project)
+    errors += [*asset_files.check(project), *broken]
     warnings += [Problem("UNKNOWN_FILE", "仕様にないファイルです。使いません。", file=file) for file in project.unknown]
     return errors, warnings, suppressed
 

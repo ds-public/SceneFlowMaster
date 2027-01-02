@@ -1,0 +1,116 @@
+{
+	"type": "ExportSchema",
+	"formatVersion": 1,
+	"project": "ForestShopTables",
+	"target": "client",
+	"binary": "ForestShopTables.tmb",
+	"schemaHash": "bb72e9ee88cb6d89faa891f9505bf2a4c36a45a0b6b23390fe0397574c76740e",
+	"tables": [
+		{
+			"name": "Goods",
+			"displayName": "品",
+			"description": "お店に並ぶ品",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "識別子" },
+				{ "name": "sub_category", "type": "int", "nullable": false, "length": 0, "displayName": "小カテゴリー", "reference": { "table": "GoodsSubCategory", "column": "id" } },
+				{ "name": "name", "type": "string", "nullable": false, "length": 0, "displayName": "名称" },
+				{ "name": "icon", "type": "string", "nullable": false, "length": 0, "displayName": "アイコン", "description": "ForestShop の画像の素材の ID" },
+				{ "name": "price", "type": "int", "nullable": false, "length": 0, "displayName": "値段" },
+				{ "name": "description", "type": "string", "nullable": false, "length": 0, "displayName": "説明", "description": "お店の説明の欄に、2 行で収まる長さにする" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] },
+				{ "name": "by_sub_category", "primary": false, "unique": false, "columns": [ "sub_category" ] }
+			]
+		},
+		{
+			"name": "GoodsCategory",
+			"displayName": "大カテゴリー",
+			"description": "お店で、最初に選ぶ分類",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "識別子" },
+				{ "name": "name", "type": "string", "nullable": false, "length": 0, "displayName": "名称" },
+				{ "name": "icon", "type": "string", "nullable": false, "length": 0, "displayName": "アイコン", "description": "ForestShop の画像の素材の ID" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] }
+			]
+		},
+		{
+			"name": "GoodsSubCategory",
+			"displayName": "小カテゴリー",
+			"description": "品の一覧の上に、タブで並べる分類",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "識別子" },
+				{ "name": "category", "type": "int", "nullable": false, "length": 0, "displayName": "大カテゴリー", "reference": { "table": "GoodsCategory", "column": "id" } },
+				{ "name": "name", "type": "string", "nullable": false, "length": 0, "displayName": "名称" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] },
+				{ "name": "by_category", "primary": false, "unique": false, "columns": [ "category" ] }
+			]
+		},
+		{
+			"name": "Inventory",
+			"displayName": "持ち物",
+			"description": "持っている品と数",
+			"kind": "readWrite",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "goods", "type": "int", "nullable": false, "length": 0, "displayName": "品", "reference": { "table": "Goods", "column": "id" } },
+				{ "name": "count", "type": "int", "nullable": false, "length": 0, "displayName": "個数" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "goods" ] }
+			]
+		},
+		{
+			"name": "Member",
+			"displayName": "仲間",
+			"description": "装備する人と、今の装備",
+			"kind": "readWrite",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "id", "type": "int", "nullable": false, "length": 0, "displayName": "識別子" },
+				{ "name": "name", "type": "string", "nullable": false, "length": 0, "displayName": "名前" },
+				{ "name": "weapon", "type": "int", "nullable": true, "length": 0, "displayName": "武器", "reference": { "table": "Goods", "column": "id" } },
+				{ "name": "armor", "type": "int", "nullable": true, "length": 0, "displayName": "防具", "reference": { "table": "Goods", "column": "id" } }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "id" ] }
+			]
+		},
+		{
+			"name": "Player",
+			"displayName": "プレイヤー",
+			"description": "持ち主の情報。1 行だけ",
+			"kind": "readWrite",
+			"rowMode": "single",
+			"columns": [
+				{ "name": "money", "type": "int", "nullable": false, "length": 0, "displayName": "所持金" }
+			],
+			"keys": []
+		},
+		{
+			"name": "ShopMessage",
+			"displayName": "店の人の言葉",
+			"description": "お店の画面の、ステートごとの言葉",
+			"kind": "readOnly",
+			"rowMode": "multiple",
+			"columns": [
+				{ "name": "state", "type": "string", "nullable": false, "length": 0, "displayName": "ステート", "description": "ForestShop の Shop の、ステートの ID" },
+				{ "name": "text", "type": "string", "nullable": false, "length": 0, "displayName": "言葉" }
+			],
+			"keys": [
+				{ "name": "", "primary": true, "unique": true, "columns": [ "state" ] }
+			]
+		}
+	],
+	"types": []
+}

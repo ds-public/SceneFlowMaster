@@ -1,15 +1,17 @@
 """文書をまたぐ検証。documents/02-Specification.md 第 12 章のうち、配置の計算に頼らないもの。"""
 
-from . import guiding, states
+from . import dataset, guiding, states, testing
 from .flow import MOVES, STATES, scene_transitions, screen_transitions
 from .forms import joined
 from .model import elements, index_keys
 from .problem import Problem
 from .references import published_values, references
-from .structure import fits, placed_actions, starts
+from .structure import FAILED, fits, placed_actions, starts
+from .tables import Tables
+from .values import plain
 
 LABELS = dict(screen="スクリーン", layout="レイアウト", dialog="ダイアログ", prefab="プレハブ",
-              style="スタイル", input="入力", scene="シーン", element="部品", asset="素材", state="ステート")
+              style="スタイル", input="入力", scene="シーン", element="部品", asset="素材", state="ステート", selection="選んだもの", **{"test-data": "確認用データ"})
 KINDS = dict(Image="画像", Bgm="BGM", Se="SE", Font="フォント")
 LEAVES = {"GoToScreen", "GoBack", "Quit"}
 
@@ -30,6 +32,9 @@ def validate(model, more=()):
     errors += _cancels(model)
     errors += _guides(model)
     errors += _font_sizes(model)
+    errors += _tables(model)
+    errors += _signatures(model)
+    errors += _tests(model)
     warnings += _overlaps(model)
     warnings += _buttons(model)
     warnings += _unguided(model)
@@ -39,6 +44,9 @@ def validate(model, more=()):
     warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
     warnings += _indices(model)
+    warnings += _selections(model)
+    warnings += _state_rows(model)
+    warnings += _unused_tests(model)
     warnings += _provisional(model)
     hidden = [item for item in warnings if _suppressed(model, item)]
     return errors, [item for item in warnings if item not in hidden], hidden
@@ -198,6 +206,194 @@ def _indices(model):
             for name in (element["data"] or {}).get("indexKeys", ()):
                 if name not in known:
                     yield Problem("INDEX_KEY_NOT_FOUND", f"選んだ番号 {name} を渡す、リストビューかタブビューがありません。", **document.place, element=element["id"], path="data.indexKeys", value=name)
+
+
+def _tabled(model):
+    """テーブルから読む部品の (文書, 部品)。"""
+    return [(document, element) for document in (*model.scenes.values(), *model.prefabs.values()) for _, element in elements(document) if dataset.tabled(element)]
+
+
+def _tables(model):
+    """テーブル、列、値の型の誤り。テーブルを読めないことは、読み込んだ側で示す。"""
+    used, source = _tabled(model), dataset.Source(testing.using(model, ""))
+    names = source.selections
+    if not isinstance(model.tables, Tables):
+        needed = used or names or any(test.data["tables"] or any(call["tables"] for call in test.data["calls"].values()) for test in model.tests.values())
+        if model.tables is None and needed:
+            yield Problem("TABLES_NOT_FOUND", "実データを使っていますが、テーブルのフォルダが決まっていません。", **model.project.place, path="tables")
+        return
+    for name in names:
+        try:
+            source.selection(name, f"selections.{name}.table")
+        except Problem as problem:
+            yield Problem(problem.code, problem.message, **model.project.place | problem.place)
+    for document, element in used:
+        for problem in source.faults(element):
+            yield Problem(problem.code, problem.message, **document.place | dict(element=element["id"]) | problem.place)
+    yield from _cycles(model, used)
+    seen = set()
+    for name, document, element, path, table, key, test in dataset.table_images(model):
+        place = document.file, element["id"], path, name
+        if place not in seen and not model.exists("asset:Image", name):
+            seen.add(place)
+            yield Problem("UNKNOWN_ASSET_IN_TABLE", f"{f'確認用データ {test.id} の' if test else ''}テーブル {table.name} の {key} の行にある、画像 {name} は登録されていません。", **document.place, element=element["id"], path=path, value=name)
+
+
+def _calls(model):
+    """ランタイムの処理の (診断の場所, 動作)。"""
+    return [(place, item) for document in model.scenes.values() for place, item in placed_actions(document) if item["action"] == "RuntimeCall"]
+
+
+def _signatures(model):
+    """処理の引数の誤りと、同じ名前の処理での食い違い。"""
+    source, known = dataset.Source(testing.using(model, "")), {}
+    for place, item in _calls(model):
+        found = {}
+        for name, spec in item["arguments"].items():
+            path = f"{place['path']}.arguments.{name}"
+            try:
+                found[name] = source.value(spec, path)[1]
+            except Problem as problem:
+                found[name] = None
+                # テーブルを読めないことと、定義のない名前は、ほかで示す
+                if problem.code not in ("TABLES_NOT_FOUND", "UNKNOWN_ID"):
+                    yield Problem(problem.code, problem.message, **place | problem.place)
+        before, kinds = known.setdefault(item["name"], (place, found))
+        if before is place:
+            continue
+        where = " ".join(str(before[key]) for key in ("scene", "element", "path") if key in before)
+        if kinds.keys() != found.keys():
+            yield Problem("CALL_SIGNATURE_MISMATCH", f"処理 {item['name']} の引数が、{where} と違います。{_named(found)} と {_named(kinds)} です。", **place, value=item["name"])
+        elif wrong := [name for name, kind in found.items() if kind and kinds[name] and not dataset.alike(kind, kinds[name])]:
+            yield Problem("CALL_SIGNATURE_MISMATCH", f"処理 {item['name']} の引数 {wrong[0]} の型が、{where} と違います。{dataset.LABELS[found[wrong[0]]]}と{dataset.LABELS[kinds[wrong[0]]]}です。",
+                          **place, value=item["name"])
+
+
+def _named(names):
+    return f"「{'、'.join(names)}」" if names else "引数なし"
+
+
+def _provided(model):
+    """ランタイムが渡す値の名前ごとの、値の型。"""
+    found = {}
+    for document in (*model.scenes.values(), *model.prefabs.values()):
+        for _, element in elements(document):
+            if element["data"] and not dataset.tabled(element):
+                found.setdefault(element["data"]["key"], set()).add(element["data"]["valueType"])
+    return found
+
+
+def _tests(model):
+    """確認用データの、行、選んだもの、渡す値の誤り。"""
+    kinds = _provided(model)
+    for test in model.tests.values():
+        for name, value in test.data["values"].items():
+            if wrong := sorted(kind for kind in kinds.get(name, ()) if not fits(kind, value)):
+                text = "List の値は書けません。項目は、見本の項目で示してください。" if wrong == ["List"] else f"{wrong[0]} の値にしてください。"
+                yield Problem("VALUE_TYPE_MISMATCH", text, **test.place, path=f"values.{name}", value=value)
+        if not isinstance(model.tables, Tables):
+            continue
+        written = [("tables", test.data["tables"]), *((f"calls.{name}.tables", call["tables"]) for name, call in test.data["calls"].items())]
+        wrong = [problem for path, tables in written for problem in testing.replaced(model.tables, tables, path)[1]]
+        yield from (Problem(item.code, item.message, **test.place | item.place) for item in wrong)
+        tables = testing.applied(model.tables, test)
+        for name, value in test.data["selections"].items():
+            selection = model.project.data["selections"].get(name)
+            table = selection and isinstance(tables, Tables) and tables.found.get(selection["table"])
+            if table and len(table.primary) == 1:
+                key, value = table.place(plain(value)), plain(value)
+                if key is None or isinstance(table.key(key), bool) != isinstance(value, bool):
+                    yield Problem("UNKNOWN_ID", f"テーブル {table.name} に、{value} の行はありません。", **test.place, path=f"selections.{name}", value=value)
+
+
+def _unused_tests(model):
+    """確認用データに書いた、使わない値と、処理と、処理の結果。"""
+    kinds, results = _provided(model), {}
+    for _, item in _calls(model):
+        results.setdefault(item["name"], {FAILED}).update(item["results"] or ())
+    for test in model.tests.values():
+        for name in test.data["values"]:
+            if name not in kinds:
+                yield Problem("TEST_DATA_NOT_USED", f"値 {name} を示す部品がありません。", **test.place, path=f"values.{name}", value=name)
+        for name, call in test.data["calls"].items():
+            if name not in results:
+                yield Problem("TEST_DATA_NOT_USED", f"処理 {name} を呼ぶ動作がありません。", **test.place, path=f"calls.{name}", value=name)
+            elif call["result"] is not None and call["result"] not in results[name]:
+                yield Problem("TEST_DATA_NOT_USED", f"処理 {name} に、結果 {call['result']} はありません。", **test.place, path=f"calls.{name}.result", value=call["result"])
+
+
+def _wanted(element):
+    """絞り込み、行、条件に使う、選んだものの (場所, 名前)。"""
+    source = element["data"]["from"]
+    yield from ((f"data.from.where[{index}].value", item["value"]["selection"]) for index, item in enumerate(source.get("where", ())) if "selection" in item["value"])
+    if "selection" in source.get("key", ()):
+        yield "data.from.key", source["key"]["selection"]
+    for group, items in (element.get("itemEnabledWhen") or {}).items():
+        yield from ((f"itemEnabledWhen.{group}[{index}].{side}", item[side]["selection"]) for index, item in enumerate(items) for side in ("left", "right") if "selection" in item[side])
+
+
+def _cycles(model, used):
+    """選んだものの、互いの絞り込み。"""
+    needs = {}
+    for document, element in used:
+        if name := element.get("selection"):
+            for path, other in _wanted(element):
+                if path.startswith("data.from.where"):
+                    needs.setdefault(name, {}).setdefault(other, (document, element, path))
+
+    def reached(name, seen):
+        for other in needs.get(name, ()):
+            if other not in seen:
+                seen.add(other)
+                reached(other, seen)
+        return seen
+    known = set()
+    for name in needs:
+        if name not in known and name in (around := reached(name, set())):
+            known |= {other for other in around if name in reached(other, set())}
+            other, (document, element, path) = next(item for item in needs[name].items() if item[0] in known)
+            yield Problem("DATA_CYCLE", f"選んだもの {'、'.join(sorted(known & around))} が、互いの絞り込みに使われています。", **document.place, element=element["id"], path=path, value=other)
+
+
+def _selections(model):
+    """入れるもののない、選んだもの。"""
+    filled = {name for name, item in model.project.data["selections"].items() if item["initial"] == "First"}
+    used = _tabled(model)
+    filled |= {element["selection"] for _, element in used if element.get("selection")}
+    filled |= {action["selection"] for document in model.scenes.values() for _, action in placed_actions(document) if action["action"] == "MoveSelection"}
+    asked = [(document.place | dict(element=element["id"]), _wanted(element)) for document, element in used]
+    asked += [(place, ((f"{place['path']}.arguments.{name}", spec["selection"]) for name, spec in item["arguments"].items() if "selection" in spec)) for place, item in _calls(model)]
+    for place, wanted in asked:
+        seen = set()
+        for path, name in wanted:
+            if name in model.project.data["selections"] and name not in filled | seen:
+                seen.add(name)
+                yield Problem("SELECTION_NOT_SET", f"選んだもの {name} を入れる、一覧、動作、始めの値がありません。", **place | dict(path=path), value=name)
+
+
+def _state_rows(model):
+    """ステートで行を指す部品を示すのに、行がないステート。"""
+    if not isinstance(model.tables, Tables):
+        return
+    shapes = {}
+    for document, element in _tabled(model):
+        source = element["data"]["from"]
+        scene, table = model.scenes.get(source.get("key", {}).get("state")), model.tables.found.get(source["table"])
+        if scene is None or table is None or len(table.primary) != 1:
+            continue
+        place = document.place | dict(element=element["id"], path="data.from.key")
+        if not states.machine(scene):
+            yield Problem("STATE_ROW_NOT_FOUND", f"シーン {scene.id} には、ステートがありません。", **place, value=scene.id)
+            continue
+        if scene is document:
+            if scene.id not in shapes:
+                shapes[scene.id] = [(state, {item["id"] for item in states.shown_elements(shape)}) for state, shape in states.variants(model, scene)]
+            needed = [state for state, shown in shapes[scene.id] if element["id"] in shown]
+        else:
+            needed = states.names(scene)
+        for state in needed:
+            if table.place(state) is None:
+                yield Problem("STATE_ROW_NOT_FOUND", f"テーブル {table.name} に、ステート {state} の行がありません。", **place, value=state)
 
 
 def _unguided(model):

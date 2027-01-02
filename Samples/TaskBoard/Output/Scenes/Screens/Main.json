@@ -225,7 +225,14 @@
 							"event": "Click",
 							"memo": "",
 							"actions": [
-								{ "action": "RuntimeCall", "name": "SaveAll", "memo": "まだ書き込んでいない変更を保存する", "wait": true },
+								{
+									"action": "RuntimeCall",
+									"name": "SaveAll",
+									"arguments": {},
+									"memo": "まだ書き込んでいない変更を保存する",
+									"wait": true,
+									"results": null
+								},
 								{ "action": "Quit" }
 							]
 						}

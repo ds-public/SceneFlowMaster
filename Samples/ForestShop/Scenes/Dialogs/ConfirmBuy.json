@@ -18,13 +18,8 @@
 			"id": "Question",
 			"type": "Label",
 			"rect": { "position": [0, 20], "sizeDelta": [224, 32] },
-			"text": { "align": "Center" },
-			"data": {
-				"key": "shop.selected.buyQuestion",
-				"valueType": "Text",
-				"sample": "木の剣を 50 G で買いますか？",
-				"memo": "選んだ品の名前と値段を入れる"
-			}
+			"text": { "align": "Center", "wrap": true },
+			"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "format": "{name}を {price} G で買いますか？" }
 		},
 		{
 			"id": "Yes",

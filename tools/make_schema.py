@@ -8,6 +8,7 @@ Schema の独自の項目は次のとおり。
 - x-element は、UI 部品。診断で場所を示すために使う。
 - x-decimals は、小数点以下の最大の桁数。
 - x-discriminator は、oneOf のどれを使うかを決める項目。x-names は、oneOf の順に並べた、その値。
+- x-present は、その項目があれば oneOf の 1 つ目、なければ 2 つ目を使うことを示す。3 つ目は null とする。
 """
 
 import json
@@ -69,6 +70,8 @@ def text(limit=None, low=None):
 
 ID = {"type": "string", "pattern": f"^[A-Za-z0-9_-]{{1,64}}{END}", "x-id": True}
 BOOL = dict(type="boolean")
+# プロジェクトからの相対パス。../ を使える。PC ごとに変わる絶対パスは書けない
+FOLDER_PATH = dict(type="string", pattern=f"^(?!/)[^\\\\:]+{END}", maxLength=400)
 COLOR = dict(type="string", pattern=f"^#([0-9A-Fa-f]{{6}}|[0-9A-Fa-f]{{8}}){END}", format="argb")
 SECONDS = {"type": "number", "minimum": 0, "x-decimals": 3}
 RATIO = number(0, 1)
@@ -121,6 +124,33 @@ SOFT = default(obj(dict.fromkeys(("enter", "exit"), default(array(union("propert
 DATA = obj(dict(key=KEY, valueType=enum(*VALUE_TYPES, "List"),
                 sample=default(dict(type=["string", "number", "boolean", "null"]), None),
                 format=default(text(200), "{value}"), indexKeys=default(array(KEY), []), memo=MEMO))
+# --- 実データの表示 ---
+
+SELECTION = dict(KEY, **{"x-ref": "selection"})
+# 列の名前。. で参照先の列をたどれる
+COLUMN, TABLE_NAME = text(400, 1), text(200, 1)
+# 値の指定。使える組み合わせは、core/structure.py で調べる
+VALUE = obj(dict(const=optional(dict(type=["string", "number", "boolean"])), selection=optional(SELECTION), table=optional(TABLE_NAME),
+                 column=optional(COLUMN), state=optional(target("scene"))))
+COMPARISON = enum("Equal", "NotEqual", "Less", "LessOrEqual", "Greater", "GreaterOrEqual")
+CONDITIONS = array(obj({"left": VALUE, "is": COMPARISON, "right": VALUE}), minItems=1)
+
+
+def data(table, *more):
+    """テーブルから読むか、ランタイムが渡すかを、from の有無で分ける。"""
+    return default({"type": ["object", "null"], "oneOf": [obj(table), DATA, {"type": "null"}], "x-present": "from"}, None)
+
+
+LIST_DATA = data({"from": obj(dict(
+    table=TABLE_NAME, where=default(array(obj({"column": COLUMN, "is": COMPARISON, "value": VALUE, "whenNone": default(enum("Empty", "All"), "Empty")})), []),
+    orderBy=default(array(obj(dict(column=COLUMN, descending=OFF))), [])))})
+ROW_DATA = data({"from": obj(dict(table=TABLE_NAME, key=optional(VALUE))), "value": optional(COLUMN), "format": optional(text(1000))})
+# 確認用データに書く値と、テーブルごとの行
+SCALAR = dict(type=["string", "number", "boolean"])
+CELL = dict(type=["string", "number", "boolean", "null", "array"], items=dict(type=["string", "number", "boolean", "null"]))
+ROWS = default(table(array(table(CELL, COLUMN)), TABLE_NAME), {})
+LISTED = dict(bind=default(table(COLUMN), {}), selection=default(nullable(SELECTION), None),
+              itemEnabledWhen=default(nullable(obj({key: optional(CONDITIONS) for key in ("all", "any")})), None))
 PIVOT_NAMES = [v + h for v in ("Top", "Middle", "Bottom") for h in ("Left", "Center", "Right")]
 
 
@@ -154,7 +184,7 @@ ELEMENTS = dict(
     TabButton=(dict(text=words(), group=default(nullable(KEY), None), selected=OFF, layout=default(nullable(target("layout")), None), scaleFromCenter=ON), ("Selected",)),
     TabView=(dict(arrange=default(enum("Horizontal", "Vertical"), "Horizontal"), padding=default(EDGES, [0, 0, 0, 0]),
                   spacing=default(vector(), [0, 0]), childAlign=default(enum(*PIVOT_NAMES), "TopLeft"), indexKey=default(nullable(KEY), None),
-                  sampleItems=default(array(obj(dict(text=default(text(), ""), state=default(enum("Normal", "Disabled"), "Normal")))), [])), None),
+                  sampleItems=default(array(obj(dict(text=default(text(), ""), state=default(enum("Normal", "Disabled"), "Normal")))), []), **LISTED), None),
     CheckBox=(dict(text=words(), checked=OFF), VALUE_CHANGED),
     RadioButton=(dict(text=words(), group=KEY, value=KEY, selected=OFF), VALUE_CHANGED),
     Slider=(dict(min=default(number(), 0), max=default(number(), 1), step=default(number(0), 0.1), value=default(number(), 0),
@@ -173,7 +203,7 @@ ELEMENTS = dict(
                    edge=default(enum("Exit", "Stop", "Loop"), "Exit"), indexKey=default(nullable(KEY), None),
                    sampleItems=default(array(obj(dict(
                        values=default(table(dict(type=["string", "number", "boolean", "null"])), {}),
-                       state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), [])),
+                       state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), []), **LISTED),
               ("ItemFocused", "ItemSubmit")),
     Prefab=(dict(prefab=target("prefab"), overrides=default(table(
         dict(type=["string", "number", "boolean", "null"])), {})), ()),
@@ -191,7 +221,7 @@ def elements(names, interactive):
         parts = dict(id=ID) | head(name) | dict(
             name=NAME, memo=MEMO, locked=OFF, visible=ON, enabled=ON, opacity=default(RATIO, 1), rect=RECT,
             style=default(nullable(target("style")), None), styleOverrides=default(STATES, {})) | own | dict(
-            data=default(dict(DATA, type=["object", "null"]), None), tweens=default(ref("Tweens"), {}))
+            data=LIST_DATA if name in ("ListView", "TabView") else ROW_DATA, tweens=default(ref("Tweens"), {}))
         if events is not None:
             if interactive:
                 event = ID if name == "Prefab" else enum(*events, "Focused")
@@ -235,7 +265,8 @@ def actions(kind):
         ShowToast=dict(text=text(), key=REPLACED, slot=default(number(0, SLOTS - 1, "integer"), 0), duration=default(nullable(SECONDS), None)),
         PlaySe=dict(asset=target("asset:Se"), volume=default(RATIO, 1)),
         Branch=dict(cases=array(obj(dict(name=KEY, memo=MEMO, actions=default(ref("Actions"), []))))),
-        RuntimeCall=dict(name=KEY, memo=MEMO, wait=ON),
+        RuntimeCall=dict(name=KEY, arguments=default(table(VALUE), {}), memo=MEMO, wait=ON, results=default(nullable(table(ref("Actions"))), None)),
+        MoveSelection=dict(selection=SELECTION, by=default(number(kind="integer"), 1), loop=ON),
         GoToState=dict(state=target("state"), overlap=OFF, clearCalls=OFF), CallState=dict(state=target("state"), overlap=OFF), ReturnState=dict(overlap=OFF),
         Quit={})
     if kind != "Dialog":
@@ -373,6 +404,8 @@ ONE = dict(id=ID)
 # 一括操作の項目。values などの中身は、適用した後に、対象の形式で調べる
 OPERATIONS = dict(
     SetProject=dict(values=ANY),
+    RenameSelection=dict(id=KEY, to=KEY),
+    SetTestData=VALUES, RenameTestData=TO, DeleteTestData=ONE,
     SetInput=VALUES, RenameInput=TO, DeleteInput=ONE,
     CreateScene=dict(kind=enum("Screen", "Layout", "Dialog"), id=ID, values=optional(ANY)),
     SetScene=VALUES, DuplicateScene=TO, RenameScene=TO, DeleteScene=ONE,
@@ -434,6 +467,7 @@ STEPS = dict(
     RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
     Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), commonDialog=optional(BOOL),
                 toasts=optional(array(obj(dict(slot=number(0, SLOTS - 1, "integer"), text=text())))),
+                selections=optional(array(obj(dict(key=KEY, value=dict(type=["string", "number", "boolean", "null"]))))), texts=optional(array(obj(dict(key=text(200, 1), value=text())))),
                 state=optional(nullable(ID)), calls=optional(array(ID)), states=optional(table(ID)), indices=optional(array(obj(dict(key=KEY, value=nullable(number(0, kind="integer")))))),
                 focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL),
                 mode=optional(enum("MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"))))
@@ -469,6 +503,9 @@ def build():
             iconSize=default(nullable(vector(number(1))), None), gap=default(number(0), 4), spacing=default(number(0), 12),
             padding=default(EDGES, [0, 0, 0, 0]), **FONT, style=default(nullable(target("style")), None))), {}),
         gamepad=default(obj(dict(swapOnSwitch=ON)), {}),
+        tables=default(nullable(obj(dict(path=FOLDER_PATH))), None),
+        selections=default(table(obj(dict(table=TABLE_NAME, initial=default(enum("None", "First"), "None"), memo=MEMO)), KEY), {}),
+        testData=default(nullable(target("test-data")), None), callFailed=default(text(1000, 1), "処理に失敗しました"),
         inputs=default(obj(INPUTS, INPUT) | dict(propertyNames=ID), {})), TWEENS)
     layout = obj(dict(layout=target("layout"), initial=OFF, overrides=default(table(ref("Actions")), {})))
     bgm = obj(dict(mode=default(enum("Keep", "Play", "Stop"), "Keep"), asset=default(nullable(target("asset:Bgm")), None),
@@ -502,15 +539,18 @@ def build():
                                                                        memo=default(text(4000), ""), parent=default(nullable(ID), None),
                                                                        scenes=default(array(ID), [])))), []),
                                     order=default(array(ID), [])))
+    yield document("TestData", dict(
+        name=NAME, memo=MEMO, tables=ROWS, values=default(table(SCALAR, KEY), {}), selections=default(table(SCALAR, KEY), {}),
+        calls=default(table(obj(dict(result=default(nullable(ID), None), seconds=default(SECONDS, 0), tables=ROWS)), KEY), {})))
     blank = nullable(ID)
     yield script()
     yield document("RuntimeSceneFlow", dict(startScreen=nullable(ID), transitions=array(obj(dict(
         screen=ID, scene=ID, element=blank, trigger=blank, event=KEY,
-        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult"), name=KEY))),
+        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult", "CallResult"), name=KEY))),
         action=enum("GoToScreen", "GoBack", "OpenLayout", "CloseLayout", "OpenDialog", "CloseDialog", "CloseAllDialogs", "OpenCommonDialog", "Quit"),
         target=blank, overridden=BOOL))), stateTransitions=array(obj(dict(
         scene=ID, state=ID, source=ID, element=blank, trigger=ID, event=KEY,
-        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult"), name=KEY))),
+        conditions=array(obj(dict(kind=enum("Branch", "DialogResult", "CommonDialogResult", "CallResult"), name=KEY))),
         action=enum("GoToState", "CallState", "ReturnState"), targets=array(ID))))))
 
 
@@ -520,7 +560,7 @@ def build():
 RUNTIME = dict(RuntimeProject="SceneFlowProject", RuntimeScreen="Screen", RuntimeLayout="Layout", RuntimeDialog="Dialog",
                RuntimePrefab="Prefab", RuntimeStyleList="StyleList", RuntimeAssetList="AssetList")
 # 指示書に含めない、制作用の項目
-LEFT_OUT = {"locked", "suppressedWarnings", "tweenPresets"}
+LEFT_OUT = {"locked", "suppressedWarnings", "tweenPresets", "tables", "testData"}
 
 
 def runtime(kind, source):

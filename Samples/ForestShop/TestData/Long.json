@@ -1,0 +1,253 @@
+{
+	"type": "TestData",
+	"formatVersion": 1,
+	"name": "長い文と多い品",
+	"memo": "名前と説明が、欄に収まる最も長いもの。品は 30",
+	"tables": {
+		"Player": [ { "money": 9999999 } ],
+		"Member": [ { "id": 1, "name": "森の守り人", "weapon": null, "armor": null } ],
+		"Goods": [
+			{
+				"id": 1101,
+				"sub_category": 11,
+				"name": "伝説の大剣その01",
+				"icon": "Sword",
+				"price": 999999,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1102,
+				"sub_category": 11,
+				"name": "伝説の大剣その02",
+				"icon": "Sword",
+				"price": 999998,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1103,
+				"sub_category": 11,
+				"name": "伝説の大剣その03",
+				"icon": "Sword",
+				"price": 999997,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1104,
+				"sub_category": 11,
+				"name": "伝説の大剣その04",
+				"icon": "Sword",
+				"price": 999996,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1105,
+				"sub_category": 11,
+				"name": "伝説の大剣その05",
+				"icon": "Sword",
+				"price": 999995,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1106,
+				"sub_category": 11,
+				"name": "伝説の大剣その06",
+				"icon": "Sword",
+				"price": 999994,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1107,
+				"sub_category": 11,
+				"name": "伝説の大剣その07",
+				"icon": "Sword",
+				"price": 999993,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1108,
+				"sub_category": 11,
+				"name": "伝説の大剣その08",
+				"icon": "Sword",
+				"price": 999992,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1109,
+				"sub_category": 11,
+				"name": "伝説の大剣その09",
+				"icon": "Sword",
+				"price": 999991,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1110,
+				"sub_category": 11,
+				"name": "伝説の大剣その10",
+				"icon": "Sword",
+				"price": 999990,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1111,
+				"sub_category": 11,
+				"name": "伝説の大剣その11",
+				"icon": "Sword",
+				"price": 999989,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1112,
+				"sub_category": 11,
+				"name": "伝説の大剣その12",
+				"icon": "Sword",
+				"price": 999988,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1113,
+				"sub_category": 11,
+				"name": "伝説の大剣その13",
+				"icon": "Sword",
+				"price": 999987,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1114,
+				"sub_category": 11,
+				"name": "伝説の大剣その14",
+				"icon": "Sword",
+				"price": 999986,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1115,
+				"sub_category": 11,
+				"name": "伝説の大剣その15",
+				"icon": "Sword",
+				"price": 999985,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1116,
+				"sub_category": 11,
+				"name": "伝説の大剣その16",
+				"icon": "Sword",
+				"price": 999984,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1117,
+				"sub_category": 11,
+				"name": "伝説の大剣その17",
+				"icon": "Sword",
+				"price": 999983,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1118,
+				"sub_category": 11,
+				"name": "伝説の大剣その18",
+				"icon": "Sword",
+				"price": 999982,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1119,
+				"sub_category": 11,
+				"name": "伝説の大剣その19",
+				"icon": "Sword",
+				"price": 999981,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1120,
+				"sub_category": 11,
+				"name": "伝説の大剣その20",
+				"icon": "Sword",
+				"price": 999980,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1121,
+				"sub_category": 11,
+				"name": "伝説の大剣その21",
+				"icon": "Sword",
+				"price": 999979,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1122,
+				"sub_category": 11,
+				"name": "伝説の大剣その22",
+				"icon": "Sword",
+				"price": 999978,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1123,
+				"sub_category": 11,
+				"name": "伝説の大剣その23",
+				"icon": "Sword",
+				"price": 999977,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1124,
+				"sub_category": 11,
+				"name": "伝説の大剣その24",
+				"icon": "Sword",
+				"price": 999976,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1125,
+				"sub_category": 11,
+				"name": "伝説の大剣その25",
+				"icon": "Sword",
+				"price": 999975,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1126,
+				"sub_category": 11,
+				"name": "伝説の大剣その26",
+				"icon": "Sword",
+				"price": 999974,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1127,
+				"sub_category": 11,
+				"name": "伝説の大剣その27",
+				"icon": "Sword",
+				"price": 999973,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1128,
+				"sub_category": 11,
+				"name": "伝説の大剣その28",
+				"icon": "Sword",
+				"price": 999972,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1129,
+				"sub_category": 11,
+				"name": "伝説の大剣その29",
+				"icon": "Sword",
+				"price": 999971,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			},
+			{
+				"id": 1130,
+				"sub_category": 11,
+				"name": "伝説の大剣その30",
+				"icon": "Sword",
+				"price": 999970,
+				"description": "昔の王が森の奥に隠した、光輝く大きな剣。"
+			}
+		]
+	},
+	"selections": { "shop.category": 1, "shop.goods": 1101 }
+}

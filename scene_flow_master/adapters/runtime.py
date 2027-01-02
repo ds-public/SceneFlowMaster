@@ -7,17 +7,18 @@ import json
 
 from ..core.model import SCENE_KINDS, Document, Model
 from ..core.problem import Problem, Problems
-from . import json_io
+from . import json_io, tables
 from .files import content, digest, is_link, safe
 from .locking import FOLDER as MANAGED
 
 FOLDER = "Output"
 RECORD = f"{MANAGED}/Deploy.json"
 # 出力の形式の版。変えると、以前の形式の出力を「古い」とみなす
-VERSION = 4
+VERSION = 6
 SHARED = dict(project=("Project.json", "SceneFlowProject"), styles=("Styles.json", "StyleList"), assets=("Assets.json", "AssetList"))
 FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Prefabs": "Prefab"}
 FLOW = "Flow.json"
+TABLES = "Tables/"
 
 
 def kind_of(kind):
@@ -56,7 +57,7 @@ def record(root):
 def status(project):
     """指示書の有無と、制作データの今の内容から、今の形式で作られたものか。"""
     known, exists = record(project.root), (project.root / FOLDER / "Project.json").is_file()
-    return dict(exists=exists, upToDate=exists and known["source"] == project.revision and known["output"] == VERSION)
+    return dict(exists=exists, upToDate=exists and known["source"] == project.source and known["output"] == VERSION)
 
 
 class Output:
@@ -75,6 +76,7 @@ class Output:
                 (self.model.prefabs if kind == "Prefab" else self.model.scenes)[id] = self._read(file, kind, id)
         if self.problems:
             raise Problems(self.problems)
+        self.model.tables = tables.parsed({file.removeprefix(TABLES): data for file, data in found.items() if file.startswith(TABLES)})
         for item in self.model.assets.data["assets"].values():
             for path in (item["path"], item.get("license")):
                 if path and path not in found:

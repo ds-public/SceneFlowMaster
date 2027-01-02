@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 
 import pytest
 
@@ -12,6 +11,7 @@ pytest.importorskip("pytestqt")
 
 from flow_driver import Hand
 from gui_sample import Clock, Pad, Silent
+from samples import copied
 from scene_flow_master.application import saving
 from scene_flow_master.cli import execute
 from scene_flow_master.gui import preview
@@ -24,10 +24,11 @@ FLOW = ("results", "cancelResult", "triggers", "layouts")
 
 def empty(name, root):
     """見本から、シーンとノードの位置を除いたもの。素材、部品、スタイルは残す。"""
-    shutil.copytree(SAMPLES / name, root, ignore=shutil.ignore_patterns(".SceneFlowMaster", "Output", "Scenes", "FlowView.json"))
+    copied(name, root, "Scenes", "FlowView.json", "TestData")
     file = root / f"{name}.sfm.json"
     data = json.loads(file.read_bytes())
-    data.pop("startScreen")
+    for key in ("startScreen", "testData"):
+        data.pop(key, None)
     file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
     return root
 

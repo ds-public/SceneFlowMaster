@@ -1,0 +1,47 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "品",
+	"memo": "お店に並ぶ品",
+	"columns": [
+		{ "name": "id", "type": "int", "displayName": "識別子" },
+		{ "name": "sub_category", "reference": { "table": "GoodsSubCategory", "column": "id", "display": "name" }, "displayName": "小カテゴリー" },
+		{ "name": "name", "type": "string", "displayName": "名称" },
+		{ "name": "icon", "type": "string", "displayName": "アイコン", "description": "ForestShop の画像の素材の ID" },
+		{ "name": "price", "type": "int", "range": [ 0, 999999 ], "displayName": "値段" },
+		{ "name": "description", "type": "string", "displayName": "説明", "description": "お店の説明の欄に、2 行で収まる長さにする" }
+	],
+	"primaryKey": { "columns": [ "id" ] },
+	"secondaryKeys": [
+		{ "name": "by_sub_category", "columns": [ "sub_category" ] }
+	],
+	"rows": [
+		{ "id": 1101, "sub_category": 11, "name": "木の剣", "icon": "Sword", "price": 50, "description": "攻撃力 3。だれでも楽に振れる、軽い剣。" },
+		{ "id": 1102, "sub_category": 11, "name": "銅の剣", "icon": "Sword", "price": 300, "description": "攻撃力 8。重みで断ち切る、丈夫な剣。" },
+		{ "id": 1103, "sub_category": 11, "name": "鉄の剣", "icon": "Sword", "price": 900, "description": "攻撃力 15。旅の戦士が愛用する剣。" },
+		{ "id": 1104, "sub_category": 11, "name": "鋼の剣", "icon": "Sword", "price": 2400, "description": "攻撃力 26。よく鍛えられた鋭い剣。" },
+		{ "id": 1105, "sub_category": 11, "name": "銀の剣", "icon": "Sword", "price": 5200, "description": "攻撃力 40。魔物を退ける清らかな剣。" },
+		{ "id": 1106, "sub_category": 11, "name": "金の剣", "icon": "Sword", "price": 9800, "description": "攻撃力 55。王にふさわしい輝く剣。" },
+		{ "id": 1201, "sub_category": 12, "name": "石の斧", "icon": "Sword", "price": 80, "description": "攻撃力 5。木を切る道具にもなる斧。" },
+		{ "id": 1202, "sub_category": 12, "name": "鉄の斧", "icon": "Sword", "price": 1100, "description": "攻撃力 19。一撃が重い、両手の斧。" },
+		{ "id": 1203, "sub_category": 12, "name": "鋼の斧", "icon": "Sword", "price": 2900, "description": "攻撃力 31。よろいも割る厚い刃の斧。" },
+		{ "id": 1301, "sub_category": 13, "name": "木の弓", "icon": "Sword", "price": 70, "description": "攻撃力 4。狩りに使う小さな弓。" },
+		{ "id": 1302, "sub_category": 13, "name": "長い弓", "icon": "Sword", "price": 850, "description": "攻撃力 13。遠くの敵をねらえる弓。" },
+		{ "id": 1303, "sub_category": 13, "name": "銀の弓", "icon": "Sword", "price": 4800, "description": "攻撃力 37。月の光を宿した弓。" },
+		{ "id": 2101, "sub_category": 21, "name": "木の盾", "icon": "Shield", "price": 40, "description": "防御力 2。軽くて持ちやすい盾。" },
+		{ "id": 2102, "sub_category": 21, "name": "鉄の盾", "icon": "Shield", "price": 700, "description": "防御力 10。しっかり身を守る盾。" },
+		{ "id": 2103, "sub_category": 21, "name": "銀の盾", "icon": "Shield", "price": 4200, "description": "防御力 24。魔法も防ぐ美しい盾。" },
+		{ "id": 2201, "sub_category": 22, "name": "皮の鎧", "icon": "Shield", "price": 120, "description": "防御力 5。動きやすい、なめし皮の鎧。" },
+		{ "id": 2202, "sub_category": 22, "name": "鉄の鎧", "icon": "Shield", "price": 1500, "description": "防御力 18。重いが頼りになる鎧。" },
+		{ "id": 2203, "sub_category": 22, "name": "銀の鎧", "icon": "Shield", "price": 6400, "description": "防御力 36。騎士団に伝わる鎧。" },
+		{ "id": 2301, "sub_category": 23, "name": "皮の帽子", "icon": "Shield", "price": 60, "description": "防御力 2。日よけにもなる帽子。" },
+		{ "id": 2302, "sub_category": 23, "name": "鉄の兜", "icon": "Shield", "price": 650, "description": "防御力 9。頭をすっぽり包む兜。" },
+		{ "id": 3101, "sub_category": 31, "name": "薬草", "icon": "Potion", "price": 10, "description": "体力を 20 回復する。少し苦い。" },
+		{ "id": 3102, "sub_category": 31, "name": "回復薬", "icon": "Potion", "price": 50, "description": "体力を 100 回復する。甘い味の薬。" },
+		{ "id": 3103, "sub_category": 31, "name": "毒消し", "icon": "Potion", "price": 20, "description": "毒を治す。旅の前に備えたい薬。" },
+		{ "id": 3201, "sub_category": 32, "name": "木の実", "icon": "Potion", "price": 5, "description": "体力を 5 回復する。森でとれた実。" },
+		{ "id": 3202, "sub_category": 32, "name": "焼きパン", "icon": "Potion", "price": 15, "description": "体力を 30 回復する。焼きたて。" },
+		{ "id": 3301, "sub_category": 33, "name": "たいまつ", "icon": "Potion", "price": 30, "description": "暗い洞窟を明るく照らす。" },
+		{ "id": 3302, "sub_category": 33, "name": "帰りの羽", "icon": "Potion", "price": 200, "description": "最後に立ち寄った町へ戻れる。" }
+	]
+}

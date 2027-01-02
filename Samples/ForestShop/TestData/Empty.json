@@ -1,0 +1,8 @@
+{
+	"type": "TestData",
+	"formatVersion": 1,
+	"name": "品がない",
+	"memo": "小カテゴリーも品もない",
+	"tables": { "GoodsSubCategory": [], "Goods": [] },
+	"selections": { "shop.category": 1 }
+}

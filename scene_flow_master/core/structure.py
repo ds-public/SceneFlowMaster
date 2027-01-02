@@ -1,5 +1,6 @@
 """1 つの文書の中だけで分かる、形式の誤り。Schema では表せないものを調べる。"""
 
+from .dataset import LISTS, pieces, tabled
 from .forms import joined
 from .ids import RESERVED, repeated
 from .model import elements, select_groups
@@ -7,6 +8,8 @@ from .problem import Problem
 
 # 待つもののない動作。並びの最後にだけ書ける
 FINAL = {"GoToScreen", "GoBack", "CloseDialog", "CloseAllDialogs", "Quit"}
+# 処理が失敗したときの結果の名前。results になくても返せる
+FAILED = "Failed"
 SAMPLES = dict(Text=str, Image=str, Boolean=bool, Integer=int)
 
 
@@ -29,8 +32,8 @@ def action_lists(actions, path):
 
 def branches(action):
     """1 つの動作の中にある、続きの動作の並び。"""
-    if action["action"] in ("OpenDialog", "OpenCommonDialog"):
-        return [(("results", name), inner) for name, inner in action["results"].items()]
+    if action["action"] in ("OpenDialog", "OpenCommonDialog", "RuntimeCall"):
+        return [(("results", name), inner) for name, inner in (action["results"] or {}).items()]
     if action["action"] == "Branch":
         return [(("cases", index, "actions"), case["actions"]) for index, case in enumerate(action["cases"])]
     return []
@@ -174,6 +177,13 @@ def _actions(actions, path, element, problem):
         for index, item in enumerate(items):
             if item["action"] in FINAL and index < len(items) - 1:
                 yield problem("INVALID_VALUE", f"{item['action']} は、並びの最後にだけ書けます。", (*spot, index), element)
+            if item["action"] == "MoveSelection" and not item["by"]:
+                yield problem("INVALID_VALUE", "by には、0 のほかの数を指定してください。", (*spot, index, "by"), element, value=0)
+            if item["action"] == "RuntimeCall":
+                if item["results"] is not None and not item["wait"]:
+                    yield problem("INVALID_VALUE", "results を書いた RuntimeCall は、必ず完了を待つため、wait を false にできません。", (*spot, index, "wait"), element, value=False)
+                for name, value in item["arguments"].items():
+                    yield from _value(value, (*spot, index, "arguments", name), element, False, problem)
             if item["action"] == "OpenCommonDialog":
                 yield from common_dialog(item, (*spot, index), element, problem)
             if item["action"] == "Branch":
@@ -271,7 +281,7 @@ def _element(element, selected, groups, problem):
             if child["type"] != "TabButton":
                 yield problem("INVALID_VALUE", f"{child['id']} は、TabButton ではないため、TabView の中に置けません。", ("children",), element, value=child["id"])
         if element["data"] is not None:
-            if element["data"]["valueType"] != "List":
+            if not tabled(element) and element["data"]["valueType"] != "List":
                 yield problem("INVALID_VALUE", "TabView の data の valueType は、List にしてください。", ("data", "valueType"), element, value=element["data"]["valueType"])
             if len(element["children"]) != 1:
                 yield problem("INVALID_VALUE", "data のある TabView には、ひな形の TabButton を 1 つだけ置いてください。", ("children",), element)
@@ -297,8 +307,58 @@ def _element(element, selected, groups, problem):
         if element["selected"] is not None and element["selected"] not in names:
             yield problem("UNKNOWN_ID", f"選択肢 {element['selected']} は存在しません。", ("selected",), element, value=element["selected"])
     shown = element["data"]
+    if shown is not None and "from" in shown:
+        yield from _tabled(element, problem)
+        return
+    if kind in LISTS:
+        for name in ("bind", "selection", "itemEnabledWhen"):
+            if element[name]:
+                yield problem("INVALID_VALUE", f"{name} は、data.from を書いた部品だけで使えます。", (name,), element)
     if shown is not None and shown["sample"] is not None and not fits(shown["valueType"], shown["sample"]):
         yield problem("INVALID_VALUE", f"sample が、valueType の {shown['valueType']} に合いません。", ("data", "sample"), element)
+
+
+def _tabled(element, problem):
+    """テーブルから読む部品の、書き方。テーブルと列があるかは、検証で調べる。"""
+    data, listed = element["data"], element["type"] in LISTS
+    for name in ("indexKey", "sampleItems"):
+        if element.get(name):
+            yield problem("INVALID_VALUE", f"data.from を書いた部品では、{name} を使えません。", (name,), element)
+    if element["type"] == "TabView" and (extra := sorted(element["bind"].keys() - {"text"})):
+        yield problem("INVALID_VALUE", "TabView の bind には、text だけを書いてください。", ("bind", extra[0]), element)
+    if not listed:
+        if ("value" in data) == ("format" in data):
+            yield problem("INVALID_VALUE", "value か format の、どちらか 1 つを指定してください。", ("data",), element)
+        try:
+            pieces(data.get("format", ""))
+        except ValueError:
+            yield problem("INVALID_VALUE", "format の { と } が対応していません。{ と } そのものは、{{ と }} と書いてください。", ("data", "format"), element, value=data["format"])
+        if "key" in data["from"]:
+            yield from _value(data["from"]["key"], ("data", "from", "key"), element, False, problem)
+        return
+    for index, item in enumerate(data["from"]["where"]):
+        yield from _value(item["value"], ("data", "from", "where", index, "value"), element, False, problem)
+    when = element["itemEnabledWhen"]
+    if when is None:
+        return
+    if len(when) != 1:
+        yield problem("INVALID_VALUE", "all か any の、どちらか 1 つを指定してください。", ("itemEnabledWhen",), element)
+    for group, items in when.items():
+        for index, item in enumerate(items):
+            for side in ("left", "right"):
+                yield from _value(item[side], ("itemEnabledWhen", group, index, side), element, True, problem)
+
+
+# 値の指定に使える、項目の組み合わせ
+SPECS = ({"const"}, {"state"}, {"selection"}, {"selection", "column"}, {"table", "column"}, {"column"})
+
+
+def _value(spec, path, element, rows, problem):
+    """値の指定の書き方。rows なら、調べている行の列を使える。"""
+    if spec.keys() not in SPECS:
+        yield problem("INVALID_VALUE", "値は、const、state、selection、selection と column、table と column、column のどれかで指定してください。", path, element)
+    elif spec.keys() == {"column"} and not rows:
+        yield problem("INVALID_VALUE", "列だけの指定は、itemEnabledWhen で使えます。", path, element)
 
 
 def _published(data, found, problem):

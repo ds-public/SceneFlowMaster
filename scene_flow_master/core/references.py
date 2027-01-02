@@ -41,16 +41,30 @@ def references(model, document):
         for path, table in tables:
             for name in table:
                 yield Reference(document, (*path, Key(name)), "element", name)
+    if document.kind == "TestData":
+        yield from _provided(model, document)
     # 画像を表す見本の値は、Schema では参照と分からない
     for path, element in elements(document):
         data = element.get("data")
-        if data and data["valueType"] == "Image" and data.get("sample") is not None:
+        if data and "from" not in data and data["valueType"] == "Image" and data.get("sample") is not None:
             yield Reference(document, (*path, "data", "sample"), "asset:Image", data["sample"])
         for spot, name, value in published_values(element):
             prefab = model.prefabs.get(element.get("prefab") or element.get("itemPrefab"))
             item = prefab and prefab.data.get("properties", {}).get(name)
             if item and item["valueType"] == "Image" and isinstance(value, str):
                 yield Reference(document, (*path, *spot), "asset:Image", value)
+
+
+def _provided(model, document):
+    """確認用データの、選んだものの名前と、画像として渡す値。"""
+    for name in document.data.get("selections", {}):
+        yield Reference(document, ("selections", Key(name)), "selection", name)
+    values = {name: value for name, value in document.data.get("values", {}).items() if isinstance(value, str)}
+    shown = {data["key"] for other in (*model.scenes.values(), *model.prefabs.values()) for _, element in elements(other)
+             if (data := element.get("data")) and data.get("valueType") == "Image"} if values else ()
+    for name, value in values.items():
+        if name in shown:
+            yield Reference(document, ("values", name), "asset:Image", value)
 
 
 def published_values(element):

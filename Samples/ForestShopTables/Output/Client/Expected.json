@@ -1,0 +1,109 @@
+{
+	"type": "ExportExpected",
+	"formatVersion": 1,
+	"schemaHash": "bb72e9ee88cb6d89faa891f9505bf2a4c36a45a0b6b23390fe0397574c76740e",
+	"tables": [
+		{
+			"name": "Goods",
+			"rowCount": 27,
+			"rows": [
+				{ "index": 0, "values": { "id": 1101, "sub_category": 11, "name": "木の剣", "icon": "Sword", "price": 50, "description": "攻撃力 3。だれでも楽に振れる、軽い剣。" } },
+				{ "index": 5, "values": { "id": 1106, "sub_category": 11, "name": "金の剣", "icon": "Sword", "price": 9800, "description": "攻撃力 55。王にふさわしい輝く剣。" } },
+				{ "index": 10, "values": { "id": 1302, "sub_category": 13, "name": "長い弓", "icon": "Sword", "price": 850, "description": "攻撃力 13。遠くの敵をねらえる弓。" } },
+				{ "index": 13, "values": { "id": 2102, "sub_category": 21, "name": "鉄の盾", "icon": "Shield", "price": 700, "description": "防御力 10。しっかり身を守る盾。" } },
+				{ "index": 19, "values": { "id": 2302, "sub_category": 23, "name": "鉄の兜", "icon": "Shield", "price": 650, "description": "防御力 9。頭をすっぽり包む兜。" } },
+				{ "index": 20, "values": { "id": 3101, "sub_category": 31, "name": "薬草", "icon": "Potion", "price": 10, "description": "体力を 20 回復する。少し苦い。" } },
+				{ "index": 21, "values": { "id": 3102, "sub_category": 31, "name": "回復薬", "icon": "Potion", "price": 50, "description": "体力を 100 回復する。甘い味の薬。" } },
+				{ "index": 23, "values": { "id": 3201, "sub_category": 32, "name": "木の実", "icon": "Potion", "price": 5, "description": "体力を 5 回復する。森でとれた実。" } },
+				{ "index": 25, "values": { "id": 3301, "sub_category": 33, "name": "たいまつ", "icon": "Potion", "price": 30, "description": "暗い洞窟を明るく照らす。" } },
+				{ "index": 26, "values": { "id": 3302, "sub_category": 33, "name": "帰りの羽", "icon": "Potion", "price": 200, "description": "最後に立ち寄った町へ戻れる。" } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ 1101 ], "indexes": [ 0 ] },
+				{ "key": "", "values": [ 2102 ], "indexes": [ 13 ] },
+				{ "key": "", "values": [ 3302 ], "indexes": [ 26 ] },
+				{ "key": "by_sub_category", "values": [ 11 ], "indexes": [ 0, 1, 2, 3, 4, 5 ] },
+				{ "key": "by_sub_category", "values": [ 21 ], "indexes": [ 12, 13, 14 ] },
+				{ "key": "by_sub_category", "values": [ 33 ], "indexes": [ 25, 26 ] }
+			]
+		},
+		{
+			"name": "GoodsCategory",
+			"rowCount": 3,
+			"rows": [
+				{ "index": 0, "values": { "id": 1, "name": "武器", "icon": "Sword" } },
+				{ "index": 1, "values": { "id": 2, "name": "防具", "icon": "Shield" } },
+				{ "index": 2, "values": { "id": 3, "name": "道具", "icon": "Potion" } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ 1 ], "indexes": [ 0 ] },
+				{ "key": "", "values": [ 2 ], "indexes": [ 1 ] },
+				{ "key": "", "values": [ 3 ], "indexes": [ 2 ] }
+			]
+		},
+		{
+			"name": "GoodsSubCategory",
+			"rowCount": 9,
+			"rows": [
+				{ "index": 0, "values": { "id": 11, "category": 1, "name": "剣" } },
+				{ "index": 4, "values": { "id": 22, "category": 2, "name": "鎧" } },
+				{ "index": 5, "values": { "id": 23, "category": 2, "name": "兜" } },
+				{ "index": 6, "values": { "id": 31, "category": 3, "name": "薬" } },
+				{ "index": 7, "values": { "id": 32, "category": 3, "name": "食べ物" } },
+				{ "index": 8, "values": { "id": 33, "category": 3, "name": "旅の品" } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ 11 ], "indexes": [ 0 ] },
+				{ "key": "", "values": [ 22 ], "indexes": [ 4 ] },
+				{ "key": "", "values": [ 33 ], "indexes": [ 8 ] },
+				{ "key": "by_category", "values": [ 1 ], "indexes": [ 0, 1, 2 ] },
+				{ "key": "by_category", "values": [ 2 ], "indexes": [ 3, 4, 5 ] },
+				{ "key": "by_category", "values": [ 3 ], "indexes": [ 6, 7, 8 ] }
+			]
+		},
+		{
+			"name": "Inventory",
+			"rowCount": 1,
+			"rows": [
+				{ "index": 0, "values": { "goods": 3101, "count": 2 } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ 3101 ], "indexes": [ 0 ] }
+			]
+		},
+		{
+			"name": "Member",
+			"rowCount": 3,
+			"rows": [
+				{ "index": 0, "values": { "id": 1, "name": "勇者", "weapon": null, "armor": null } },
+				{ "index": 1, "values": { "id": 2, "name": "戦士", "weapon": 1201, "armor": 2101 } },
+				{ "index": 2, "values": { "id": 3, "name": "狩人", "weapon": 1301, "armor": null } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ 1 ], "indexes": [ 0 ] },
+				{ "key": "", "values": [ 2 ], "indexes": [ 1 ] },
+				{ "key": "", "values": [ 3 ], "indexes": [ 2 ] }
+			]
+		},
+		{
+			"name": "Player",
+			"rowCount": 1,
+			"rows": [
+				{ "index": 0, "values": { "money": 1200 } }
+			],
+			"lookups": []
+		},
+		{
+			"name": "ShopMessage",
+			"rowCount": 2,
+			"rows": [
+				{ "index": 0, "values": { "state": "Category", "text": "どんな品を お探しかな？" } },
+				{ "index": 1, "values": { "state": "Top", "text": "いらっしゃい！ 何にする？" } }
+			],
+			"lookups": [
+				{ "key": "", "values": [ "Category" ], "indexes": [ 0 ] },
+				{ "key": "", "values": [ "Top" ], "indexes": [ 1 ] }
+			]
+		}
+	]
+}

@@ -56,6 +56,7 @@ SceneFlowMaster が出力した、画面の UI デザイン、動き、遷移の
 | `Prefabs/{ID}.json` | プレハブ |
 | `Styles.json` | 状態ごとの見た目 |
 | `Assets.json`、`Assets/` | 使う素材の一覧と、ファイル |
+| `Tables/` | TableMaster が出力したデータ（第 10 章）。`Schema.json` がテーブルと列の定義、`.tmb` が値、`Format.md` が `.tmb` の読み方。使わないプロジェクトには、ありません |
 | `InputGuides/` | キーとボタンの図柄（6.4）。使わないプロジェクトには、ありません |
 | `Images/` | `Flow.png` は遷移図（見出しは表示名と ID。青はスクリーン、緑はレイアウト、橙はダイアログ。紫の枠は、作った人がシーンを整理したまとまりで、動作には関わらない）。ほかはシーンごとの、出現の動きを終えた姿と、トースト（`Toasts/{番号}.png`）、汎用ダイアログ（`CommonDialog.png`）の見本。ステートを使うシーンは、`States/{シーン}/{ステート}.png` に各ステートの姿、`States/{シーン}.png` にステートの遷移図がある。実装した画面と見比べる |
 | `Schema/` | 各 JSON の JSON Schema。`x-` で始まる項目は注釈。機械的に調べるときだけ使う |
@@ -490,12 +491,20 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `PlaySe` | `asset` を `volume` で鳴らす | なし |
 | `Branch` | `cases` のうち、プログラムが条件で選んだ 1 つの `actions` を実行する。条件は `name` と `memo` に書いてある | 選んだ並び |
 | `GoToState`、`CallState`、`ReturnState` | 同じシーンの中で、ステートを移る（第 11 章） | 消失と出現の動き |
-| `RuntimeCall` | 保存や購入など、`name` の処理をプログラムが行う。内容は `memo` | `wait` が `true` なら、処理の完了 |
+| `MoveSelection` | 選んだもの `selection`（第 10 章）を、テーブルのプライマリーキーの順に `by` だけ動かす。負の値は戻る。`loop` が `true` なら、端で反対へ回り、`false` なら端で止まる。選んだものがなければ、進むなら先頭、戻るなら最後の行にする | なし |
+| `RuntimeCall` | 保存や購入など、`name` の処理をプログラムが行う。内容は `memo`。`arguments` は渡す値、`results` は返す結果ごとの並び（下の説明） | `wait` が `true` なら、処理の完了と、結果の並び |
 | `Quit` | アプリケーションを終える | 並びの最後 |
 
-- 動作の実行中は、UI の操作を受け付けません。開いたダイアログの操作は受け付けます。`ShowToast` と `PlaySe` だけの並びでは止めません。
+- 動作の実行中は、UI の操作を受け付けません。開いたダイアログの操作は受け付けます。`ShowToast`、`PlaySe`、`MoveSelection` だけの並びでは止めません。
 - 実行中に起きた `Timer` と `RuntimeEvent` は、終わった後で、起きた順に実行します。シーンが閉じていれば捨てます。
 - `CloseAllDialogs` で閉じたときと、ダイアログから `GoToScreen` か `GoBack` で移ったとき、`OpenLayout` で新しいレイアウトを開いたときは、開いた側の続きの動作を実行しません。`OpenLayout` の後に書いた動作は、レイアウトを開いた後に続けて実行します。閉じた自分への `CloseDialog` は、何もしません。
+
+`RuntimeCall` の引数と結果:
+
+- `arguments` は、引数の名前をキーとする値です。書き方は第 10 章にあります。呼ぶ時点の値を渡し、処理の間に選んだものが変わっても、渡した値は変えません。値がなければ null です。
+- `results` が `null` でなければ、処理は、そのキーのどれか 1 つを結果として返します。その名前の並びを実行し、終わったら、次の動作へ進みます。
+- 処理に失敗したときの結果は `Failed` です。`results` に書いていなくても、起こりえます。`results` に `Failed` があれば、その並びを実行します。なければ、`Project.json` の `callFailed` を文とし、「閉じる」ボタン 1 つの汎用ダイアログを出し、その並びの続きは実行しません。
+- `wait` が `false` なら、結果を待たず、失敗も知らせません。
 
 ### 7.3 履歴
 
@@ -512,7 +521,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - `transitions` に、遷移が 1 つずつ並びます。`action` は動作の種類です。
 - `screen` は、そのとき表示しているスクリーンです。共有するレイアウトとダイアログの遷移は、使うスクリーンごとに並びます。
 - `scene`、`element`、`trigger`、`event` は、きっかけの場所です。シーンのきっかけでは、`element` が `null` です。`trigger` が `null` のものは、動作として書かない遷移（タブの `layout`、ダイアログの `cancelResult`）です。
-- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）です。外側から順に並びます。
+- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、処理の結果（`CallResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）です。外側から順に並びます。
 - `target` は移る先です。`GoBack` のように決まらないものは `null` です。
 - `overridden` が `true` なら、`screen` の `layouts[].overrides` で置き換えた動作です。
 - `stateTransitions` には、ステートの遷移が 1 つずつ並びます（第 11 章）。`scene` の `state` のときに、`source` のシーンの、`element` と `trigger` のきっかけで、`targets` のステートへ移ります。`source` は、ふつう `scene` と同じで、スクリーンが上書きしたレイアウトの動作だけは、そのレイアウトです。`ReturnState` の `targets` は、戻る先になりうるステートです。
@@ -650,7 +659,7 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 ## 10. プログラムとつなぐ情報
 
-部品の `data` は、プログラムが表示する情報です。JSON の値は見本なので、実際の値に置き換えてください。
+部品の `data` は、プログラムが表示する情報です。`from` がなければ、プログラムが値を渡します。JSON の値は見本なので、実際の値に置き換えてください。`from` があれば、TableMaster のテーブルから読みます（この章の「テーブルから読む表示」）。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -689,30 +698,55 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 もう一方の向きの端では、どの設定でも外の部品へ移ります。
 
+**テーブルから読む表示**（`data.from`）: `from.table` は、TableMaster が出力したテーブルの名前です。JSON には値を書いていません。値は `Tables/` にあり、読み方は `Tables/Format.md` に示します。PNG は、画面を作った人が選んだ状況の値で描いているため、`Tables/` の値と違うことがあります。
+
+値は、次の書き方で指します。列の名前は、`sub_category.name` のように `.` で区切ると、参照先の行の列をたどります。
+
+| 書き方 | 内容 |
+| --- | --- |
+| `const` | 決まった値 |
+| `selection` | 選んだ行のプライマリーキー。`column` もあれば、その行の列 |
+| `table` と `column` | 1 行だけのテーブルの列 |
+| `column` だけ | 調べている行の列 |
+| `state` | そのシーンの、今のステートの ID |
+
+**選んだもの**（`selections`）: どの行を選んでいるかを、行のプライマリーキーで、名前を付けて持ちます。定義は `Project.json` にあります。`table` は対象のテーブル、`initial` は始めの値（`None` はなし、`First` は先頭の行）です。
+
+- プロジェクト全体で共有し、シーンを移っても保ちます。
+- `ListView` の `selection` には、表示を始めたとき、カーソルが項目に移ったとき、項目を決めたときに入れます。無効の項目も入れます。カーソルが外へ移っても保ちます。`TabView` では、選ばれているタブを、表示を始めたときと、`Selected` の動作の前に入れます。
+- 表示を始めたとき、選んだものが一覧にあれば、その項目から始め、見える所までスクロールします。なければ先頭です。`remember` や履歴の位置より優先します。`TabView` の `selection` が `null` なら、表示のたびに先頭のタブを選びます。
+- 一覧の中身が変わっても、選んだ行が残っていれば、そのままです。絞り込みの値が変わって行がなくなれば、先頭の行とし、スクロールも先頭に戻します。データが変わって行がなくなれば、同じ位置の行、なければ最後の行とします。行が 1 つもなければ、なしとします。同じ `selection` を使う一覧が複数あれば、表示中のどれかに行があれば保ちます。
+- 選んだものが変わったら、それを使う表示を、**同じ更新の中で、すべて反映**してください。途中の組み合わせを見せません。
+
+**一覧**（`ListView`、`TabView` の `data.from`）:
+
+| 項目 | 内容 |
+| --- | --- |
+| `from.where` | 絞り込み。すべての条件を満たす行を残す。列 `column` を、`value` と `is` で比べる |
+| `where` の `whenNone` | `value` の値がないとき。`Empty` は行なし、`All` はこの条件を使わない |
+| `from.orderBy` | 並べ替え。先に書いたものを優先する。`descending` が `true` なら大きい順。同じ値の行は、プライマリーキーの順。null は最も小さい |
+| `bind` | ひな形の公開した項目（`TabView` では `text`）をキーとする、示す列。書式は、ひな形の `properties` に従う |
+| `itemEnabledWhen` | 項目を有効にする条件。`all` はすべて、`any` はどれかを満たすとき。`left` を `right` と `is` で比べる。どちらかの値がなければ、満たさない。`null` なら、すべて有効。使っているデータが変わったら、調べ直す |
+
+`is` は、`Equal`（等しい）、`NotEqual`（等しくない）、`Less`（小さい）、`LessOrEqual`（以下）、`Greater`（大きい）、`GreaterOrEqual`（以上）です。文は、文字コードの順で比べます。列の値が null の行は、`NotEqual` も含めて、どの条件も満たしません。`float` の列は、同じ 32 ビットの値に戻る最も短い十進数（`0.1` など）とみなして、比べ、示します。
+
+**1 行の表示**（そのほかの部品の `data.from`）: `from.key` がプライマリーキーの行を読みます。1 行だけのテーブルでは、`key` はありません。`value` は示す列、`format` は `{列}` に値を入れた文です。波かっこを 2 つ重ねたものは、波かっこ 1 つの文字です。行がないか、値が null なら、文は空、画像はなし、数値は 0（部品の最小と最大の間に収める）、チェックは外した状態とします。文の一部の列だけが null なら、そこを空にします。`Image` の列の値は、`Assets.json` の素材の ID です。
+
+消えていく途中の部品は、消え始めたときの内容を保ちます。
+
 ### プログラムが行う処理（`RuntimeCall`）
 
-| 名前 | 場所（シーン / 部品 / きっかけ） | 完了 | 内容 |
-| --- | --- | --- | --- |
-| SaveSettings | Setting / - / Footer の Back_Click | 待つ | 設定を保存する |
-| SelectCategory | Shop / Categories / Categories_Submit | 待つ | 選んだ大カテゴリーの、小カテゴリーと品を用意する |
-| ShowGoods | Shop / Small0 / Small0_Selected | 待つ | 選んだ小カテゴリーの品に替える |
-| ShowGoods | Shop / Small1 / Small1_Selected | 待つ | 選んだ小カテゴリーの品に替える |
-| ShowGoods | Shop / Small2 / Small2_Selected | 待つ | 選んだ小カテゴリーの品に替える |
-| ShowGoodsDetail | Shop / Goods / Goods_Focus | 待たない | 選んでいる品の説明を表示する |
-| ChangeWearer | Shop / WearerPrevious / WearerPrevious_Click | 待つ | 装備する人を、前の人に替える |
-| ChangeWearer | Shop / WearerNext / WearerNext_Click | 待つ | 装備する人を、次の人に替える |
-| ShowGoodsDetail | Shop / - / GoodsList_Shown | 待たない | 選んでいる品の説明を表示する |
-| BuyGoods | Shop / - / ConfirmBuy_Shown | 待つ | 選んだ品を 1 つ買い、所持金を減らして保存する |
-| EquipGoods | Shop / - / ConfirmEquip_Shown | 待つ | 買った品を、今の「装備する人」に装備する |
-| LoadGame | Title / Continue / Continue_Click | 待つ | 最後に保存したデータを読み込む |
+| 名前 | 場所（シーン / 部品 / きっかけ） | 引数 | 結果 | 完了 | 内容 |
+| --- | --- | --- | --- | --- | --- |
+| SaveSettings | Setting / - / Footer の Back_Click | なし | なし | 待つ | 設定を保存する |
+| BuyGoods | Shop / - / ConfirmBuy_Shown | `goods` = 選んだもの `shop.goods`、`wearer` = 選んだもの `shop.wearer` | `Equippable`、`Bought`、`Full`、`Failed` | 待つ | 品 goods を 1 つ買い、所持金を減らし、持ち物に加えて保存する。wearer が装備できる品なら Equippable、できない品なら Bought を返す。持ち物の数が上限なら、何も変えずに Full を返す |
+| EquipGoods | Shop / - / ConfirmEquip_Shown | `goods` = 選んだもの `shop.goods`、`wearer` = 選んだもの `shop.wearer` | `Equipped`、`Failed` | 待つ | 品 goods を、wearer に装備して保存する。できたら Equipped を返す |
+| LoadGame | Title / Continue / Continue_Click | なし | なし | 待つ | 最後に保存したデータを読み込む |
 
 ### プログラムが選ぶ分岐（`Branch`）
 
 | 場所（シーン / 部品 / きっかけ） | 行き先 | 条件 |
 | --- | --- | --- |
-| Shop / - / ConfirmBuy_Shown | 装備できる品を買えた | 今の「装備する人」が装備できる品を買えた |
-| Shop / - / ConfirmBuy_Shown | 装備できない品を買えた |  |
-| Shop / - / ConfirmBuy_Shown | 持ちきれない | 持ち物の数が上限に達している |
 | Title / Continue / Continue_Click | セーブデータあり | 保存したデータが 1 つ以上ある |
 | Title / Continue / Continue_Click | セーブデータなし |  |
 
@@ -726,21 +760,36 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 | `key` | 型 | 場所 | 使う番号 | 説明 |
 | --- | --- | --- | --- | --- |
-| shop.selected.buyQuestion | Text | ConfirmBuy / Question |  | 選んだ品の名前と値段を入れる |
-| shop.selected.equipQuestion | Text | ConfirmEquip / Question |  | 買った品の名前を入れる |
 | setting.messageSpeed | Text | SettingGame / Slow |  | 選ばれているボタンの value を保存する |
 | setting.messageSpeed | Text | SettingGame / Normal |  | 選ばれているボタンの value を保存する |
 | setting.messageSpeed | Text | SettingGame / Fast |  | 選ばれているボタンの value を保存する |
 | setting.vibration | Boolean | SettingGame / Vibration |  |  |
 | setting.bgmVolume | Number | SettingSound / BgmVolume |  | 0〜1。動かすたびに、音の大きさに反映する |
 | setting.seVolume | Number | SettingSound / SeVolume |  | 0〜1。動かすたびに、音の大きさに反映する |
-| player.money | Integer | Shop / Money |  | 所持金。買った後、すぐに反映する |
-| shop.message | Text | Shop / TalkText |  | 店の人の言葉。ステートが替わるたびに、プログラムが替える |
-| shop.categories | List | Shop / Categories |  |  |
-| shop.goods | List | Shop / Goods |  |  |
-| shop.selected.icon | Image | Shop / DetailIcon |  |  |
-| shop.selected.description | Text | Shop / DetailText |  | 選んでいる品の説明。2 行まで |
-| shop.wearer | Text | Shop / WearerName |  | 装備する人の名前 |
+
+### テーブルから読む表示（`data.from`）
+
+| テーブル | 場所 | 内容 | 行 | 選んだもの |
+| --- | --- | --- | --- | --- |
+| Goods | ConfirmBuy / Question | {name}を {price} G で買いますか？ | 選んだもの `shop.goods` |  |
+| Goods | ConfirmEquip / Question | {name}を 装備しますか？ | 選んだもの `shop.goods` |  |
+| Player | Shop / Money | {money} G |  |  |
+| ShopMessage | Shop / TalkText | `text` | Shop の今のステート |  |
+| GoodsCategory | Shop / Categories | `icon` ← `icon`、`name` ← `name` |  | shop.category |
+| GoodsSubCategory | Shop / SubCategories | `text` ← `name` | `category` Equal 選んだもの `shop.category` | shop.subCategory |
+| Goods | Shop / Goods | `icon` ← `icon`、`name` ← `name`、`price` ← `price` | `sub_category` Equal 選んだもの `shop.subCategory` | shop.goods |
+| Goods | Shop / DetailIcon | `icon` | 選んだもの `shop.goods` |  |
+| Goods | Shop / DetailText | `description` | 選んだもの `shop.goods` |  |
+| Member | Shop / WearerName | `name` | 選んだもの `shop.wearer` |  |
+
+### 選んだもの（`selections`）
+
+| 名前 | テーブル | 始めの値 | 説明 |
+| --- | --- | --- | --- |
+| `shop.category` | GoodsCategory | なし | 選んだ大カテゴリー |
+| `shop.subCategory` | GoodsSubCategory | なし | 選んだ小カテゴリーのタブ |
+| `shop.goods` | Goods | なし | カーソルのある品 |
+| `shop.wearer` | Member | 先頭の行 | 装備する人 |
 
 ### 選んだ番号（`indexKey`）
 

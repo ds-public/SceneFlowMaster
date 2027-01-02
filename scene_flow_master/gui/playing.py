@@ -76,9 +76,9 @@ class Playback:
     # ---- 分岐と、ランタイムの処理
 
     def _branch(self):
-        """答えを待っている分岐を区別する印。"""
-        entry = next(item for item in reversed(self.player.log) if item["action"] == "Branch" and "name" not in item)
-        return entry["scene"], entry["trigger"], tuple(self.player.question.names)
+        """答えを待っている分岐か処理を区別する印。"""
+        entry = self.player.question.entry
+        return entry["scene"], entry["trigger"], self.player.question.call, tuple(self.player.question.names)
 
     def _answer(self):
         while self.same_branch and self.player.question and (name := self.answers.get(self._branch())) is not None:

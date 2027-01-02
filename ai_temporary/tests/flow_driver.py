@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from gui_sample import LEFT, NONE
 from scene_flow_master.application.flowing import MOVING
 from scene_flow_master.gui.action_editor import NAMES
+from scene_flow_master.gui.data_fields import PickField
 from scene_flow_master.gui.fields import Check, Choice, Line, Memo, Tint
 
 MOVES = dict(GoToScreen="screen", OpenLayout="layout", OpenDialog="dialog")
@@ -95,7 +96,9 @@ class Hand:
     def fill(self, form, **values):
         for name, value in values.items():
             field = form.fields[name.replace("__", "-")]
-            if isinstance(field, Choice):
+            if isinstance(field, PickField):
+                self.pick_value(field, value)
+            elif isinstance(field, Choice):
                 index = field.index_of(value)
                 assert index >= 0, (name, value)
                 field.setCurrentIndex(index)
@@ -114,6 +117,34 @@ class Hand:
                 field.click()
             else:
                 field.setValue(float(value))
+
+    def pick_value(self, field, value):
+        """一覧を順に開き、value の項目を選ぶ。決まった値は、行の一覧になければ入力する。"""
+        def search(menu, depth):
+            menu.aboutToShow.emit()
+            for entry in menu.actions():
+                if not entry.menu() and entry.data() == value and not entry.isSeparator():
+                    return entry
+            for entry in menu.actions():
+                if depth and entry.menu() and entry.isEnabled() and (found := search(entry.menu(), depth - 1)):
+                    return found
+            return None
+        if field.known == value:
+            return
+        entry = search(field.choices, 4)
+        if entry is None and isinstance(value, dict) and "const" in value:
+            const = value["const"]
+
+            def answer(dialog):
+                kind = "Boolean" if isinstance(const, bool) else "Text" if isinstance(const, str) else "Integer" if isinstance(const, int) else "Number"
+                if (index := dialog.kind.index_of(kind)) >= 0:
+                    dialog.kind.setCurrentIndex(index)
+                    dialog.kind.activated.emit(index)
+                dialog.line.setText("オン" if const is True else "オフ" if const is False else str(const))
+            self.answers.append(answer)
+            entry = next(item for item in field.choices.actions() if item.text() == "決まった値…")
+        assert entry is not None and entry.isEnabled(), (value, entry and entry.toolTip())
+        entry.trigger()
 
     # ---- まとまった操作
 
@@ -222,6 +253,21 @@ class Hand:
 
     def detail(self, editor, item, spot):
         values = {name: item[name] for name in ("history", "result", "asset", "volume", "name", "memo", "wait", "state", "overlap", "clearCalls") if name in item}
+        values |= {name: item[name] for name in ("selection", "by", "loop") if name in item}
+        for index, (name, spec) in enumerate(item.get("arguments", {}).items()):
+            self.click(editor, "引数を追加")
+            self.fill(editor.form, **{f"argument.{index}.value": spec})
+            if editor.form.fields[f"argument.{index}.name"].known != name:
+                self.fill(editor.form, **{f"argument.{index}.name": name})
+        if item["action"] == "RuntimeCall" and "results" in item:
+            self.fill(editor.form, useResults=True)
+            names = [name for name in item["results"] if name != "Failed"]
+            for index, name in enumerate(names):
+                if index:
+                    self.click(editor, "結果を追加")
+                self.fill(editor.form, **{f"result.{index}": name})
+            if "Failed" in item["results"]:
+                self.click(editor, "失敗したときの続きを書く")
         if item["action"] == "ShowToast":
             values |= {name: item[name] for name in ("text", "key", "slot", "duration") if name in item}
         if item["action"] == "OpenCommonDialog":
@@ -234,6 +280,10 @@ class Hand:
             self.fill(editor.form, title=True)
         while len(editor.value(editor.path)["buttons"]) < len(item["buttons"]):
             self.click(editor, "ボタンを追加")
+        while (many := len(editor.value(editor.path)["buttons"])) > len(item["buttons"]):
+            # それぞれのボタンの行に「削除」がある
+            [found for found in editor.form.findChildren(QPushButton) if found.text() == "削除" and found.isVisibleTo(editor)][-1].click()
+            assert len(editor.value(editor.path)["buttons"]) == many - 1
         values = {f"{part}.{name}": value for part in ("title", "message") for name, value in (item.get(part) or {}).items()}
         values |= {f"button.{index}" + ("" if name == "text" else f".{name}"): value for index, button in enumerate(item["buttons"]) for name, value in button.items()}
         return values | {name: item[name] for name in ("buttonAlign", "initialButton", "cancelButton", "closeOnBackdrop", "backdrop") if name in item}

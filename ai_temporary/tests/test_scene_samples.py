@@ -49,11 +49,14 @@ def settled(data):
 
 
 def plain(data, arranged=False):
-    """自動で整列する親の子は、アンカー、ピボット、位置を使わないため、比べない。"""
+    """自動で整列する親の子は、アンカー、ピボット、位置を使わないため、比べない。タブビューの中のタブでは、グループも使わない。"""
     for item in data.get("elements") or data.get("children") or [data["root"]] if "root" in data or "elements" in data or "children" in data else ():
         if arranged:
             item["rect"] = {name: value for name, value in item["rect"].items() if name == "sizeDelta"}
-        plain(item, item.get("arrange", "None") != "None")
+        if item["type"] == "TabView":
+            for tab in item["children"]:
+                tab.pop("group", None)
+        plain(item, item.get("arrange", "None") != "None" or item["type"] == "TabView")
     return data
 
 
@@ -93,5 +96,10 @@ def test_same_sample(name, qtbot, tmp_path, monkeypatch):
         hand.click(window.flow.inspector.scene_panel, "開始スクリーンに設定する")
     assert window.save()
     paths = [*wanted, *(f"Prefabs/{id}.json" for id in prefabs), f"{name}.sfm.json"]
-    gaps = [gap for path in paths for gap in differences(settled(plain(json.loads((root / path).read_bytes()))), settled(plain(json.loads((SAMPLES / name / path).read_bytes()))), path)]
+
+    def wanted_of(path):
+        data = json.loads((SAMPLES / name / path).read_bytes())
+        data.pop("testData", None)
+        return data
+    gaps = [gap for path in paths for gap in differences(settled(plain(json.loads((root / path).read_bytes()))), settled(plain(wanted_of(path))), path)]
     assert not gaps, "\n".join(gaps)

@@ -72,20 +72,13 @@
 				"size": null,
 				"align": "Center",
 				"verticalAlign": "Middle",
-				"wrap": false,
+				"wrap": true,
 				"overflow": "Visible",
 				"lineSpacing": 0,
 				"letterSpacing": 0,
 				"padding": [0, 0, 0, 0]
 			},
-			"data": {
-				"key": "shop.selected.equipQuestion",
-				"valueType": "Text",
-				"sample": "木の剣を 装備しますか？",
-				"format": "{value}",
-				"indexKeys": [],
-				"memo": "買った品の名前を入れる"
-			},
+			"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "format": "{name}を 装備しますか？" },
 			"tweens": { "enter": [], "exit": [] }
 		},
 		{

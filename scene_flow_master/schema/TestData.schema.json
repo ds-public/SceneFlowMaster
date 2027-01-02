@@ -1,0 +1,167 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "SceneFlowMaster TestData v1",
+	"type": "object",
+	"properties": {
+		"type": {
+			"type": "string",
+			"const": "TestData"
+		},
+		"formatVersion": {
+			"type": "integer",
+			"const": 1
+		},
+		"name": {
+			"type": "string",
+			"maxLength": 100,
+			"default": ""
+		},
+		"memo": {
+			"type": "string",
+			"maxLength": 4000,
+			"default": ""
+		},
+		"tables": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 200,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"maxLength": 400,
+						"minLength": 1
+					},
+					"additionalProperties": {
+						"type": [
+							"string",
+							"number",
+							"boolean",
+							"null",
+							"array"
+						],
+						"items": {
+							"type": [
+								"string",
+								"number",
+								"boolean",
+								"null"
+							]
+						}
+					}
+				}
+			},
+			"default": {}
+		},
+		"values": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 100,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": [
+					"string",
+					"number",
+					"boolean"
+				]
+			},
+			"default": {}
+		},
+		"selections": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 100,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": [
+					"string",
+					"number",
+					"boolean"
+				]
+			},
+			"default": {}
+		},
+		"calls": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 100,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"result": {
+						"type": [
+							"string",
+							"null"
+						],
+						"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+						"x-id": true,
+						"default": null
+					},
+					"seconds": {
+						"type": "number",
+						"minimum": 0,
+						"x-decimals": 3,
+						"default": 0
+					},
+					"tables": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"maxLength": 200,
+							"minLength": 1
+						},
+						"additionalProperties": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"propertyNames": {
+									"type": "string",
+									"maxLength": 400,
+									"minLength": 1
+								},
+								"additionalProperties": {
+									"type": [
+										"string",
+										"number",
+										"boolean",
+										"null",
+										"array"
+									],
+									"items": {
+										"type": [
+											"string",
+											"number",
+											"boolean",
+											"null"
+										]
+									}
+								}
+							}
+						},
+						"default": {}
+					}
+				},
+				"required": [],
+				"additionalProperties": false
+			},
+			"default": {}
+		}
+	},
+	"required": [
+		"type",
+		"formatVersion"
+	],
+	"additionalProperties": false
+}

@@ -661,6 +661,8 @@ def rename_published(project, prefab, group, name, to):
                 values["overrides"] = {name: None, to: element["overrides"][name]}
             if group == "properties" and element["type"] == "ListView" and any(name in item["values"] for item in element.get("sampleItems", ())):
                 values["sampleItems"] = [item | dict(values={to if key == name else key: value for key, value in item["values"].items()}) for item in element["sampleItems"]]
+            if group == "properties" and name in element.get("bind", {}):
+                values["bind"] = {name: None, to: element["bind"][name]}
             if group == "events" and element["type"] == "Prefab" and any(item["event"] == name for item in element["interactions"]):
                 saved = saved_element(project, document, element["id"])["interactions"]
                 values["interactions"] = [item | dict(event=to) if item["event"] == name else item for item in saved]

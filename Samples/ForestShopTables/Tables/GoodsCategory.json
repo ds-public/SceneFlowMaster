@@ -1,0 +1,17 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "大カテゴリー",
+	"memo": "お店で、最初に選ぶ分類",
+	"columns": [
+		{ "name": "id", "type": "int", "displayName": "識別子" },
+		{ "name": "name", "type": "string", "displayName": "名称" },
+		{ "name": "icon", "type": "string", "displayName": "アイコン", "description": "ForestShop の画像の素材の ID" }
+	],
+	"primaryKey": { "columns": [ "id" ] },
+	"rows": [
+		{ "id": 1, "name": "武器", "icon": "Sword" },
+		{ "id": 2, "name": "防具", "icon": "Shield" },
+		{ "id": 3, "name": "道具", "icon": "Potion" }
+	]
+}

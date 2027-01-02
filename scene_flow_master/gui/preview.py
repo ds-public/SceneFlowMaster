@@ -7,10 +7,11 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from ..adapters import settings, sounds
-from ..application import rendering, simulating, stating, viewing
+from ..application import queries, rendering, simulating, stating, tabling, viewing
 from ..core import guiding, states
 from ..core.player import MOUSE, SCROLLS, TOUCH
 from ..core.problem import Problem
+from ..core.structure import FAILED
 from . import theme
 from .gamepad import Gamepad
 from .guide_view import PADS
@@ -28,7 +29,7 @@ NARROW = "表示領域に収まりません。ウィンドウを広げると選�
 # 1 回に進める時間の上限（秒）。ウィンドウの移動などで止まった間の分を、まとめて進めない
 LEAP = 0.1
 LOGS = 500
-SHOWN = ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state")
+SHOWN = ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state", "selection")
 
 
 class PreviewWindow(QWidget):
@@ -43,6 +44,8 @@ class PreviewWindow(QWidget):
         self.audio = audio(self)
         self.audio.failed.connect(self._audio_failed)
         self.project = self.playback = self.newer = None
+        # 選んだ確認用データの ID。None なら既定のもの、空文字なら使わない
+        self.trial = None
         self.answers, self.buttons, self.memos = {}, set(), {}
         self.paused, self.last, self.rest, self.size_wanted = False, 0.0, 0.0, None
         self.logged, self.waiting, self.state, self.problem = 0, [], None, ""
@@ -133,9 +136,14 @@ class PreviewWindow(QWidget):
 
     def _build_controls(self):
         line = QHBoxLayout()
+        self.trials = self._combo("確認用データです。お金が少ないときや、品がないときなどの内容で、最初から再生します", self._trial_chosen)
+        self.trials_label = QLabel("確認用データ")
         self.play_button = self._button("一時停止", "再生を止めるか、続けます。止めている間は、動きの途中を確かめられます", self.toggle)
         line.addWidget(self.play_button)
         line.addWidget(self._button("最初から", "始めるシーンから、再生し直します", self.restart))
+        line.addSpacing(12)
+        line.addWidget(self.trials_label)
+        line.addWidget(self.trials)
         line.addSpacing(12)
         line.addWidget(QLabel("表示"))
         self.zooms = self._combo("仮想画面の大きさです。「全体」は、縦横比を保って、できるだけ大きく示します", self._choose_zoom)
@@ -175,7 +183,7 @@ class PreviewWindow(QWidget):
         box.addWidget(self.question_text)
         self.question_buttons = QVBoxLayout()
         box.addLayout(self.question_buttons)
-        self.same = self._check("同じ分岐では、前と同じ行き先を選ぶ", "一度選んだ分岐で、次から自動で同じ行き先へ進みます", settings.same_branch(), self._same_changed)
+        self.same = self._check("同じ分岐では、前と同じ行き先を選ぶ", "一度選んだ分岐で、次から自動で同じ行き先へ進みます。ランタイムの処理の結果も、同じように選びます", settings.same_branch(), self._same_changed)
         box.addWidget(self.same)
         column.addWidget(self.question_box)
         self.runtime_box, box = panel("ランタイムの処理")
@@ -194,7 +202,7 @@ class PreviewWindow(QWidget):
         column.addWidget(self.runtime_box)
         shown, box = panel("今の状態")
         self.fields = {}
-        for name in ("スクリーン", "レイアウト", "ダイアログ", "ステート", "遷移元", "選んだ番号", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
+        for name in ("スクリーン", "レイアウト", "ダイアログ", "ステート", "遷移元", "選んだ番号", "選んだもの", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
             line = QHBoxLayout()
             title, value = QLabel(name, objectName="weak"), plain()
             title.setFixedWidth(76)
@@ -227,7 +235,7 @@ class PreviewWindow(QWidget):
             state, caller = self.from_state.currentData(), self.from_caller.currentData()
         scene = scene or self.starts.currentData()
         if self.project is None or project.root != self.project.root:
-            self.answers, self.size_wanted = {}, None
+            self.answers, self.size_wanted, self.trial = {}, None, None
             self.touch.setChecked(False)
         behind = self.behind.currentData()
         self.project, model = project, project.model
@@ -243,6 +251,7 @@ class PreviewWindow(QWidget):
         self.starts.setCurrentIndex(max(0, self.starts.findData(scene)))
         self.behind.setCurrentIndex(max(0, self.behind.findData(behind)))
         self.fill_states(state, caller)
+        self.fill_trials()
         names = viewing.events(model)
         self.events.clear()
         for name, memo in names.items():
@@ -266,6 +275,22 @@ class PreviewWindow(QWidget):
             box.blockSignals(False)
         assets = model.assets.data["assets"].values()
         self.audio.load([sounds.place(project, item["path"]) for item in assets if item["kind"] == "Se"])
+        self.restart()
+
+    def fill_trials(self):
+        """確認用データを並べる。選んだものがなければ、既定のものとする。"""
+        tests, first = self.project.model.tests, self.project.model.project.data["testData"]
+        if self.trial and self.trial not in tests:
+            self.trial = None
+        self.trials.clear()
+        for id, text in (("", "使わない"), *((id, f"{id}　{item.data['name']}" if item.data["name"] else id) for id, item in sorted(tests.items()))):
+            self.trials.addItem(text + ("（既定）" if id == (first or "") else ""), id)
+        self.trials.setCurrentIndex(max(0, self.trials.findData((first or "") if self.trial is None else self.trial)))
+        for widget in (self.trials_label, self.trials):
+            widget.setVisible(bool(tests))
+
+    def _trial_chosen(self):
+        self.trial = self.trials.currentData()
         self.restart()
 
     def fill_states(self, state=None, caller=None):
@@ -340,7 +365,7 @@ class PreviewWindow(QWidget):
         self.behind.setVisible(not alone)
         self.behind_label.setVisible(not alone)
         self.canvas.area = self._area()
-        self.playback = Playback(self.project, self.canvas.area, self.audio, scene, None if alone else self.behind.currentData(),
+        self.playback = Playback(queries.using(self.project, self.trials.currentData()), self.canvas.area, self.audio, scene, None if alone else self.behind.currentData(),
                                  same_branch=self.same.isChecked(), manual_calls=self.manual.isChecked(), answers=self.answers,
                                  state=self.from_state.currentData(), caller=self.from_caller.currentData())
         self.playback.player.pad = self.pads.currentData() or "Xbox"
@@ -606,6 +631,9 @@ class PreviewWindow(QWidget):
             case "Branch":
                 return f"分岐の行き先（{'、'.join(mark.names)}）が選ばれるのを待っています。実際のゲームでは、プログラムが決めます。", \
                     "続けるには、右の「分岐の選択」で、行き先を選んでください。"
+            case "Result":
+                return f"ランタイムの処理「{mark.call}」の結果（{'、'.join(mark.names)}）が選ばれるのを待っています。実際のゲームでは、プログラムが決めます。", \
+                    "続けるには、右の「分岐の選択」で、結果を選んでください。"
             case "RuntimeCall":
                 return f"ランタイムの処理「{mark[0]}」が終わるのを待っています。", "続けるには、右の「ランタイムの処理」で、「完了したことにする」を押してください。"
             case "RuntimeEvent":
@@ -699,6 +727,7 @@ class PreviewWindow(QWidget):
                                 ステート="、".join(self._state_word(id, state, len(now["states"]) > 1) for id, state in now["states"].items()),
                                 遷移元=" → ".join(self._caller_words(player)),
                                 選んだ番号="、".join(f"{name} = {value}" for name, value in now["indices"].items()),
+                                選んだもの="\n".join(f"{name} = {self._row_word(player, name, value)}" for name, value in now["selections"].items()),
                                 カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), 入力モード=MODE_NAMES[now["mode"]], BGM=now["bgm"]).items():
             self.fields[name].setText(value or "なし")
         self._show_question(player)
@@ -712,6 +741,14 @@ class PreviewWindow(QWidget):
         document = self.project.model.scenes[scene]
         return (f"{scene_label(document)}: " if many else "") + stating.word(document, state)
 
+    @staticmethod
+    def _row_word(player, name, value):
+        """選んだ行のキーと、その名前。"""
+        if value is None:
+            return "なし"
+        table = getattr(player.source.tables, "found", {}).get(player.source.selections[name]["table"])
+        return str(value) if table is None else tabling.row_word(table, value)
+
     def _caller_words(self, player):
         """手前のシーンの、遷移元の記録。古い順に並べる。"""
         main = next((shown for shown in (player.base() + player.dialogs)[::-1] if shown.state and shown.callers), None)
@@ -723,27 +760,31 @@ class PreviewWindow(QWidget):
             widget.hide()
             widget.deleteLater()
         question = player.question
-        self.question_text.setText("行き先を選んでください" if question else "待っている分岐はありません")
+        call = question and question.call
+        text = f"処理「{call}」の結果を選んでください\n{self.memos.get(call) or '説明なし'}" if call else "行き先を選んでください" if question else "待っている分岐はありません"
+        self.question_text.setText(text)
         for name in question.names if question else ():
-            self.question_buttons.addWidget(self._button(name, "この行き先へ進みます", lambda name=name: self._choose(name)))
+            tip = "この行き先へ進みます" if not call else "処理が失敗したものとして、続きへ進みます" if name == FAILED else "この結果で、続きへ進みます"
+            self.question_buttons.addWidget(self._button(name, tip, lambda name=name: self._choose(name)))
         attach(self.question_box)
 
     def _describe(self, entry):
         target = "、".join(str(entry[key]) for key in SHOWN if key in entry)
         memo = self.memos.get(entry.get("name")) if entry["action"] == "RuntimeCall" else ""
-        return f"{entry['time'] / 1000:.2f}  {entry['action']}" + (f" → {target}" if target else "") + (f"（{memo}）" if memo else "") \
+        given = "、".join(f"{name} = {'なし' if value is None else value}" for name, value in entry.get("arguments", {}).items())
+        return f"{entry['time'] / 1000:.2f}  {entry['action']}" + (f" → {target}" if target else "") + (f"（{memo}）" if memo else "") + (f"\n        {given}" if given else "") \
             + f"\n        {entry['scene']} / {entry['trigger'] or '-'}"
 
     def _show_logs(self, player):
         for item, entry in list(self.waiting):
-            if "name" in entry:
+            if ("name" if entry["action"] == "Branch" else "result") in entry:
                 item.setText(self._describe(entry))
                 self.waiting.remove((item, entry))
         for entry in player.log[self.logged:]:
             item = QListWidgetItem(self._describe(entry))
             item.setData(ROLE, (entry["scene"], entry["trigger"] or ""))
             self.logs.insertItem(0, item)
-            if entry["action"] == "Branch" and "name" not in entry:
+            if entry["action"] == "Branch" and "name" not in entry or entry["action"] == "RuntimeCall" and "result" not in entry:
                 self.waiting.append((item, entry))
         self.logged = len(player.log)
         while self.logs.count() > LOGS:

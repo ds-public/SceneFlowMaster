@@ -7,6 +7,7 @@ from ..application import library
 from ..core.problem import Problem
 from . import theme
 from .compositor import converted
+from .data_settings import DataSettings
 from .fields import Choice, Line, Maybe, Memo, Real, Several, Tint
 from .flow_inspector import button, line
 from .guide_view import IconDialog
@@ -41,7 +42,7 @@ class CursorView(QWidget):
         draw_sample(painter, self.rect().toRectF().adjusted(6, 6, -6, -6), self.image, "#FF2A3038")
 
 
-class CommonPage(SettingDesk):
+class CommonPage(DataSettings, SettingDesk):
     def __init__(self, host):
         super().__init__(host)
         column = QVBoxLayout(self)
@@ -67,7 +68,7 @@ class CommonPage(SettingDesk):
         model = self.model
         key = (repr({id: (item["name"], item["kind"]) for id, item in model.assets.data["assets"].items()}),
                repr({id: item.data["name"] for id, item in model.scenes.items() if item.kind == "Screen"}),
-               repr({id: item["name"] for id, item in model.styles.data["styles"].items()}))
+               repr({id: item["name"] for id, item in model.styles.data["styles"].items()}), *self.data_key())
         if key != self.key:
             self.key = key
             self.rebuild()
@@ -101,7 +102,7 @@ class CommonPage(SettingDesk):
 
     def groups(self):
         return (("プロジェクト", self.build_project), ("解像度", self.build_resolution), ("既定のフォント", self.build_font), ("画面の切り替え", self.build_fade),
-                ("共通の SE", self.build_se), ("カーソル", self.build_cursor), ("入力ガイド", self.build_guide))
+                ("共通の SE", self.build_se), ("カーソル", self.build_cursor), ("入力ガイド", self.build_guide), ("実データ", self.build_data))
 
     def build_project(self):
         self.add("name", "名前", Line("", lambda value: self.set("name", value, "プロジェクトの名前を変える"), "プロジェクトの選択と、ウィンドウの題名に示します。日本語を使えます"))

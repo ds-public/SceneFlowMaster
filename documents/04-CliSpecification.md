@@ -41,13 +41,15 @@ python -m scene_flow_master <コマンド> [対象] [オプション]
 | `list [--kind 種別]` | シーン、プレハブ、スタイル、素材の一覧 |
 | `get 種別 ID [--element 部品]` | 定義 |
 | `flow [--from シーン \| --states シーン]` | 遷移の一覧。[データ形式 第 12 章](03-DataFormat.md#12-指示書の遷移の一覧) と同じ形。`--states シーン` は、そのシーンのステートと、その遷移だけを示す。`--from` とは同時に使えない |
-| `refs 種別 ID` | 参照元 |
+| `refs 種別 ID` | 参照元。選んだものは、`refs selection 名前` で調べる |
 | `rects シーン [--size WxH] [--scene-state ステート]` | 部品ごとの、画面の上での位置と大きさ。`--scene-state` を省くと、ステートに関わらず、すべての部品を示す |
+| `tables` | TableMaster から読み込んだテーブルの一覧。表示名、説明、種類、件数、列（型、null を許すか、配列の長さ、参照先）、キーを示す。使わないプロジェクトでは、`path` を `null` とし、空の一覧を返す |
+| `rows シーン --element 部品 [--screen ID] [--scene-state ステート] [--caller ステート] [--test-data ID]` | テーブルから読む `ListView` か `TabView` の、絞り込みと並べ替えを終えた行。テーブル、選んだものの名前と今のキー、行ごとのキー、有効か、列の値を示す。そのシーンとステートを表示し始めたときのものとする |
 | `validate [シーン]` | 検証の結果 |
 | `history` | 保存の履歴 |
 | `autosaves` | 自動で退避したデータの一覧 |
 
-種別は、`project`、`screen`、`layout`、`dialog`、`prefab`、`style`、`tween-preset`、`asset`、`input` とする。
+種別は、`project`、`screen`、`layout`、`dialog`、`prefab`、`style`、`tween-preset`、`asset`、`input`、`test-data` とする。
 
 ### 3.2 作業区間
 
@@ -89,6 +91,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `--phase enter\|shown\|exit`、`--time 秒` | `shown`、0 | Tween の途中の姿。描く対象に当てはめる。スクリーンでは、レイアウトにも当てはめる |
 | `--mode モード` | `MousePointer` | 入力ガイドアイコンの図柄を決める入力モード。カーソルは変わらない |
 | `--gamepad 種類` | `Xbox` | 入力ガイドアイコンの、ゲームパッドの種類。`Xbox`、`DualShock4`、`DualSense`、`Switch` |
+| `--test-data ID` | 管理ファイルの `testData` | 使う[確認用データ](03-DataFormat.md#135-確認用データ) |
 | `--guides` | なし | 部品の枠と ID を重ねる |
 
 部品は、ID で指定する。プレハブの中は `部品/ID`、リストの項目は `部品#番号`（0 から）とし、番号を省くと最初の項目とする。複数のシーンを重ねるときは、描く対象、手前のシーンの順に探す。`シーン/部品` と書くと、シーンを決められる。
@@ -101,7 +104,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 
 ### 3.5 プレビューの操作
 
-`simulate --input FILE [--output-dir DIR]` は、手順のとおりにプレビューを進め、結果を返す。
+`simulate --input FILE [--output-dir DIR] [--test-data ID]` は、手順のとおりにプレビューを進め、結果を返す。`--test-data` は、`render` と同じとする。
 
 ```json
 {
@@ -131,10 +134,10 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `state`（スクリーンのステート）、`calls`（その遷移元の記録。古い順）、`states`（ステートを持つ、表示中のシーンごとのステート）、`screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`indices`（選んだ番号。`{ "key", "value" }` の配列で、書いたものだけを比べる。値がなければ `null`）、`ended`（終了したか）が一致しなければ、エラーとする |
+| `Expect` | `state`（スクリーンのステート）、`calls`（その遷移元の記録。古い順）、`states`（ステートを持つ、表示中のシーンごとのステート）、`screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`indices`（選んだ番号。`{ "key", "value" }` の配列で、書いたものだけを比べる。値がなければ `null`）、`selections`（選んだもののキー。書き方は `indices` と同じ）、`texts`（部品が示している文。`key` は部品の名前）、`ended`（終了したか）が一致しなければ、エラーとする |
 
-- `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
-- 結果には、手順ごとに、表示中のシーン、履歴、ステート（`state`、`calls`、`states`）、選んだ要素の番号（`indices`。`indexKey` をキーとする）、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
+- `choose` は、そのステップから始まる動作で達する分岐の行き先と、`RuntimeCall` の結果の名前を、順に指定する。続く `Wait` の間に始まる動作（移った先のステートの `Shown` など）でも、残りを使う。`RuntimeCall` では、`results` があるときだけ使い、確認用データより優先する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
+- 結果には、手順ごとに、表示中のシーン、履歴、ステート（`state`、`calls`、`states`）、選んだ要素の番号（`indices`。`indexKey` をキーとする）、選んだもののキー（`selections`）、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
 - `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さ、`gamepad` は、ゲームパッドの種類（既定は `Xbox`）とする。`state` は、始めるシーンのステート（省くと最初のもの）、`caller` は、その遷移元とする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
 
@@ -200,6 +203,8 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | --- | --- | --- |
 | プロジェクト | `SetProject` | `values` |
 | 入力の割り当て | `SetInput`、`RenameInput`、`DeleteInput` | `id`、`values`、`to` |
+| 選んだもの | `RenameSelection` | `id`、`to` |
+| 確認用データ | `SetTestData`、`RenameTestData`、`DeleteTestData` | `id`、`values`、`to` |
 | シーン | `CreateScene`、`SetScene`、`DuplicateScene`、`RenameScene`、`DeleteScene` | `kind`、`id`、`values`、`to` |
 | 使うレイアウト | `SetScreenLayout`、`RemoveScreenLayout`、`MoveScreenLayout` | `screen`、`layout`、`initial`、`overrides`、`index` |
 | UI 部品 | `AddElement`、`SetElement`、`DuplicateElement`、`RenameElement`、`DeleteElement` | `scene`、`id`、`parent`、`index`、`element`、`values` |
@@ -226,6 +231,9 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - `keepPosition` は、既定で `true` とし、画面の上での位置、大きさ、角度を保つ。`MoveElement` では、親が変わる場合だけ働く。
 - 自動で整列する部品は、`AlignElements` と `DistributeElements` で動かせない。
 - 既定の `id` の付け方はない。`DuplicateElement` などでも、新しい ID を `to` で指定する。子孫の ID が重なる場合は、番号を付け、結果に示す。
+- 選んだものは、`SetProject` の `selections` で加え、変え、`null` で消す。`RenameSelection` は、使っている部品と動作も直す。
+- `SetTestData` は、同じ ID がなければ作る。既定に使っている確認用データは削除できない。既定は、`SetProject` の `testData` で選ぶ。
+- テーブルの画像の列で使っている素材は、削除できない。名前を変えるときは、確認を求める。テーブルの中の ID は変わらないため、TableMaster で直す。
 - `SetInput`、`SetStyle`、`SetTweenPreset`、`SetAsset` は、同じ ID がなければ作る。既定の入力は、名前の変更と削除ができない。
 - `values` では、`id`、`type`、`locked` と、子の部品（`elements`、`children`、`root`）を変えられない。
 - `MoveScene` は、シーンの一覧での順を変える。`group` に、入れるグループの ID を書く。`null` はグループの外、省略は今と同じ場所とする。`index` は、同じ種類の、同じグループの中の番号とし、元の場所から取り除いた後で数える。`list` は、一覧に示す順で返し、グループに入っているシーンには `group` を付ける。
@@ -330,6 +338,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | 素材の管理 | `import`、素材の操作 |
 | プレビュー | `simulate` |
 | 検証、参照元の確認 | `validate`、`refs` |
+| 実データ、確認用データの編集 | `tables`、`rows`、`SetProject`、`RenameSelection`、`SetElement`、確認用データの操作、`--test-data` |
 | 履歴、復旧 | `history`、`undo`、`redo`、`autosaves`、`recover`、`discard-autosave` |
 | 指示書の出力 | `deploy` |
 | ロック | `Lock`、`Unlock` |

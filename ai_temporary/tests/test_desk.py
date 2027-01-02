@@ -409,8 +409,12 @@ def plainly(value):
 def test_every_setting(shop):
     window, page = shop.window, show(shop, shop.window.common)
     # トーストと汎用ダイアログは、それぞれの画面で編集する
+    # 実データの設定は、test_data_pages.py で確かめる
+    data = {"tables.path", "selections", "testData", "callFailed"}
     wanted = {name for name in leaves(shop.model.schemas["SceneFlowProject"]) if not name.startswith(("toast.", "commonDialog."))}
+    assert data <= wanted
     assert wanted == {name for name in page.fields if not name.endswith("-play")}
+    wanted -= data
     window.replies[:] = [0]
     shop.fill(page, **{"resolution.mode": "Variable"})
     assert len(window.asked) == 1
@@ -500,7 +504,9 @@ def test_go_to_every_reference(shop):
         page = window.tabs.currentWidget()
         file = place["file"]
         seen.add(type(page).__name__)
-        if place.get("element"):
+        if file.startswith("TestData/"):
+            assert page.id == Path(file).stem
+        elif place.get("element"):
             assert page.canvas.chosen == [place["element"]] and page.id in (place.get("scene"), Path(file).stem)
         elif place.get("scene"):
             assert page is window.flow and page.selected() == place["scene"]
@@ -512,7 +518,7 @@ def test_go_to_every_reference(shop):
             assert page in window.notices() and page.path == ("commonDialog" if place["path"].startswith("c") else "toast.slots.0")
         else:
             assert page is window.common
-    assert seen == {"ScenePage", "FlowPage", "StylePage", "CommonPage", "ToastPage", "CommonDialogPage"} and not window.asked
+    assert seen == {"ScenePage", "FlowPage", "StylePage", "CommonPage", "ToastPage", "CommonDialogPage", "TrialPage"} and not window.asked
     window.go(dict(file="Assets.json", path="assets.Hand.path"))
     assert window.assets.chosen == ["Hand"]
     window.go(dict(file=shop.model.project.file, path="inputs.Menu.keys[0]"))

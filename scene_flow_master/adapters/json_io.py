@@ -43,7 +43,11 @@ def _decimals(validator, digits, value, schema):
 def _one_of(validator, parts, value, schema):
     """どの定義を使うかを項目の値で決め、その定義の問題だけを示す。"""
     key = schema.get("x-discriminator")
-    if key is None:
+    if "x-present" in schema:
+        # 型の誤りは、type で示す
+        if isinstance(value, dict):
+            yield from validator.descend(value, parts[schema["x-present"] not in value])
+    elif key is None:
         yield from Draft202012Validator.VALIDATORS["oneOf"](validator, parts, value, schema)
     elif not isinstance(value, dict):
         yield ValidationError("オブジェクトにしてください")

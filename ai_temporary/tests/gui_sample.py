@@ -99,18 +99,18 @@ FOREST = {
         *press("Up", "Submit"), *expect(screen="Opening"), *MOVIE, *expect(screen="Shop", state="Top", focus="Buy", bgm="ForestTheme"),
         *press("Submit"), *expect(state="Category", calls=["Top"], focus="Categories#0"), *press("Down", "Cancel"), *expect(state="Top", calls=[], focus="Buy"),
         *press("Submit"), *expect(focus="Categories#1"), *press("Submit"), *expect(state="GoodsList", calls=["Top", "Category"], focus="Goods#0"),
-        *press("TabNext", "WearerNext", "Down", "Submit"), *expect(state="ConfirmBuy", calls=["Top", "Category", "GoodsList"], dialogs=["ConfirmBuy"], focus="Yes"),
+        *press("TabPrevious", "WearerNext", "Down", "Submit"), *expect(state="ConfirmBuy", calls=["Top", "Category", "GoodsList"], dialogs=["ConfirmBuy"], focus="Yes"),
         *press("Cancel"), *expect(state="GoodsList", dialogs=[], focus="Goods#1"),
-        *press("Submit", choose=["装備できる品を買えた"]), *press("Submit"), *expect(state="ConfirmEquip", calls=["Top", "Category", "GoodsList"], dialogs=["ConfirmEquip"], focus="Yes"),
+        *press("Submit", choose=["Equippable"]), *press("Submit", choose=["Equipped"]), *expect(state="ConfirmEquip", calls=["Top", "Category", "GoodsList"], dialogs=["ConfirmEquip"], focus="Yes"),
         *press("Submit"), *expect(state="GoodsList", calls=["Top", "Category"], dialogs=[], focus="Goods#1", toasts=said("装備しました")), WAIT, WAIT,
-        *press("Submit", choose=["装備できない品を買えた"]), *press("Submit"), *expect(state="GoodsList", toasts=said("お買い上げ ありがとう！")),
+        *press("Submit", choose=["Bought"]), *press("Submit"), *expect(state="GoodsList", toasts=said("お買い上げ ありがとう！")),
         *press("Cancel"), *expect(state="Category", focus="Categories#1"), *press("Cancel"), *expect(state="Top", focus="Buy"), *press("Cancel", "Cancel"), *expect(screen="Title", state=None), *press("Up"), *press("Submit"), *expect(commonDialog=True, focus="Button1"), *press("Left"), *press("Submit"), *expect(ended=True)],
     "Mouse": [
         WAIT, *click("Setting"), *click("TabGame"), *click("Vibration"), *click("Fast"), *click("TabSound"), *click("BgmVolume"), *click("Back"),
         *expect(screen="Title"), *click("Continue", choose=["セーブデータなし"]), *expect(toasts=said("セーブデータがありません")), *click("Start"), *click("Skip"),
-        *expect(screen="Shop", state="Top"), *click("Buy"), *click("Categories", item=0), *expect(state="GoodsList"), *click("Small1"), *click("WearerNext"),
-        *click("Goods", item=1, choose=["持ちきれない"]), *expect(state="ConfirmBuy", dialogs=["ConfirmBuy"]), *click("Yes"), *expect(state="GoodsList", toasts=said("これ以上は持てません")), WAIT, WAIT,
-        *click("Goods", item=1, choose=["装備できる品を買えた"]), *click("Yes"), *expect(state="ConfirmEquip", dialogs=["ConfirmEquip"]), *click("No"), *expect(state="GoodsList", dialogs=[]),
+        *expect(screen="Shop", state="Top"), *click("Buy"), *click("Categories", item=0), *expect(state="GoodsList"), *click("SubCategories", item=1), *click("WearerNext"),
+        *click("Goods", item=1, choose=["Full"]), *expect(state="ConfirmBuy", dialogs=["ConfirmBuy"]), *click("Yes"), *expect(state="GoodsList", toasts=said("これ以上は持てません")), WAIT, WAIT,
+        *click("Goods", item=1, choose=["Equippable"]), *click("Yes"), *expect(state="ConfirmEquip", dialogs=["ConfirmEquip"]), *click("No"), *expect(state="GoodsList", dialogs=[]),
         *click("Back"), *click("Back"), *expect(state="Top"), *click("Leave"), *expect(screen="Title"), *click("Quit"), *click("@CommonDialog/Button0"), *expect(ended=True)],
 }
 TASKS = {
@@ -167,6 +167,8 @@ class Driver:
         scene, _, rest = name.partition("/")
         for shown in (self.player.base() + self.player.dialogs)[::-1]:
             node = self.player._target(self.player.stage(shown), rest if rest and shown.id == scene else name)
+            if node is None and "item" in step and (view := self.player.stage(shown).find(step["element"])) and view.element["type"] == "TabView":
+                node = view.children[step["item"]]
             if node:
                 return layout.apply(node.matrix, [size / 2 for size in node.size])
         raise AssertionError(name)

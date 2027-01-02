@@ -1,0 +1,14 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "プレイヤー",
+	"memo": "持ち主の情報。1 行だけ",
+	"kind": "readWrite",
+	"rowMode": "single",
+	"columns": [
+		{ "name": "money", "type": "int", "range": [ 0, 9999999 ], "displayName": "所持金" }
+	],
+	"rows": [
+		{ "money": 1200 }
+	]
+}

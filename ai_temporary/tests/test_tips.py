@@ -16,6 +16,8 @@ from gui_sample import Silent
 from scene_driver import Artist
 from scene_flow_master.application import composing, library
 from scene_flow_master.gui import desk, flow_page, prefab_page, problem_list, scene_page, start, tips
+from scene_flow_master.gui.data_fields import ConstDialog
+from scene_flow_master.gui.data_settings import RenameDialog, SelectionDialog
 from scene_flow_master.gui.deploy_dialog import DeployDialog
 from scene_flow_master.gui.guide_view import IconDialog
 from scene_flow_master.gui.help import AboutDialog
@@ -126,6 +128,10 @@ def test_desks(shop):
     for id in ("Submit", "Map"):
         window.common.inputs.select(id)
         missing += check(window.common)
+    page = window.open_tests()
+    for id in shop.model.tests:
+        page.select(id)
+        missing += check(page)
     window.play("Title")
     missing += check(window.preview)
     assert not missing, "\n".join(sorted(set(missing)))
@@ -139,7 +145,8 @@ def test_dialogs(shop, tmp_path):
     made = [
         AboutDialog(window), IconDialog(window, project), DeployDialog(window), HistoryDialog(window), AutosaveDialog(window), ImportDialog(window, {}, files), PressDialog(window), desk.PlaceDialog(window, "x", [dict(scene="Title")]),
         WordsDialog(window, "x", "決定"), NameDialog(window, "x", "x", "A", []), StateDialog(window, "A", []), NoteDialog(window), PartDialog(window, project, "Title"), SceneDialog(window, project, "Screen"), SuppressDialog(window, "x", "Start"),
-        SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window)]
+        SuppressDialog(window, "x", None, "y"), PresetDialog(window, [], "A"), NewProject(window, tmp_path), Start([str(project.root)], window),
+        SelectionDialog(window, project.model), RenameDialog(window, "shop.goods", ["shop.goods"]), ConstDialog(window, 1, {"Integer", "Text"})]
     missing = []
     for dialog in made:
         dialog.show()

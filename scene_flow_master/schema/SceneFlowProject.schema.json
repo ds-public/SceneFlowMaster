@@ -1730,6 +1730,76 @@
 			"additionalProperties": false,
 			"default": {}
 		},
+		"tables": {
+			"type": [
+				"object",
+				"null"
+			],
+			"properties": {
+				"path": {
+					"type": "string",
+					"pattern": "^(?!/)[^\\\\:]+(?![\\s\\S])",
+					"maxLength": 400
+				}
+			},
+			"required": [
+				"path"
+			],
+			"additionalProperties": false,
+			"default": null
+		},
+		"selections": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 100,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"table": {
+						"type": "string",
+						"maxLength": 200,
+						"minLength": 1
+					},
+					"initial": {
+						"type": "string",
+						"enum": [
+							"None",
+							"First"
+						],
+						"default": "None"
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000,
+						"default": ""
+					}
+				},
+				"required": [
+					"table"
+				],
+				"additionalProperties": false
+			},
+			"default": {}
+		},
+		"testData": {
+			"type": [
+				"string",
+				"null"
+			],
+			"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+			"x-id": true,
+			"x-ref": "test-data",
+			"default": null
+		},
+		"callFailed": {
+			"type": "string",
+			"maxLength": 1000,
+			"minLength": 1,
+			"default": "処理に失敗しました"
+		},
 		"inputs": {
 			"type": "object",
 			"properties": {

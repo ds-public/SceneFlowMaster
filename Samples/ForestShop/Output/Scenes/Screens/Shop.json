@@ -113,14 +113,7 @@
 						"letterSpacing": 0,
 						"padding": [0, 0, 0, 0]
 					},
-					"data": {
-						"key": "player.money",
-						"valueType": "Integer",
-						"sample": 1200,
-						"format": "{value} G",
-						"indexKeys": [],
-						"memo": "所持金。買った後、すぐに反映する"
-					},
+					"data": { "from": { "table": "Player" }, "format": "{money} G" },
 					"tweens": { "enter": [], "exit": [] }
 				}
 			]
@@ -318,14 +311,7 @@
 						"letterSpacing": 0,
 						"padding": [0, 0, 0, 0]
 					},
-					"data": {
-						"key": "shop.message",
-						"valueType": "Text",
-						"sample": "いらっしゃい！ 何にする？",
-						"format": "{value}",
-						"indexKeys": [],
-						"memo": "店の人の言葉。ステートが替わるたびに、プログラムが替える"
-					},
+					"data": { "from": { "table": "ShopMessage", "key": { "state": "Shop" } }, "value": "text" },
 					"tweens": { "enter": [], "exit": [] }
 				}
 			]
@@ -392,29 +378,18 @@
 					"fitItems": false,
 					"edge": "Exit",
 					"indexKey": null,
-					"sampleItems": [
-						{ "values": { "icon": "Sword", "name": "武器" }, "state": "Normal" },
-						{ "values": { "icon": "Shield", "name": "防具" }, "state": "Normal" },
-						{ "values": { "icon": "Potion", "name": "道具" }, "state": "Normal" }
-					],
-					"data": {
-						"key": "shop.categories",
-						"valueType": "List",
-						"sample": null,
-						"format": "{value}",
-						"indexKeys": [],
-						"memo": ""
-					},
+					"sampleItems": [],
+					"bind": { "icon": "icon", "name": "name" },
+					"selection": "shop.category",
+					"itemEnabledWhen": null,
+					"data": { "from": { "table": "GoodsCategory", "where": [], "orderBy": [] } },
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [
 						{
 							"id": "Categories_Submit",
 							"event": "ItemSubmit",
 							"memo": "",
-							"actions": [
-								{ "action": "RuntimeCall", "name": "SelectCategory", "memo": "選んだ大カテゴリーの、小カテゴリーと品を用意する", "wait": true },
-								{ "action": "CallState", "state": "GoodsList", "overlap": false }
-							]
+							"actions": [ { "action": "CallState", "state": "GoodsList", "overlap": false } ]
 						}
 					],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -456,10 +431,10 @@
 			},
 			"children": [
 				{
-					"id": "Small0",
-					"type": "TabButton",
-					"name": "",
-					"memo": "小カテゴリー。名前は、大カテゴリーに合わせてプログラムが替える",
+					"id": "SubCategories",
+					"type": "TabView",
+					"name": "小カテゴリー",
+					"memo": "",
 					"visible": true,
 					"enabled": true,
 					"opacity": 1,
@@ -468,142 +443,78 @@
 						"anchorMax": [0, 1],
 						"pivot": [0, 1],
 						"position": [8, -8],
-						"sizeDelta": [60, 20],
+						"sizeDelta": [192, 20],
 						"rotation": 0,
 						"scale": [1, 1]
 					},
-					"style": "Tab",
+					"style": null,
 					"styleOverrides": {},
-					"text": {
-						"value": "剣",
-						"font": null,
-						"size": null,
-						"align": "Center",
-						"verticalAlign": "Middle",
-						"wrap": false,
-						"overflow": "Visible",
-						"lineSpacing": 0,
-						"letterSpacing": 0,
-						"padding": [0, 0, 0, 0]
-					},
-					"group": "Small",
-					"selected": true,
-					"layout": null,
-					"scaleFromCenter": true,
-					"data": null,
-					"tweens": { "enter": [], "exit": [] },
-					"interactions": [
-						{
-							"id": "Small0_Selected",
-							"event": "Selected",
-							"memo": "",
-							"actions": [ { "action": "RuntimeCall", "name": "ShowGoods", "memo": "選んだ小カテゴリーの品に替える", "wait": true } ]
+					"arrange": "Horizontal",
+					"padding": [0, 0, 0, 0],
+					"spacing": [4, 0],
+					"childAlign": "TopLeft",
+					"indexKey": null,
+					"sampleItems": [],
+					"bind": { "text": "name" },
+					"selection": "shop.subCategory",
+					"itemEnabledWhen": null,
+					"data": {
+						"from": {
+							"table": "GoodsSubCategory",
+							"where": [ { "column": "category", "is": "Equal", "value": { "selection": "shop.category" }, "whenNone": "Empty" } ],
+							"orderBy": []
 						}
-					],
-					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
-					"focusable": true
-				},
-				{
-					"id": "Small1",
-					"type": "TabButton",
-					"name": "",
-					"memo": "小カテゴリー。名前は、大カテゴリーに合わせてプログラムが替える",
-					"visible": true,
-					"enabled": true,
-					"opacity": 1,
-					"rect": {
-						"anchorMin": [0, 1],
-						"anchorMax": [0, 1],
-						"pivot": [0, 1],
-						"position": [72, -8],
-						"sizeDelta": [60, 20],
-						"rotation": 0,
-						"scale": [1, 1]
 					},
-					"style": "Tab",
-					"styleOverrides": {},
-					"text": {
-						"value": "斧",
-						"font": null,
-						"size": null,
-						"align": "Center",
-						"verticalAlign": "Middle",
-						"wrap": false,
-						"overflow": "Visible",
-						"lineSpacing": 0,
-						"letterSpacing": 0,
-						"padding": [0, 0, 0, 0]
-					},
-					"group": "Small",
-					"selected": false,
-					"layout": null,
-					"scaleFromCenter": true,
-					"data": null,
 					"tweens": { "enter": [], "exit": [] },
-					"interactions": [
+					"children": [
 						{
-							"id": "Small1_Selected",
-							"event": "Selected",
+							"id": "SubCategoryTab",
+							"type": "TabButton",
+							"name": "",
 							"memo": "",
-							"actions": [ { "action": "RuntimeCall", "name": "ShowGoods", "memo": "選んだ小カテゴリーの品に替える", "wait": true } ]
+							"visible": true,
+							"enabled": true,
+							"opacity": 1,
+							"rect": {
+								"anchorMin": [0.5, 0.5],
+								"anchorMax": [0.5, 0.5],
+								"pivot": [0.5, 0.5],
+								"position": [0, 0],
+								"sizeDelta": [60, 20],
+								"rotation": 0,
+								"scale": [1, 1]
+							},
+							"style": "Tab",
+							"styleOverrides": {},
+							"text": {
+								"value": "小分類",
+								"font": null,
+								"size": null,
+								"align": "Center",
+								"verticalAlign": "Middle",
+								"wrap": false,
+								"overflow": "Visible",
+								"lineSpacing": 0,
+								"letterSpacing": 0,
+								"padding": [0, 0, 0, 0]
+							},
+							"group": null,
+							"selected": true,
+							"layout": null,
+							"scaleFromCenter": true,
+							"data": null,
+							"tweens": { "enter": [], "exit": [] },
+							"interactions": [],
+							"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
+							"focusable": true
 						}
-					],
-					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
-					"focusable": true
-				},
-				{
-					"id": "Small2",
-					"type": "TabButton",
-					"name": "",
-					"memo": "小カテゴリー。名前は、大カテゴリーに合わせてプログラムが替える",
-					"visible": true,
-					"enabled": true,
-					"opacity": 1,
-					"rect": {
-						"anchorMin": [0, 1],
-						"anchorMax": [0, 1],
-						"pivot": [0, 1],
-						"position": [136, -8],
-						"sizeDelta": [60, 20],
-						"rotation": 0,
-						"scale": [1, 1]
-					},
-					"style": "Tab",
-					"styleOverrides": {},
-					"text": {
-						"value": "弓",
-						"font": null,
-						"size": null,
-						"align": "Center",
-						"verticalAlign": "Middle",
-						"wrap": false,
-						"overflow": "Visible",
-						"lineSpacing": 0,
-						"letterSpacing": 0,
-						"padding": [0, 0, 0, 0]
-					},
-					"group": "Small",
-					"selected": false,
-					"layout": null,
-					"scaleFromCenter": true,
-					"data": null,
-					"tweens": { "enter": [], "exit": [] },
-					"interactions": [
-						{
-							"id": "Small2_Selected",
-							"event": "Selected",
-							"memo": "",
-							"actions": [ { "action": "RuntimeCall", "name": "ShowGoods", "memo": "選んだ小カテゴリーの品に替える", "wait": true } ]
-						}
-					],
-					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
-					"focusable": true
+					]
 				},
 				{
 					"id": "Goods",
 					"type": "ListView",
 					"name": "販売品",
-					"memo": "所持金が足りない項目は Disabled にする。項目を移るたびに、右の説明を替える",
+					"memo": "",
 					"visible": true,
 					"enabled": true,
 					"opacity": 1,
@@ -628,23 +539,25 @@
 					"fitItems": false,
 					"edge": "Loop",
 					"indexKey": null,
-					"sampleItems": [
-						{ "values": { "icon": "Sword", "name": "木の剣", "price": 50 }, "state": "Normal" },
-						{ "values": { "icon": "Sword", "name": "銅の剣", "price": 300 }, "state": "Normal" },
-						{ "values": { "icon": "Sword", "name": "鉄の剣", "price": 900 }, "state": "Normal" },
-						{ "values": { "icon": "Sword", "name": "鋼の剣", "price": 2400 }, "state": "Disabled" },
-						{ "values": { "icon": "Sword", "name": "銀の剣", "price": 5200 }, "state": "Disabled" },
-						{ "values": { "icon": "Sword", "name": "金の剣", "price": 9800 }, "state": "Disabled" }
-					],
-					"data": { "key": "shop.goods", "valueType": "List", "sample": null, "format": "{value}", "indexKeys": [], "memo": "" },
+					"sampleItems": [],
+					"bind": { "icon": "icon", "name": "name", "price": "price" },
+					"selection": "shop.goods",
+					"itemEnabledWhen": {
+						"all": [
+							{ "left": { "table": "Player", "column": "money" }, "is": "GreaterOrEqual", "right": { "column": "price" } }
+						]
+					},
+					"data": {
+						"from": {
+							"table": "Goods",
+							"where": [
+								{ "column": "sub_category", "is": "Equal", "value": { "selection": "shop.subCategory" }, "whenNone": "Empty" }
+							],
+							"orderBy": []
+						}
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [
-						{
-							"id": "Goods_Focus",
-							"event": "ItemFocused",
-							"memo": "説明を、選んでいる品のものに替える",
-							"actions": [ { "action": "RuntimeCall", "name": "ShowGoodsDetail", "memo": "選んでいる品の説明を表示する", "wait": false } ]
-						},
 						{
 							"id": "Goods_Submit",
 							"event": "ItemSubmit",
@@ -694,7 +607,7 @@
 					"id": "DetailIcon",
 					"type": "Image",
 					"name": "",
-					"memo": "選んでいる品の絵を 3 倍で表示する",
+					"memo": "",
 					"visible": true,
 					"enabled": true,
 					"opacity": 1,
@@ -712,14 +625,7 @@
 					"image": "Sword",
 					"fit": "Contain",
 					"tint": "#FFFFFFFF",
-					"data": {
-						"key": "shop.selected.icon",
-						"valueType": "Image",
-						"sample": "Sword",
-						"format": "{value}",
-						"indexKeys": [],
-						"memo": ""
-					},
+					"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "value": "icon" },
 					"tweens": { "enter": [], "exit": [] }
 				},
 				{
@@ -753,14 +659,7 @@
 						"letterSpacing": 0,
 						"padding": [0, 0, 0, 0]
 					},
-					"data": {
-						"key": "shop.selected.description",
-						"valueType": "Text",
-						"sample": "攻撃力 3。だれでも楽に振れる、軽い剣。",
-						"format": "{value}",
-						"indexKeys": [],
-						"memo": "選んでいる品の説明。2 行まで"
-					},
+					"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "value": "description" },
 					"tweens": { "enter": [], "exit": [] }
 				}
 			]
@@ -839,7 +738,7 @@
 							"id": "WearerPrevious_Click",
 							"event": "Click",
 							"memo": "",
-							"actions": [ { "action": "RuntimeCall", "name": "ChangeWearer", "memo": "装備する人を、前の人に替える", "wait": true } ]
+							"actions": [ { "action": "MoveSelection", "selection": "shop.wearer", "by": -1, "loop": true } ]
 						}
 					],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -901,14 +800,7 @@
 						"letterSpacing": 0,
 						"padding": [0, 0, 0, 0]
 					},
-					"data": {
-						"key": "shop.wearer",
-						"valueType": "Text",
-						"sample": "勇者",
-						"format": "{value}",
-						"indexKeys": [],
-						"memo": "装備する人の名前"
-					},
+					"data": { "from": { "table": "Member", "key": { "selection": "shop.wearer" } }, "value": "name" },
 					"tweens": { "enter": [], "exit": [] }
 				},
 				{
@@ -952,7 +844,7 @@
 							"id": "WearerNext_Click",
 							"event": "Click",
 							"memo": "",
-							"actions": [ { "action": "RuntimeCall", "name": "ChangeWearer", "memo": "装備する人を、次の人に替える", "wait": true } ]
+							"actions": [ { "action": "MoveSelection", "selection": "shop.wearer", "by": 1, "loop": true } ]
 						}
 					],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -1123,14 +1015,7 @@
 					{ "source": "Input", "input": "TabNext", "text": "種類" },
 					{ "source": "Input", "input": "Cancel", "text": "もどる" }
 				],
-				"triggers": [
-					{
-						"id": "GoodsList_Shown",
-						"event": "Shown",
-						"memo": "ItemFocused は、表示した直後には起きないため、ここで最初の説明を表示する",
-						"actions": [ { "action": "RuntimeCall", "name": "ShowGoodsDetail", "memo": "選んでいる品の説明を表示する", "wait": false } ]
-					}
-				]
+				"triggers": []
 			},
 			{
 				"id": "ConfirmBuy",
@@ -1152,36 +1037,42 @@
 								"dialog": "ConfirmBuy",
 								"results": {
 									"Yes": [
-										{ "action": "RuntimeCall", "name": "BuyGoods", "memo": "選んだ品を 1 つ買い、所持金を減らして保存する", "wait": true },
 										{
-											"action": "Branch",
-											"cases": [
-												{
-													"name": "装備できる品を買えた",
-													"memo": "今の「装備する人」が装備できる品を買えた",
-													"actions": [
-														{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
-														{ "action": "GoToState", "state": "ConfirmEquip", "overlap": false, "clearCalls": false }
-													]
-												},
-												{
-													"name": "装備できない品を買えた",
-													"memo": "",
-													"actions": [
-														{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
-														{ "action": "ShowToast", "text": "お買い上げ ありがとう！", "key": null, "slot": 0, "duration": null },
-														{ "action": "ReturnState", "overlap": false }
-													]
-												},
-												{
-													"name": "持ちきれない",
-													"memo": "持ち物の数が上限に達している",
-													"actions": [
-														{ "action": "ShowToast", "text": "これ以上は持てません", "key": null, "slot": 0, "duration": null },
-														{ "action": "ReturnState", "overlap": false }
-													]
-												}
-											]
+											"action": "RuntimeCall",
+											"name": "BuyGoods",
+											"arguments": { "goods": { "selection": "shop.goods" }, "wearer": { "selection": "shop.wearer" } },
+											"memo": "品 goods を 1 つ買い、所持金を減らし、持ち物に加えて保存する。wearer が装備できる品なら Equippable、できない品なら Bought を返す。持ち物の数が上限なら、何も変えずに Full を返す",
+											"wait": true,
+											"results": {
+												"Equippable": [
+													{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
+													{ "action": "GoToState", "state": "ConfirmEquip", "overlap": false, "clearCalls": false }
+												],
+												"Bought": [
+													{ "action": "PlaySe", "asset": "Buy", "volume": 1 },
+													{ "action": "ShowToast", "text": "お買い上げ ありがとう！", "key": null, "slot": 0, "duration": null },
+													{ "action": "ReturnState", "overlap": false }
+												],
+												"Full": [
+													{ "action": "ShowToast", "text": "これ以上は持てません", "key": null, "slot": 0, "duration": null },
+													{ "action": "ReturnState", "overlap": false }
+												],
+												"Failed": [
+													{
+														"action": "OpenCommonDialog",
+														"title": null,
+														"message": { "text": "買えませんでした。", "key": null, "align": "Center" },
+														"buttons": [ { "text": "閉じる", "key": null } ],
+														"buttonAlign": "Center",
+														"initialButton": 0,
+														"cancelButton": 0,
+														"closeOnBackdrop": false,
+														"backdrop": "#80000000",
+														"results": {}
+													},
+													{ "action": "ReturnState", "overlap": false }
+												]
+											}
 										}
 									],
 									"No": [ { "action": "ReturnState", "overlap": false } ]
@@ -1211,9 +1102,34 @@
 								"dialog": "ConfirmEquip",
 								"results": {
 									"Yes": [
-										{ "action": "RuntimeCall", "name": "EquipGoods", "memo": "買った品を、今の「装備する人」に装備する", "wait": true },
-										{ "action": "ShowToast", "text": "装備しました", "key": null, "slot": 0, "duration": null },
-										{ "action": "ReturnState", "overlap": false }
+										{
+											"action": "RuntimeCall",
+											"name": "EquipGoods",
+											"arguments": { "goods": { "selection": "shop.goods" }, "wearer": { "selection": "shop.wearer" } },
+											"memo": "品 goods を、wearer に装備して保存する。できたら Equipped を返す",
+											"wait": true,
+											"results": {
+												"Equipped": [
+													{ "action": "ShowToast", "text": "装備しました", "key": null, "slot": 0, "duration": null },
+													{ "action": "ReturnState", "overlap": false }
+												],
+												"Failed": [
+													{
+														"action": "OpenCommonDialog",
+														"title": null,
+														"message": { "text": "装備できませんでした。", "key": null, "align": "Center" },
+														"buttons": [ { "text": "閉じる", "key": null } ],
+														"buttonAlign": "Center",
+														"initialButton": 0,
+														"cancelButton": 0,
+														"closeOnBackdrop": false,
+														"backdrop": "#80000000",
+														"results": {}
+													},
+													{ "action": "ReturnState", "overlap": false }
+												]
+											}
+										}
 									],
 									"No": [ { "action": "ReturnState", "overlap": false } ]
 								}

@@ -162,6 +162,8 @@
 		"style": null
 	},
 	"gamepad": { "swapOnSwitch": true },
+	"selections": {},
+	"callFailed": "処理に失敗しました",
 	"inputs": {
 		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"], "mouse": ["Left"] },
 		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"], "mouse": ["Right"] },

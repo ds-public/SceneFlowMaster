@@ -8,11 +8,12 @@
 部品の名前は、シーンの部品では ID、プレハブの中では 親/ID、リストの項目では 親#番号/ID とする。
 """
 
-import copy
 from dataclasses import dataclass, field
 
 from . import guiding, layout
+from .dataset import LISTS, filled_prefab, still, tabled
 from .looks import look, mixed
+from .structure import fits
 
 SELECTED = dict(TabButton="selected", RadioButton="selected", CheckBox="checked")
 # スクロールバーの太さ
@@ -42,6 +43,8 @@ class Node:
     copy: bool = False
     # ステートが、見た目を変えずに操作を止めているか
     frozen: bool = False
+    # 消えていく途中で、消え始めたときの内容を示しているか
+    stale: bool = False
     content: tuple | None = None
     offset: tuple = (0.0, 0.0)
     # 子を置く (行列, 広さ)
@@ -56,22 +59,29 @@ class Node:
             yield from child.walk()
 
 
-def listed_tabs(element):
-    """子の (部品, ひな形から並べた番号, 無効か)。ランタイムの情報から並べるタブビューでは、見本の数だけ、ひな形を並べる。"""
+def listed_tabs(element, hidden=False):
+    """子の (部品, ひな形から並べた番号, 無効か)。並べるもとが中身でなければ、見本か行の数だけ、ひな形を並べる。
+
+    見本がなければ、ひな形をそのまま示す。テーブルの行がないときは、hidden の場合だけ、ひな形を示す。
+    """
     children = element["children"]
-    if element["type"] != "TabView" or element["data"] is None or not children or not element["sampleItems"]:
+    if element["type"] != "TabView" or element["data"] is None or not children or not element["sampleItems"] and (hidden or not element.get("listed")):
         return [(item, None, False) for item in children]
     first = children[0]
-    return [(first | dict(text=first["text"] | dict(value=item["text"]), data=None, selected=first["selected"] and number == 0), number, item["state"] == "Disabled")
+    return [(first | dict(text=first["text"] | dict(value=item["text"]), data=None, selected=item.get("selected", first["selected"] and number == 0)), number, item["state"] == "Disabled")
             for number, item in enumerate(element["sampleItems"])]
 
 
-def shown_values(element):
-    """見本の値を、表示する項目に当てはめた部品。"""
+def shown_values(element, given={}):
+    """見本の値を、表示する項目に当てはめた部品。given は、見本より優先する、確認用データの値。"""
     data = element["data"]
-    if data is None or data["sample"] is None:
+    if data is None or "from" in data:
         return element
     value, kind = data["sample"], element["type"]
+    if data["key"] in given and fits(data["valueType"], given[data["key"]]):
+        value = given[data["key"]]
+    if value is None:
+        return element
     text = data["format"].replace("{value}", str(value))
     if isinstance(value, bool):
         return element | {SELECTED[kind]: value} if kind in SELECTED else element
@@ -86,35 +96,15 @@ def shown_values(element):
     return element
 
 
-def filled_prefab(prefab, values):
-    """公開した項目に値を入れた、根の部品。"""
-    root = copy.deepcopy(prefab.data["root"])
-    found = {}
-
-    def collect(element):
-        found[element["id"]] = element
-        for child in element.get("children", ()):
-            collect(child)
-    collect(root)
-    for name, value in values.items():
-        item = prefab.data["properties"].get(name)
-        if item is None or value is None or item["element"] not in found:
-            continue
-        target = found[item["element"]]
-        *parents, last = item["path"].split(".")
-        for part in parents:
-            target = target[part]
-        target[last] = item["format"].replace("{value}", str(value)) if isinstance(target[last], str) and item["valueType"] != "Image" else value
-        # 置いた側の値を、部品の見本より優先する
-        if item["path"] in ("text.value", "value", "image", "checked"):
-            found[item["element"]]["data"] = None
-    return root
-
-
 class Stage:
-    """1 つの文書を、area の広さに展開したもの。nodes は、シーンの直下の部品。hidden なら、表示しない部品も含める。device は、入力ガイドアイコンに使う機器。"""
+    """1 つの文書を、area の広さに展開したもの。nodes は、シーンの直下の部品。hidden なら、表示しない部品も含める。device は、入力ガイドアイコンに使う機器。
 
-    def __init__(self, model, document, area, live=None, hidden=False, device=None):
+    source は、テーブルの値と選んだもの。省くと、この文書だけを示すときの、始めの内容とする。past は、消えていく途中の部品に使う、前の内容。
+    """
+
+    def __init__(self, model, document, area, live=None, hidden=False, device=None, source=None, past=None):
+        self.source = source or still(model, [document])
+        self.past = past or self.source
         self.model, self.document, self.live, self.hidden = model, document, live or {}, hidden
         self.area, self.device, self.guides = tuple(map(float, area)), device or guiding.Device(), []
         self.matrix = layout.IDENTITY
@@ -179,7 +169,8 @@ class Stage:
             element = element | live["values"] | dict(data=None)
         if not element["visible"] and not self.hidden or element.get("gate") == "Hidden":
             return None
-        element = shown_values(element)
+        stale = bool(element.get("stale")) or parent is not None and parent.stale
+        element = self._shown(element, key, stale)
         enabled = element["enabled"] and (parent is None or parent.enabled) and "Disabled" not in states
         states = set(states) | set(live.get("states", ()))
         if not enabled:
@@ -214,11 +205,17 @@ class Stage:
             clips += ((parent.matrix, parent.size),)
         node = Node(key, element, size, layout.multiply(matrix, place), shape, opacity, enabled, clips,
                     parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors, number=number, copy=copied,
-                    frozen=element.get("gate") == "Frozen" or parent is not None and parent.frozen)
+                    frozen=element.get("gate") == "Frozen" or parent is not None and parent.frozen, stale=stale)
         if element["type"] == "InputGuide":
             self.guides.append(node)
         self._children(node, states, live)
         return node
+
+    def _shown(self, element, key, stale):
+        """値を当てはめた部品。"""
+        if element["data"] and "from" in element["data"]:
+            return (self.past if stale else self.source).shown(self.document.id, key, element)
+        return shown_values(element, self.source.values)
 
     def _children(self, node, states, live):
         element, kind = node.element, node.element["type"]
@@ -241,16 +238,18 @@ class Stage:
             node.inner = matrix, area
             # 状態は、プレハブとリストの項目の中だけで、子孫に及ぶ
             inner = frozenset(states if not node.direct else ())
-            rows = listed_tabs(element)
-            places = self._arranged(node, [item for item, *_ in rows]) if element.get("arrange", "None") != "None" else {}
+            rows = listed_tabs(element, self.hidden)
+            places = self._arranged(node, [item for item, *_ in rows], prefix) if element.get("arrange", "None") != "None" else {}
             for index, (item, number, off) in enumerate(rows):
                 child = self._node(item, (*node.path, "children", index if number is None else 0), node, prefix, matrix, area, places.get(index),
                                    states=inner | ({"Disabled"} if off else set()), direct=node.direct, number=number)
                 if child:
                     node.children.append(child)
 
-    def _arranged(self, node, children):
+    def _arranged(self, node, children, prefix):
         element = node.element
+        # リストの大きさは、行の数で変わる
+        children = [self._shown(item, prefix + item["id"], node.stale or bool(item.get("stale"))) if item["type"] in LISTS and tabled(item) else item for item in children]
         shown = [(index, self._list_size(item, tuple(max(0.0, float(value)) for value in item["rect"]["sizeDelta"])))
                  for index, item in enumerate(children) if item["visible"]]
         found = layout.arrange(element["arrange"], [size for _, size in shown], node.size, [float(v) for v in element["padding"]],

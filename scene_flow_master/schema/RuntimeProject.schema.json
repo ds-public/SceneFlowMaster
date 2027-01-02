@@ -1566,6 +1566,46 @@
 				"swapOnSwitch"
 			]
 		},
+		"selections": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"maxLength": 100,
+				"minLength": 1
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"table": {
+						"type": "string",
+						"maxLength": 200,
+						"minLength": 1
+					},
+					"initial": {
+						"type": "string",
+						"enum": [
+							"None",
+							"First"
+						]
+					},
+					"memo": {
+						"type": "string",
+						"maxLength": 4000
+					}
+				},
+				"additionalProperties": false,
+				"required": [
+					"table",
+					"initial",
+					"memo"
+				]
+			}
+		},
+		"callFailed": {
+			"type": "string",
+			"maxLength": 1000,
+			"minLength": 1
+		},
 		"inputs": {
 			"type": "object",
 			"properties": {
@@ -2986,6 +3026,8 @@
 		"cursor",
 		"guideBar",
 		"gamepad",
+		"selections",
+		"callFailed",
 		"inputs"
 	],
 	"$defs": {

@@ -1,0 +1,26 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "小カテゴリー",
+	"memo": "品の一覧の上に、タブで並べる分類",
+	"columns": [
+		{ "name": "id", "type": "int", "displayName": "識別子" },
+		{ "name": "category", "reference": { "table": "GoodsCategory", "column": "id", "display": "name" }, "displayName": "大カテゴリー" },
+		{ "name": "name", "type": "string", "displayName": "名称" }
+	],
+	"primaryKey": { "columns": [ "id" ] },
+	"secondaryKeys": [
+		{ "name": "by_category", "columns": [ "category" ] }
+	],
+	"rows": [
+		{ "id": 11, "category": 1, "name": "剣" },
+		{ "id": 12, "category": 1, "name": "斧" },
+		{ "id": 13, "category": 1, "name": "弓" },
+		{ "id": 21, "category": 2, "name": "盾" },
+		{ "id": 22, "category": 2, "name": "鎧" },
+		{ "id": 23, "category": 2, "name": "兜" },
+		{ "id": 31, "category": 3, "name": "薬" },
+		{ "id": 32, "category": 3, "name": "食べ物" },
+		{ "id": 33, "category": 3, "name": "旅の品" }
+	]
+}

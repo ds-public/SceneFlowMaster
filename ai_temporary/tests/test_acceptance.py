@@ -19,6 +19,7 @@ from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QMenu
 
 from scene_driver import Artist
+from samples import beside
 from scene_flow_master.application import saving
 from scene_flow_master.cli import execute
 from test_scene_page import opened
@@ -162,6 +163,7 @@ def test_draft_to_specification(name, drafts, qtbot, tmp_path, monkeypatch):
     root = tmp_path / name
     # 下書きは、GUI を一度も使わずに作ったものであること
     shutil.copytree(drafts / name, root, ignore=shutil.ignore_patterns("Output"))
+    beside(name, root)
     assert {item["owner"] for item in cli(root, "history")["data"]["generations"]} == {"CLI"}
     # 人間が、画面で仕上げる
     window = opened(qtbot, monkeypatch, root)

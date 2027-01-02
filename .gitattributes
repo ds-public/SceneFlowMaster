@@ -10,4 +10,5 @@
 *.ogg binary
 *.ttf binary
 *.otf binary
+*.tmb binary
 /scene_flow_master/fonts/*.LICENSE.txt -text

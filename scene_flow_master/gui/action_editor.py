@@ -4,15 +4,18 @@
 """
 
 import copy
+import re
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ..application import flowing, stating
 from ..core import graph, states
 from ..core.flow import STATES
-from ..core.structure import FINAL
+from ..core.structure import FAILED, FINAL
+from .data_fields import ValueField, small, spread
 from .fields import Check, Choice, Form, Line, Maybe, Memo, Real, Tint
+from .scene_dialogs import id_problem
 from .tips import attach
 from .widgets import scene_label
 
@@ -20,7 +23,7 @@ ROLE = Qt.ItemDataRole.UserRole
 NAMES = dict(GoToScreen="スクリーンへ移る", GoBack="前のスクリーンに戻る", OpenLayout="レイアウトを表示する", CloseLayout="レイアウトを閉じる",
              OpenDialog="ダイアログを開く", OpenCommonDialog="汎用ダイアログを開く", CloseDialog="このダイアログを閉じる", CloseAllDialogs="すべてのダイアログを閉じる", ShowToast="トーストを表示する",
              PlaySe="SE を鳴らす", Branch="分岐", RuntimeCall="ランタイムの処理を呼ぶ", Quit="アプリケーションを終了する",
-             GoToState="ステートへ移る", CallState="ステートを呼ぶ", ReturnState="前のステートに戻る")
+             GoToState="ステートへ移る", CallState="ステートを呼ぶ", ReturnState="前のステートに戻る", MoveSelection="選んだものを動かす")
 TIPS = dict(GoToScreen="指定したスクリーンへ移ります。並びの最後に置きます", GoBack="履歴の最後のスクリーンに戻ります。並びの最後に置きます",
             OpenLayout="レイアウトを表示し、出現が終わるまで待ちます", CloseLayout="レイアウトを閉じ、消失が終わるまで待ちます",
             OpenDialog="ダイアログを開き、閉じた後に、結果に対応する動作を続けます", OpenCommonDialog="文とボタンだけを決めて開き、閉じた後に、押したボタンに対応する動作を続けます",
@@ -28,7 +31,8 @@ TIPS = dict(GoToScreen="指定したスクリーンへ移ります。並びの�
             CloseAllDialogs="すべて閉じて、スクリーンに戻ります。並びの最後に置きます", ShowToast="トーストを表示します。消えるのは待ちません",
             PlaySe="SE を鳴らします。鳴り終わるのは待ちません", Branch="ランタイムが、行き先の 1 つを選びます",
             RuntimeCall="保存や購入など、ランタイムが行う処理を呼びます", Quit="アプリケーションを終了します。並びの最後に置きます",
-            GoToState="指定したステートへ移ります", CallState="指定したステートへ移り、後で戻れるようにします", ReturnState="呼んだステートに戻ります")
+            GoToState="指定したステートへ移ります", CallState="指定したステートへ移り、後で戻れるようにします", ReturnState="呼んだステートに戻ります",
+            MoveSelection="テーブルの、前か後ろの行を選びます")
 HISTORY = (("Push", "今のスクリーンを加える"), ("Replace", "今のスクリーンを加えない"), ("Clear", "履歴をすべて消す"))
 TARGETS = dict(GoToScreen=("screen", "Screen"), OpenLayout=("layout", "Layout"), CloseLayout=("layout", "Layout"), OpenDialog=("dialog", "Dialog"))
 NONE = dict(Screen="スクリーンがありません", Layout="レイアウトがありません", Dialog="ダイアログがありません")
@@ -56,6 +60,8 @@ def describe(model, item, state_words):
         text += "（遷移元の記録を消す）"
     if kind == "PlaySe":
         text += f": {item['asset']}"
+    if kind == "MoveSelection":
+        text += f": {item['selection']}（{item.get('by', 1):+d}）"
     if kind == "RuntimeCall":
         text += f": {item['name']}" + ("" if item.get("wait", True) else "（待たない）")
     if kind in ("ShowToast", "OpenCommonDialog"):
@@ -147,12 +153,14 @@ class ActionEditor(QWidget):
             if item["action"] == "Branch":
                 for number, case in enumerate(item["cases"]):
                     self._fill(self._row(row, f"▷ {case['name']}", (*spot, "cases", number)), case.get("actions", []), (*spot, "cases", number, "actions"))
-            elif item["action"] in ("OpenDialog", "OpenCommonDialog"):
+            elif item["action"] in ("OpenDialog", "OpenCommonDialog") or item.get("results"):
                 for name, label in self.results(item):
                     self._fill(self._row(row, f"▷ {label}", (*spot, "results", name)), item.get("results", {}).get(name, []), (*spot, "results", name))
 
     def results(self, item):
-        """ダイアログの結果の (ID, 表示)。ダイアログにないものも、消せるように示す。"""
+        """ダイアログか処理の結果の (ID, 表示)。ダイアログにないものも、消せるように示す。"""
+        if item["action"] == "RuntimeCall":
+            return [(name, f"{name} のとき") for name in item["results"]]
         if item["action"] == "OpenCommonDialog":
             return [(name, f"{text} のとき") for name, text in graph.common_results(dict(closeOnBackdrop=False) | item)]
         dialog = self.project.model.scenes.get(item["dialog"])
@@ -215,7 +223,8 @@ class ActionEditor(QWidget):
         self.menu.clear()
         model, items = self.project.model, self.inside(self.spot()[0])
         for name in allowed(model, self.holder):
-            if name in STATES and not self.state_names():
+            # 使わないものは、示さない
+            if name in STATES and not self.state_names() or name == "MoveSelection" and not model.project.data["selections"]:
                 continue
             entry = self.menu.addAction(NAMES[name])
             tip = TIPS[name]
@@ -268,6 +277,8 @@ class ActionEditor(QWidget):
             item["cases"] = [dict(name="行き先 1"), dict(name="行き先 2")]
         if name == "RuntimeCall":
             item["name"] = "Call"
+        if name == "MoveSelection":
+            item["selection"] = next(iter(model.project.data["selections"]))
         if name == "ShowToast":
             slot = next(id for id, _, on in self.slots() if on)
             item |= dict(text="メッセージ") | (dict(slot=slot) if slot else {})
@@ -337,7 +348,8 @@ class ActionEditor(QWidget):
         # 欄の数か、選べるものが変わったら、作り直す
         parts = repr(self.slots()) if item and item.get("action") == "ShowToast" else (len(item["buttons"]), bool(item.get("title"))) if item and "buttons" in item else None
         dialog = self.dialog_results() if item and item.get("action") == "CloseDialog" else None
-        key = self.path, item and item.get("action", "case"), repr(options), repr(self.state_names()) if self.project else "", parts, repr(dialog), item and sorted(item.get("fade", {}))
+        key = self.path, item and item.get("action", "case"), repr(options), repr(self.state_names()) if self.project else "", parts, repr(dialog), item and sorted(item.get("fade", {})), repr(item and (item.get("arguments"), item.get("results") is not None and list(item["results"]))), \
+            item and item.get("action") in ("RuntimeCall", "MoveSelection") and (id(self.project.model.tables), repr(self.project.model.project.data["selections"]))
         values = self.values(item)
         if key == self.key and values.keys() == self.form.fields.keys():
             self.form.load(values)
@@ -413,7 +425,12 @@ class ActionEditor(QWidget):
         if kind == "PlaySe":
             found |= dict(asset=item["asset"], volume=item.get("volume", 1))
         if kind == "RuntimeCall":
-            found |= dict(name=item["name"], memo=item.get("memo", ""), wait=item.get("wait", True))
+            found |= dict(name=item["name"], memo=item.get("memo", ""), wait=item.get("wait", True), useResults=item.get("results") is not None)
+            for index, (name, spec) in enumerate(item.get("arguments", {}).items()):
+                found |= {f"argument.{index}.name": name, f"argument.{index}.value": spec}
+            found |= {f"result.{index}": name for index, name in enumerate(item.get("results") or ())}
+        if kind == "MoveSelection":
+            found |= dict(selection=item["selection"], by=item.get("by", 1), loop=item.get("loop", True))
         return found
 
     def build(self, item, options, dialog):
@@ -462,6 +479,88 @@ class ActionEditor(QWidget):
             form.add("name", "処理の名前", Line(item["name"], lambda value: self.change("name", value) if value.strip() else False, "ランタイムの関数の名前などに使います"))
             form.add("memo", "説明", Memo(item.get("memo", ""), lambda value: self.change("memo", value, default=""), "行う処理を、AI に伝えます"))
             form.add("wait", "", Check("終わるまで待つ", item.get("wait", True), lambda value: self.change("wait", value, default=True), "外すと、処理を始めたら、すぐに次の動作へ進みます"))
+            # 結果を使うなら、必ず待つ
+            form.fields["wait"].setEnabled(item.get("results") is None)
+            self._arguments(item)
+            self._results(item)
+        if kind == "MoveSelection":
+            names = [(name, name) for name in self.project.model.project.data["selections"]]
+            form.add("selection", "選んだもの", Choice(names, item["selection"], lambda value: self.change("selection", value), "動かすものの名前です。「共通設定」の「実データ」で定義します"))
+            by = form.add("by", "進める数", Real(-1000, 1000, item.get("by", 1), lambda value: self.change("by", value, default=1) if value else False, 1, "1 で次の行、-1 で前の行を選びます。0 は使えません"))
+            by.setDecimals(0)
+            form.add("loop", "", Check("端まで進んだら、反対の端へ回る", item.get("loop", True), lambda on: self.change("loop", on, default=True), "外すと、端の行で止まります"))
+
+    # ---- ランタイムの処理の、引数と結果
+
+    def _arguments(self, item):
+        """処理に渡す値。1 行に 1 つずつ、名前と値を並べる。"""
+        form, given = self.form, item.get("arguments", {})
+        form.lines.addRow(QLabel("渡す値（引数）"))
+        for index, (name, spec) in enumerate(given.items()):
+            words = Line(name, lambda value, name=name: self.rename_key("arguments", name, value, "引数"), "処理が受け取る引数の名前です。半角英数字、_、- を使えます", "名前", 64)
+            value = ValueField(self.project.model, spec, lambda value, name=name: self.set_argument(name, value), "渡す値です")
+            form.lines.addRow(spread((words, 2), (value, 3), (small("×", "この引数を削除します", lambda name=name: self.set_argument(name, None)), 0)))
+            form.fields |= {f"argument.{index}.name": words, f"argument.{index}.value": value}
+        self._more("引数を追加", "処理に渡す値を、1 つ追加します", self.add_argument)
+
+    def _results(self, item):
+        """処理が返す結果の名前。続きの動作は、上の一覧で、結果ごとに書く。"""
+        form, results = self.form, item.get("results")
+        form.add("useResults", "", Check("結果によって、続きを変える", results is not None, self.use_results, "入れると、処理が返す結果ごとに、続きの動作を決められます。外すと、結果ごとの動作は消えます"))
+        if results is None:
+            return
+        for index, name in enumerate(results):
+            words = Line(name, lambda value, name=name: self.rename_key("results", name, value, "結果"), "処理が返す結果の名前です。半角英数字、_、- を使えます", "名前", 64)
+            words.setEnabled(name != FAILED)
+            drop = small("×", "この結果と、その続きの動作を削除します", lambda name=name: self.set_results({key: value for key, value in self.value(self.path)["results"].items() if key != name}))
+            form.lines.addRow(spread((words, 1), (drop, 0)))
+            form.fields[f"result.{index}"] = words
+        self._more("結果を追加", "処理が返す結果を、1 つ追加します。返しうるものを、すべて書きます", self.add_result)
+        if FAILED not in results:
+            self._more("失敗したときの続きを書く", "処理が失敗したときの動作を決めます。書かなければ、共通設定の文を、汎用ダイアログで示します", lambda: self.set_results(self.value(self.path)["results"] | {FAILED: []}))
+
+    def _more(self, text, tip, action):
+        made = QPushButton(text, toolTip=tip)
+        made.clicked.connect(lambda: action())
+        self.form.lines.addRow(made)
+
+    def rename_key(self, group, name, to, label):
+        """引数か結果の名前を変える。並びの順は保つ。"""
+        now = self.value(self.path)[group]
+        if id_problem(to, set(now) - {name}, label):
+            return False
+        return self.change(group, {to if key == name else key: value for key, value in now.items()}, f"{label}の名前を変える")
+
+    def set_argument(self, name, value):
+        given = {key: item for key, item in self.value(self.path)["arguments"].items()}
+        given.pop(name) if value is None else given.update({name: value})
+        return self.change("arguments", given, "処理に渡す値を変える", {})
+
+    def add_argument(self):
+        """選んだものがあれば、まだ渡していないものを渡す。"""
+        given = self.value(self.path).get("arguments", {})
+        known = [name for name in self.project.model.project.data["selections"] if dict(selection=name) not in given.values()]
+        word = re.sub(r"[^A-Za-z0-9_-]", "", known[0].rpartition(".")[2]) if known else ""
+        name = flowing.counted("arg", given) if not word or word in given else word
+        return self.change("arguments", given | {name: dict(selection=known[0]) if known else dict(const=0)}, "処理に渡す値を追加する")
+
+    def use_results(self, on):
+        if not on:
+            return self.set_results(None)
+        items = copy.deepcopy(self.items)
+        item = flowing.inner(items, self.path)
+        item.pop("wait", None)
+        item["results"] = dict(Done=[])
+        return self.commit(items, "処理の結果を使う")
+
+    def set_results(self, results):
+        return self.change("results", results, "処理の結果を変える", None)
+
+    def add_result(self):
+        now = self.value(self.path)["results"]
+        rest = {name: value for name, value in now.items() if name != FAILED}
+        # 失敗したときの続きは、最後に置く
+        return self.set_results(rest | {flowing.counted("Result", now): []} | {name: value for name, value in now.items() if name == FAILED})
 
     def _fade(self, item):
         """切り替えの演出。選んだ項目だけを、共通設定から変える。"""

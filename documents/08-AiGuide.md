@@ -59,6 +59,14 @@ AI が、CLI で画面の下書きを作り、指示書を出力するまでの�
 - 通知は `ShowToast` で書く。見た目と場所は、`SetProject` の `toast` のスロットで決め、`render-toast` で確かめる。
 - 同じ要素を並べるときは、静的か動的かを先に決める。数が少なく、要素ごとに遷移先が違うなら、`data` のない `TabView` か、`arrange` を指定した `Panel` に `Button` を置く。データから並べ、遷移先が同じなら、`ListView` か、`data` のある `TabView` を使う。
 - 動的に並べるものには `indexKey` を付け、選んだ番号で内容が決まる部品の `data.indexKeys` に、その名前を書く。説明の文だけで伝えない。
+- TableMaster のデータを使う画面は、先にテーブルと、選んだものの定義を決め、次に一覧、最後に 1 行の表示を作る。選んだものを渡す向きが、画面の作りを決めるためである。
+  1. `SetProject` で、`tables.path` と `selections` を決める。テーブルと列の名前は、`tables` で調べる。
+  2. 一覧に、`data.from`、`bind`、`selection` を書く。買えない品などの条件は、`memo` ではなく `itemEnabledWhen` に書く。結果は `rows` で確かめる。
+  3. 説明や確認の文は、`data.from.key` に選んだものを書いて示す。ステートごとに替わる文は、ステートの ID をキーとするテーブルに置き、`key` に `{ "state": シーン }` を書く。
+  4. 今ある部品の `data` を替えるときは、使わなくなる `key`、`valueType`、`sample` などに `null` を書く。
+  5. `simulate` の `Expect` の `selections` と `texts` で、選んだものと文を確かめる。
+  6. 購入などの処理は、`RuntimeCall` の `arguments` に渡す値を、`results` に返しうる結果と続きの動作を書く。直後に `Branch` を置かない。`memo` には、処理の中で行うことだけを書く。操作できる部品のないステートで呼ぶときは、`Failed` にも、前のステートに戻る動作を書く。書かないと、失敗の後に進めなくなる。
+  7. `SetTestData` で、ふつうの状況、選べないものがある状況、一覧が空の状況、長い文の状況を作り、`SetProject` の `testData` で既定を選ぶ。`render` と `simulate` の `--test-data` で、それぞれを確かめる。
 - リストには、項目の数が変わるときの大きさ `sizeMode` と、端での動き `edge` を選ぶ。`Grow` と `Shrink` では、`pivot` を、並べ始める端（縦なら上）に合わせる。中央のままだと、項目が少ないときに中央へ寄る。
 - 解像度可変の画面で、縦のリストの幅が変わるときは、`fitItems` を `true` にし、項目のプレハブの中を、左右のアンカーで伸び縮みするように配置する。
 - `memo` に、JSON の値や PNG と食い違う見た目を書かない。形式で表せないことは、人間に相談する。
@@ -67,7 +75,7 @@ AI が、CLI で画面の下書きを作り、指示書を出力するまでの�
 - ツールは、位置と大きさをグリッドに揃えない。「8×8 のグリッドに揃えて」のように頼まれたら、部品の端が、その倍数の位置に来るように、位置と大きさの値を自分で決める。
 - 座標は Y の上を正とする。解像度可変では、端に付く部品のアンカーを、その端に合わせる。
 
-すべての種類の書き方の例は、`ai_temporary/tools/make_samples.py` と、それが作る `Samples/` にある。ステートの例は、`ForestShop` の `Shop`（`make_samples.py` の `shop_parts` と `shop_states`）にある。
+すべての種類の書き方の例は、`ai_temporary/tools/make_samples.py` と、それが作る `Samples/` にある。ステートの例は、`ForestShop` の `Shop`（`make_samples.py` の `shop_parts` と `shop_states`）にある。テーブルから読む表示、処理の引数と結果、確認用データの例も、同じ所（`SELECTIONS` と `TESTS`）にある。
 
 ## 4. 確かめる
 

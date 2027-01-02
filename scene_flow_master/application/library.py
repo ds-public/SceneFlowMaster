@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from ..adapters import json_io
+from ..core.dataset import table_images
 from ..core.ids import RESERVED
 from ..core.model import Document
 from ..core.references import all_references
@@ -19,7 +20,7 @@ SAMPLE = "Sample"
 
 def used(model):
     """参照されている (種別, ID)。種別は、asset、style、input など。"""
-    return {(item.kind.partition(":")[0], item.name) for item in all_references(model)}
+    return {(item.kind.partition(":")[0], item.name) for item in all_references(model)} | {("asset", item[0]) for item in table_images(model)}
 
 
 # ---- 素材

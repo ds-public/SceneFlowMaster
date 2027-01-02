@@ -1,9 +1,11 @@
 """配置と描画で分かる警告。位置は初期の広さで調べ、画面からのはみ出しだけは、最小の広さで調べる。"""
 
-from . import assembling, focusing, layout, states
+from . import assembling, dataset, focusing, layout, states, testing
+from .model import elements
 from .problem import Problem
-from .stage import Stage
+from .stage import Stage, shown_values
 from .structure import placed_actions
+from .tables import Tables
 
 SMALL = 0.01
 
@@ -22,10 +24,25 @@ def check(model, document, painter):
                 seen.add(problem.place["element"])
                 yield problem
     seen = set()
+    if isinstance(model.tables, Tables):
+        probe = dataset.Probe(model, tables=testing.merged(model))
+        stages = [Stage(model, shape, resolution["size"], source=probe) for _, shape in shapes]
     # 文と大きさは、ステートで変わらない
-    for node in {node.key: node for stage in stages for node in stage.walk()}.values():
+    nodes = {node.key: node for stage in stages for node in stage.walk()}
+    spoken = [(node, node.element) for node in nodes.values()]
+    if isinstance(model.tables, Tables):
+        # テーブルの文は、絞り込みで見えていない行も、すべて調べる。確認用データの行も含める
+        probes = [dataset.Probe(testing.using(model, name)) for name in ("", *(name for name, test in model.tests.items() if test.data["tables"]))]
+        rows = {(key, repr(element.get("text") or element.get("value"))): element for probe in probes if isinstance(probe.tables, Tables)
+                for node in nodes.values() if dataset.tabled(node.element) for key, element in probe.spoken(node)}
+        spoken += [(nodes[key], element) for (key, _), element in rows.items()]
+    for test in model.tests.values():
+        given = test.data["values"]
+        spoken += [(node, shown_values(node.element, given)) for node in nodes.values() if (node.element["data"] or {}).get("key") in given]
+    yield from _unempty(model, document, shapes)
+    for node, element in spoken:
         try:
-            for problem in _words(document, node, painter):
+            for problem in _words(document, node, painter, element):
                 key = problem.code, problem.place["element"], problem.message
                 if key not in seen:
                     seen.add(key)
@@ -38,6 +55,35 @@ def check(model, document, painter):
                 yield from _composed(model, action, place, painter, least)
             except Problem:
                 pass
+
+
+def _unempty(model, document, shapes):
+    """行がなくなり得るのに、0 行の姿を確かめていない一覧。"""
+    if not isinstance(model.tables, Tables):
+        return
+    waiting = {}
+    for _, element in elements(document):
+        if element["type"] in dataset.LISTS and dataset.tabled(element):
+            table = model.tables.found.get(element["data"]["from"]["table"])
+            # 読むだけのテーブルの、すべての行を並べる一覧は、行がなくならない
+            if table and (element["data"]["from"]["where"] or table.definition["kind"] != "readOnly"):
+                waiting[element["id"]] = element
+    for name in model.tests:
+        used = testing.using(model, name)
+        for _, shape in shapes if waiting else ():
+            source = dataset.still(used, [shape])
+            # 絞り込みに使うものを選んでいないだけの一覧は、確かめたことにしない
+            for id, element in source.lists(shape):
+                if id not in waiting:
+                    continue
+                try:
+                    found = source.rows(element)
+                    if not found.indexes and (None not in found.wanted or not found.table.rows):
+                        del waiting[id]
+                except Problem:
+                    del waiting[id]  # 誤りは、検証で示す
+    for id in waiting:
+        yield Problem("EMPTY_LIST_NOT_CHECKED", "行が 1 つもないときの姿を、確かめていません。この一覧の行が 0 になる確認用データを作ってください。", **document.place, element=id)
 
 
 def _blocking(document, stage):
@@ -176,8 +222,8 @@ def _outside(document, stage, area, state=None):
             yield Problem("OUT_OF_SCREEN", message, **document.place, element=node.element["id"])
 
 
-def _words(document, node, painter):
-    found = painter.words(node.element, tuple(round(value) for value in node.size))
+def _words(document, node, painter, element):
+    found = painter.words(element, tuple(round(value) for value in node.size))
     if found is None:
         return
     value, box, _ = found

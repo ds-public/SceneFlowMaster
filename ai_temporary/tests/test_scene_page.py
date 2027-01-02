@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 
 import numpy as np
 import pytest
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QFormLayout, QLabel, QMenu
 
 from gui_sample import LEFT, NONE, Clock, Pad, Silent
 from sample import build
+from samples import copied
 from scene_driver import Artist
 from scene_flow_master.adapters import settings
 from scene_flow_master.application import composing, rendering, saving
@@ -64,7 +64,7 @@ def sample(name, grid=1):
     @pytest.fixture
     def made(qtbot, tmp_path, monkeypatch):
         root = tmp_path / name
-        shutil.copytree(SAMPLES / name, root, ignore=shutil.ignore_patterns(".SceneFlowMaster", "Output"))
+        copied(name, root)
         settings.save(sceneGrid=grid)
         found = opened(qtbot, monkeypatch, root)
         yield Artist(found, monkeypatch)
@@ -361,15 +361,16 @@ def test_list_items_fit_width(board):
 
 def test_wrong_ids_and_samples_are_refused(shop):
     page = shop.open("Shop")
-    page.canvas.choose(["Goods"])
+    shop.add(dict(id="Stock", type="ListView", itemPrefab="ShopItem", rect=dict(sizeDelta=[192, 48]), sampleItems=[dict(values=dict(name="木の剣", price=50))]))
+    page.canvas.choose(["Stock"])
     for wrong in ("", "あ", "Head", "head", "Auto"):
         count = len(shop.window.asked)
         shop.fill(page.element_panel, id=wrong)
-        assert len(shop.window.asked) == count + 1 and page.element_panel.fields["id"].known == "Goods", wrong
+        assert len(shop.window.asked) == count + 1 and page.element_panel.fields["id"].known == "Stock", wrong
     count = len(shop.window.asked)
     column = page.element_panel.sample_names.index("price")
     shop.cell(0, column, "高い")
-    assert len(shop.window.asked) == count + 1 and shop.element("Goods")["sampleItems"][0]["values"]["price"] == 50
+    assert len(shop.window.asked) == count + 1 and shop.element("Stock")["sampleItems"][0]["values"]["price"] == 50
     assert page.element_panel.fields["sampleItems"].item(0, column).text() == "50"
 
 

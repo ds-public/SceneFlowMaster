@@ -43,6 +43,11 @@ def filled_action(model, action):
     return forms.filled_part(schema, schema["$defs"][f"Action_{action['action']}"], action)
 
 
+def failure(model):
+    """処理の失敗を扱う動作がないときに開く、汎用ダイアログの動作。"""
+    return filled_action(model, dict(action="OpenCommonDialog", message=dict(text=model.project.data["callFailed"]), buttons=[dict(text="閉じる")], cancelButton=0))
+
+
 def _rect(x, y, width, height):
     return dict(anchorMin=[0, 0], anchorMax=[0, 0], pivot=[0, 0], position=[x, y], sizeDelta=[width, height])
 

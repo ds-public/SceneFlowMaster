@@ -9,8 +9,8 @@ for file in ai_temporary/tests/test_*.py; do
 	name=$(basename "$file" .py)
 	case $name in
 		test_operations | test_saving) whole=5 ;;
-		test_deploy) whole=2 ;;
-		test_preview) whole=3 ;;
+		test_deploy | test_data_pages) whole=2 ;;
+		test_preview | test_dataset_gui) whole=3 ;;
 		test_window | test_session) whole=2 ;;
 		test_flow_page | test_scene_page | test_desk) whole=3 ;;
 		test_flow_samples | test_scene_samples | test_acceptance) whole=2 ;;

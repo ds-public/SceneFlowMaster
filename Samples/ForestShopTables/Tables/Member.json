@@ -1,0 +1,19 @@
+{
+	"type": "Table",
+	"formatVersion": 1,
+	"name": "仲間",
+	"memo": "装備する人と、今の装備",
+	"kind": "readWrite",
+	"columns": [
+		{ "name": "id", "type": "int", "displayName": "識別子" },
+		{ "name": "name", "type": "string", "displayName": "名前" },
+		{ "name": "weapon", "reference": { "table": "Goods", "column": "id", "display": "name" }, "nullable": true, "displayName": "武器" },
+		{ "name": "armor", "reference": { "table": "Goods", "column": "id", "display": "name" }, "nullable": true, "displayName": "防具" }
+	],
+	"primaryKey": { "columns": [ "id" ] },
+	"rows": [
+		{ "id": 1, "name": "勇者" },
+		{ "id": 2, "name": "戦士", "weapon": 1201, "armor": 2101 },
+		{ "id": 3, "name": "狩人", "weapon": 1301 }
+	]
+}

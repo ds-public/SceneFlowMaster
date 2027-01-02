@@ -8,12 +8,12 @@ from ..core import structure
 from ..core.ids import check_id
 from ..core.model import SCENE_KINDS, Document, Model
 from ..core.problem import Problem, Problems
-from . import json_io
+from . import json_io, tables
 from .files import content, digest
 
 SUFFIX = ".sfm.json"
 VARIABLE = "SCENEFLOWMASTER_PROJECT"
-FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Prefabs": "Prefab"}
+FOLDERS = {f"Scenes/{kind}s": kind for kind in SCENE_KINDS} | {"Prefabs": "Prefab", "TestData": "TestData"}
 # トーストがシーンだったときのフォルダ
 OLD_TOASTS = "Scenes/Toasts"
 # なければ、空のものとして扱う文書
@@ -66,7 +66,7 @@ class Project:
         self.root = Path(root)
         self.changes, self.base, self.fixed = changes or {}, base, fixed
         self.problems, self.unknown, self.files, self._raw, self._documents, self._text = [], [], {}, {}, {}, {}
-        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Prefab", *SHARED.values())}
+        schemas = {kind: json_io.schema(kind) for kind in ("SceneFlowProject", *SCENE_KINDS, "Prefab", "TestData", *SHARED.values())}
         self.model = Model(self._read(project_file(root), "SceneFlowProject"), schemas=schemas)
         for name, kind in SHARED.items():
             document = self._read(name, kind, missing=dict(type=kind, formatVersion=1))
@@ -78,6 +78,7 @@ class Project:
                                          "作り直してから、このフォルダを削除してください。", file=OLD_TOASTS))
         if self.problems:
             raise Problems(self.problems)
+        self.model.tables = tables.read(self.root, self.model.project)
         self._unused_files()
         self.revision = revision(self.files)
         # シーンのほかがすべて同じなら、変更前に作った素材と、シーンごとの結果を引き継ぐ。フロー編集の配置は、見た目に関わらない
@@ -141,7 +142,7 @@ class Project:
         return document
 
     def _folder(self, folder, kind):
-        target = self.model.prefabs if kind == "Prefab" else self.model.scenes
+        target = dict(Prefab=self.model.prefabs, TestData=self.model.tests).get(kind, self.model.scenes)
         for name, is_file in self._names(folder):
             file, stem = f"{folder}/{name}", name.removesuffix(".json")
             if not is_file or stem == name:
@@ -153,7 +154,7 @@ class Project:
                 self.problems.append(exc)
                 continue
             if stem.casefold() in {name.casefold() for name in target}:
-                self.problems.append(Problem("DUPLICATE_ID", f"シーンの ID {stem} が重複しています。", file=file, value=stem))
+                self.problems.append(Problem("DUPLICATE_ID", f"{folder}/ の ID {stem} が重複しています。", file=file, value=stem))
                 continue
             if document := self._read(file, kind, stem):
                 target[stem] = document
@@ -191,6 +192,12 @@ class Project:
             elif (raw := self.bytes(file)) is not None:
                 self.files[file] = digest(raw)
         self.unknown = sorted({*self.base.unknown, *(before & self.base.files.keys())} - known)
+
+    @property
+    def source(self):
+        """指示書の新旧を調べる照合値。プロジェクトの外にあるテーブルの内容も含める。"""
+        found = getattr(self.model.tables, "files", {})
+        return revision({"": self.revision} | {name: digest(raw) for name, raw in found.items()}) if found else self.revision
 
     def edited(self, changes):
         """この内容に、さらに変更を加えたもの。ファイルは読まない。"""

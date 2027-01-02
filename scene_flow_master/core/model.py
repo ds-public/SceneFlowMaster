@@ -30,12 +30,23 @@ class Model:
     view: Document = None
     # 文書の種類ごとの JSON Schema
     schemas: dict = field(default_factory=dict)
+    # 実データのテーブル。使わなければ None、読めなければ、その理由を示す Problem とする
+    tables: object = None
+    # 確認用データ。using は、既定の代わりに使うものの ID で、空文字なら、どれも使わない
+    tests: dict = field(default_factory=dict)
+    using: str | None = None
 
     def documents(self):
         yield self.project
         yield from self.scenes.values()
         yield from self.prefabs.values()
         yield from (self.styles, self.assets, self.view)
+        yield from self.tests.values()
+
+    @property
+    def test(self):
+        """今、使っている確認用データ。なければ None。"""
+        return self.tests.get(self.project.data.get("testData") if self.using is None else self.using)
 
     def exists(self, kind, name):
         """x-ref の種別と ID で示すものがあるか。"""
@@ -52,6 +63,10 @@ class Model:
                 return name in self.prefabs
             case "input":
                 return name in self.project.data["inputs"]
+            case "selection":
+                return name in self.project.data["selections"]
+            case "test-data":
+                return name in self.tests
             case "scene":
                 return name in self.scenes
         return name in self.scenes and self.scenes[name].kind.lower() == kind

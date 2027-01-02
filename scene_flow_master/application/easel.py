@@ -3,7 +3,7 @@
 import math
 
 from ..adapters import images
-from ..core import assembling, focusing, layout, showing, states as machines, tweening
+from ..core import assembling, dataset, focusing, layout, showing, states as machines, tweening
 from ..core.stage import Stage
 
 # 動きの届く範囲を調べる、1 つの Tween の組の刻みの数
@@ -36,8 +36,6 @@ class Easel:
             self.area = tuple(max(1, math.ceil(value - 1e-6)) for value in size)
         else:
             self.area = tuple(area or self.model.project.data["resolution"]["size"])
-        # 隠した部品も含む配置。選択と、つまみに使う
-        self.stage = Stage(self.model, self.drawn, self.area, hidden=True, device=device)
         scenes = self.model.scenes
         # ほかのシーンは、最初のステートの姿で示す
         shown = [machines.first(self.model, item) for item in sorted((scenes[id] for id in layouts if id in scenes and scenes[id].kind == "Layout"), key=lambda item: item.data["order"])]
@@ -45,9 +43,12 @@ class Easel:
         if document.kind not in ("Screen", "Prefab") and screen in scenes:
             self.behind = [machines.first(self.model, scenes[screen]), *(item for item in shown if item.id != document.id)]
         self.above = shown if document.kind == "Screen" else []
+        self.source = dataset.still(self.model, [*self.behind, document, *self.above])
+        # 隠した部品も含む配置。選択と、つまみに使う
+        self.stage = Stage(self.model, self.drawn, self.area, hidden=True, device=device, source=self.source)
 
     def _stage(self, document, live=None):
-        return Stage(self.model, document, self.area, live, device=self.device)
+        return Stage(self.model, document, self.area, live, device=self.device, source=self.source)
 
     def _live(self):
         live = {key: dict(states=set(states)) for key, states in self.states.items() if states}

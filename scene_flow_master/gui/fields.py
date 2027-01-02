@@ -84,6 +84,15 @@ class Choice(_Field, QComboBox):
         self.begin(value, changed)
         self.activated.connect(lambda _: self.commit())
 
+    def replace(self, options):
+        """選べるものを入れ替える。この後に load で値を示す。"""
+        self.blockSignals(True)
+        self.clear()
+        for item, label in options:
+            self.addItem(label, item)
+        self.count_known = self.count()
+        self.blockSignals(False)
+
     def index_of(self, value):
         return next((index for index in range(self.count()) if self.itemData(index) == value), -1)
 

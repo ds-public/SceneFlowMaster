@@ -1,0 +1,8 @@
+{
+	"type": "TestData",
+	"formatVersion": 1,
+	"name": "ふつう",
+	"memo": "所持金 1200。購入と装備の結果は、プレビューで選ぶ",
+	"tables": { "Player": [ { "money": 1200 } ] },
+	"selections": { "shop.category": 1, "shop.goods": 1101 }
+}

@@ -100,7 +100,7 @@ def settled(document, state, calls=(), alone=False):
     data, cancels = document.data, _cancels(document, state, tuple(calls))
     made = Document(document.kind, document.file, data | dict(
         elements=[put(element, True) for element in data["elements"]],
-        triggers=[*own["triggers"], *data["triggers"]], cancels=cancels,
+        triggers=[*own["triggers"], *data["triggers"]], cancels=cancels, current=state,
         guides=data["guides"] if own["guides"] is None else own["guides"],
         focus=data["focus"] | dict(initial=own["focus"]["initial"] or data["focus"]["initial"])), document.id)
     # 使えないボタンは、指定がないものとする
@@ -109,10 +109,10 @@ def settled(document, state, calls=(), alone=False):
 
 
 def mixed(new, old, stay, hide):
-    """遷移の途中の文書。stay の部品は、子孫とともに遷移前のもの、hide の部品は、まだ表示しないものとする。"""
+    """遷移の途中の文書。stay の部品は、子孫とともに遷移前のもの（項目 stale を付け、内容も変えない）、hide の部品は、まだ表示しないものとする。"""
     def put(element, before):
         if element["id"] in stay:
-            return before
+            return before | dict(stale=True)
         made = element | (dict(gate="Hidden") if element["id"] in hide else {})
         if "children" in element:
             made["children"] = [put(*pair) for pair in zip(element["children"], before["children"])]

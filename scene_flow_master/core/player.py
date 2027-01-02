@@ -11,14 +11,16 @@ import heapq
 import math
 from itertools import count
 
-from . import assembling, focusing, guiding, icons, layout, showing, states, tweening
+from . import assembling, dataset, focusing, guiding, icons, layout, showing, states, testing, tweening
 from .focusing import DIRECTIONS, OPERABLE
 from .guiding import GAMEPAD, KEYBOARD, MOUSE, STICK, TOUCH
 from .problem import Problem
 from .stage import SELECTED, Stage
+from .structure import FAILED
+from .tables import Tables
 from .tweening import milliseconds
 
-INSTANT = {"ShowToast", "PlaySe"}
+INSTANT = {"ShowToast", "PlaySe", "MoveSelection"}
 # 部品を操作したときに起きること
 EVENTS = ("Click", "LongPress", "Selected", "ValueChanged", "Submit", "ItemFocused", "ItemSubmit")
 POSITIONAL = {*DIRECTIONS, "Submit"}
@@ -103,6 +105,8 @@ class Shown:
     spots: dict = field(default_factory=dict)
     # ステートの遷移の途中の Tween。(部品の Tween, enter か exit, 始める時刻)
     tracks: list = field(default_factory=list)
+    # 消え始めたときの、テーブルの値と選んだもの。消えていく途中の部品に使う
+    past: object = None
 
     @property
     def common(self):
@@ -121,10 +125,16 @@ class Shown:
 
 @dataclass
 class Question:
-    """人間が選ぶ分岐。"""
+    """人間が選ぶ、分岐の行き先か、処理の結果。entry は、実行した動作の記録で、処理では name を持つ。"""
 
     names: list
     signal: Signal
+    entry: dict
+
+    @property
+    def call(self):
+        """結果を待っている処理の名前。分岐なら None。"""
+        return self.entry["name"] if self.entry["action"] == "RuntimeCall" else None
 
 
 class Player:
@@ -138,6 +148,8 @@ class Player:
         self.history, self.memory, self.focus = [], {}, None
         # 選んだ番号。indexKey をキーとする
         self._indices = {}
+        # テーブルの値と、選んだもの
+        self.source = dataset.Source(model, strict=True)
         self.bgm, self.sounds, self.log = None, [], []
         self.mode, self.mouse, self.pressed, self.held = MOUSE, None, None, None
         # ゲームパッドの種類。入力ガイドアイコンと、決定と取消の入れ替えに使う
@@ -147,6 +159,8 @@ class Player:
         self.editing = self.popup = self.question = None
         self.calls, self.queue, self.processes = [], [], []
         self.choices = []
+        # 処理の名前をキーとする、確認用データの決めた結果と、差し替える行
+        self.planned = model.test.data["calls"] if model.test else {}
         self._fade = None
         # 今、進めている並び
         self._current = None
@@ -201,12 +215,12 @@ class Player:
     def halted(self):
         """時間を進めても、画面を操作しても、これ以上進まないときの (理由, 区別する印)。進めるなら None。
 
-        理由は、Branch（行き先を待つ）、RuntimeCall（完了を待つ）、RuntimeEvent（知らせを待つ）、End（動作がない）。
+        理由は、Branch（行き先を待つ）、Result（処理の結果を待つ）、RuntimeCall（完了を待つ）、RuntimeEvent（知らせを待つ）、End（動作がない）。
         """
         if self.ended or not self.idle or self.queue:
             return None
         if not self.operable:
-            return ("Branch", self.question) if self.question else ("RuntimeCall", self.calls[0]) if self.calls else None
+            return ("Result" if self.question.call else "Branch", self.question) if self.question else ("RuntimeCall", self.calls[0]) if self.calls else None
         if self.top and self.top.document.data.get("cancelResult") is not None or any(map(self._leads, self.scope())):
             return None
         scenes = [self.top] if self.top else self.base()
@@ -371,7 +385,11 @@ class Player:
         return live
 
     def stage(self, shown, still=True):
-        return Stage(self.model, shown.document, self.area, self._live(shown, still))
+        return Stage(self.model, shown.document, self.area, self._live(shown, still), **self._sources(shown))
+
+    def _sources(self, shown):
+        """部品に示す、テーブルの値と選んだもの。シーンが消えていく間は、消え始めたときのものとする。"""
+        return dict(source=shown.past if shown.phase == "Exit" and shown.past else self.source, past=shown.past)
 
     def pose(self, shown):
         match shown.phase:
@@ -397,7 +415,8 @@ class Player:
         """今の姿から、消失を始める。"""
         for shown in scenes:
             shown.held = self.pose(shown)
-            if shown.state:
+            shown.past = self.source.frozen()
+            if shown.state or self.model.tables:
                 # 出現したときと、示している部品が違う
                 shown.parts, shown.tracks = tweening.parts(self.stage(shown)), []
             shown.phase, shown.since, shown.length = "Exit", self.now, tweening.length(shown.parts, "exit")
@@ -417,9 +436,91 @@ class Player:
                 self._happen(shown, trigger)
 
     def _prepare(self, shown):
+        self._join(shown)
         shown.parts = tweening.parts(self.stage(shown))
         self._note_tabs(shown)
         return shown
+
+    # ---- 選んだもの
+
+    @property
+    def selections(self):
+        """選んだものの、今のキー。なければ None とする。"""
+        return {name: self.source.chosen.get(name) for name in self.source.selections}
+
+    def _join(self, shown):
+        """表示を始めるシーンの一覧に合わせて、選んだものを決める。前に選んだものが一覧にあれば、その項目が見えるようにする。"""
+        lists = self.source.lists(shown.document)
+        for key, element in lists:
+            if element["type"] == "TabView":
+                # 名前のないタブの選択は、表示を始めるたびに、最初へ戻す
+                self.source.chosen.pop((shown.id, key), None)
+        self._settle(shown)
+        for key, element in lists:
+            self._show_chosen(shown, key, element)
+
+    def _living(self):
+        """内容を決めるシーン。消えていく途中のものは含めない。"""
+        return [shown for shown in self.base() + self.dialogs if shown.phase != "Exit"]
+
+    def _settle(self, joining=None, before=None):
+        """選んだものを、表示している一覧に合わせて、すべて決める。位置とスクロールも合わせる。"""
+        living = self._living() + [joining] * (joining is not None and joining not in self._living())
+        self.source.states = {shown.id: shown.state for shown in living if shown.state}
+        changed = self.source.settle([shown.document for shown in living], before)
+        for shown in living:
+            for key, element in self.source.lists(shown.document):
+                slot = dataset.slot_of(shown.id, key, element)
+                if slot not in changed:
+                    continue
+                if changed[slot]:
+                    shown.scroll.pop(key, None)
+                else:
+                    self._show_chosen(shown, key, element)
+        self.focus = self._aligned(self.focus)
+        for shown in self.layouts + self.dialogs:
+            shown.focus = self._aligned(shown.focus)
+
+    def _show_chosen(self, shown, key, element):
+        """選んだ項目が見えるように、一覧を動かす。"""
+        if element["type"] == "ListView" and (at := self.source.place(shown.id, key, element)) is not None:
+            self._reveal((shown.id, f"{key}#{at}"), shown)
+
+    def _move_selection(self, action):
+        """選んだものを動かし、それを示している一覧も合わせる。"""
+        self.source.move(action["selection"], action["by"], action["loop"])
+        self._settle()
+        for shown in self._living():
+            for key, element in self.source.lists(shown.document):
+                if element["selection"] == action["selection"]:
+                    self._show_chosen(shown, key, element)
+
+    def _aligned(self, focus):
+        """一覧の中の位置を、選んだ項目に合わせたもの。行がなくなっていれば、ほかの部品とする。"""
+        if not focus or "#" not in focus[1]:
+            return focus
+        shown, key = next((shown for shown in self._living() if shown.id == focus[0]), None), focus[1].partition("#")[0]
+        element = shown and dict(self.source.lists(shown.document)).get(key)
+        if not element:
+            return focus
+        at = self.source.place(shown.id, key, element)
+        if at is None:
+            return self._inside(focusing.first(self._spots([shown] if shown.document.kind == "Dialog" else self.front())))
+        return shown.id, f"{key}#{at}"
+
+    def _choose_row(self, shown, key, index):
+        """一覧の項目を選ぶ。テーブルから読む一覧でなければ、何もしない。"""
+        element = dict(self.source.lists(shown.document)).get(key)
+        if element and index != self.source.place(shown.id, key, element):
+            self.source.pick(shown.id, key, element, index)
+            self._settle()
+        return bool(element)
+
+    def replace_rows(self, rows):
+        """テーブルの行を差し替える。rows は、テーブルの名前をキーとする、すべての行。"""
+        before = self.source.replace(self.source.tables.with_rows(rows))
+        self._settle(before=before)
+        self._pump()
 
     # ---- 選んだ番号
 
@@ -709,7 +810,7 @@ class Player:
         """ステートを移る。documents/02-Specification.md 第 3.7 節。"""
         if not shown.alive:
             return
-        kind, calls = action["action"], shown.callers
+        kind, calls, past = action["action"], shown.callers, self.source.frozen()
         if kind == "ReturnState":
             if not calls:
                 return
@@ -745,7 +846,8 @@ class Player:
         self.queue = [entry for entry in self.queue if entry[0] is not shown or entry[1] not in gone]
         shown.state, shown.callers = state, calls
         new = states.settled(shown.source, state, calls)
-        shown.document = new
+        shown.document, shown.past = new, past
+        self._settle()
         yield from self._pass(shown, old, before, new, self.stage(shown), action["overlap"])
         shown.document, shown.tracks = new, []
         self._settle_focus(shown)
@@ -834,7 +936,7 @@ class Player:
         for action in actions:
             name = action["action"]
             entry = dict(time=self.now, scene=shown.id, trigger=id, action=name)
-            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state") if action.get(key) is not None}
+            entry |= {key: action[key] for key in ("screen", "layout", "dialog", "result", "slot", "text", "asset", "name", "state", "selection") if action.get(key) is not None}
             self.log.append(entry)
             match name:
                 case "GoToScreen":
@@ -885,25 +987,76 @@ class Player:
                     self._toast(action)
                 case "PlaySe":
                     self.play(action["asset"], action["volume"])
+                case "MoveSelection":
+                    self._move_selection(action)
                 case "Branch":
                     names = [case["name"] for case in action["cases"]]
-                    if choices:
-                        chosen = choices.pop(0)
-                        if chosen not in names:
-                            raise Problem("INVALID_VALUE", f"分岐に {chosen} はありません。{'、'.join(names)} から選んでください。", scene=shown.id, value=chosen)
-                    else:
-                        self.question = Question(names, Signal())
-                        chosen = yield Quiet(self.question.signal)
-                    entry["name"] = chosen
+                    chosen = entry["name"] = self._given(names, "分岐", shown, choices) or (yield from self._asked(names, entry))
                     yield from self._run(shown, id, action["cases"][names.index(chosen)]["actions"], choices)
                 case "RuntimeCall":
-                    if self.manual_calls and action["wait"]:
-                        self.calls.append((action["name"], signal := Signal()))
-                        yield Quiet(signal)
+                    yield from self._call(shown, id, action, entry, choices)
                 case "Quit":
                     self._kill(lambda process: False)
                     self.ended, self.queue, self._heap = True, [], []
                     raise _End
+
+    def _given(self, names, label, shown, choices):
+        """手順で指定した行き先か結果。指定がなければ None。"""
+        if not choices:
+            return None
+        chosen = choices.pop(0)
+        if chosen not in names:
+            raise Problem("INVALID_VALUE", f"{label}に {chosen} はありません。{'、'.join(names)} から選んでください。", scene=shown.id, value=chosen)
+        return chosen
+
+    def _asked(self, names, entry):
+        """人間が選ぶのを待つ。"""
+        self.question = Question(names, Signal(), entry)
+        return (yield Quiet(self.question.signal))
+
+    def _call(self, shown, id, action, entry, choices):
+        """ランタイムの処理。結果は、手順の指定、確認用データ、人間の順に決める。"""
+        name, results = action["name"], action["results"]
+        if action["arguments"]:
+            # 呼ぶ時点の値で、後から変わらない
+            entry["arguments"] = {key: self.source.value(spec, f"arguments.{key}")[0](None) for key, spec in action["arguments"].items()}
+        plan = self.planned.get(name)
+        if not action["wait"]:
+            if plan and plan["tables"]:
+                self._later(milliseconds(plan["seconds"]), self._finished, plan)
+            return
+        names = None if results is None else list(dict.fromkeys([*results, FAILED]))
+        chosen = names and self._given(names, f"処理 {name} の結果", shown, choices)
+        if plan and chosen is None and plan["result"] in (names or (FAILED,)):
+            chosen = plan["result"]
+        if names and chosen is None:
+            if plan and plan["seconds"]:
+                yield milliseconds(plan["seconds"])
+            chosen = yield from self._asked(names, entry)
+        elif self.manual_calls:
+            self.calls.append((name, signal := Signal()))
+            yield Quiet(signal)
+        elif plan and plan["seconds"]:
+            yield milliseconds(plan["seconds"])
+        if chosen:
+            entry["result"] = chosen
+        if plan and plan["tables"] and (plan["result"] == chosen or plan["result"] is None and chosen != FAILED):
+            self._finished(plan)
+        if chosen == FAILED and FAILED not in (results or ()):
+            if not any(dialog.common for dialog in self.dialogs):
+                yield from self._opened(self._open_common(assembling.failure(self.model)))
+            raise _End
+        if results:
+            yield from self._run(shown, id, results[chosen], choices)
+
+    def _finished(self, plan):
+        """処理が終わったときの行に差し替える。"""
+        found, wrong = testing.replaced(self.source.tables, plan["tables"], "tables") if isinstance(self.source.tables, Tables) else (None, [])
+        if wrong:
+            raise Problem(wrong[0].code, wrong[0].message, **self.model.test.place)
+        if found:
+            before = self.source.replace(found)
+            self._settle(before=before)
 
     def _entries(self):
         """戻ったときに、離れたときのステートから始めるシーンの、ステートと遷移元の記録。"""
@@ -911,10 +1064,10 @@ class Player:
                 if shown.state and states.machine(shown.source)["onReturn"] == "Last"}
 
     def answer(self, name):
-        """分岐の行き先を選ぶ。"""
+        """分岐の行き先か、処理の結果を選ぶ。"""
         question, self.question = self.question, None
         if question is None or name not in question.names:
-            raise Problem("INVALID_VALUE", f"分岐に {name} はありません。", value=name)
+            raise Problem("INVALID_VALUE", f"選べるものに {name} はありません。", value=name)
         self._signal(question.signal, name)
         self._pump()
 
@@ -990,7 +1143,8 @@ class Player:
             return None
         key = spot.key
         if spot.node.element["type"] == "ListView":
-            last = self.memory.get((spot.scene, key), f"{key}#0")
+            at = self.source.place(spot.scene, key, spot.node.element) if spot.node.element.get("listed") else None
+            last = self.memory.get((spot.scene, key), f"{key}#0") if at is None else f"{key}#{at}"
             key = last if any(child.key.startswith(last + "/") for child in spot.node.children) else spot.node.children[0].key.rpartition("/")[0]
         return spot.scene, key
 
@@ -1029,7 +1183,7 @@ class Player:
         elif not (focus and focus[0] != blocker.id and self._valid(focus)):
             self.focus = self._default(blocker, focus) or (self.focus if self._valid(self.focus) else self._inside(focusing.first(self._spots(self.front()))))
         else:
-            self.focus = focus
+            self.focus = self._aligned(focus)
 
     def _scene(self, id):
         return next(shown for shown in self.scenes()[::-1] if shown.id == id)
@@ -1043,6 +1197,7 @@ class Player:
         shown, key = self._scene(focus[0]), focus[1]
         if "#" in key:
             self.memory[focus[0], key.partition("#")[0]] = key
+            self._choose_row(shown, key.partition("#")[0], int(key.rpartition("#")[2]))
         if sound:
             self.play(self.project["se"]["focus"])
         node = self.stage(shown).find(key.partition("#")[0])
@@ -1052,9 +1207,9 @@ class Player:
             self._interact(shown, node, "ItemFocused")
         return True
 
-    def _reveal(self, focus):
+    def _reveal(self, focus, shown=None):
         """位置が見えるように、スクロールする部品を動かす。"""
-        shown = self._scene(focus[0])
+        shown = shown or self._scene(focus[0])
         depth = 0
         while True:
             node = self._target(self.stage(shown), focus[1])
@@ -1151,6 +1306,7 @@ class Player:
             if not item or not item.enabled:
                 self.play(self.project["se"]["disabled"])
                 return "Disabled"
+            self._choose_row(shown, node.key, int(key.rpartition("#")[2]))
             if element["indexKey"]:
                 self._indices[element["indexKey"]] = int(key.rpartition("#")[2])
         event = dict(Button="Click", TabButton="Selected", CheckBox="ValueChanged", RadioButton="ValueChanged", ListView="ItemSubmit").get(kind)
@@ -1185,6 +1341,8 @@ class Player:
     def _choose(self, shown, node):
         """同じグループの中で、1 つだけを選ぶ。"""
         self._note_tab(node)
+        if node.parent is not None and node.parent.element.get("listed") and self._choose_row(shown, node.parent.key, node.number):
+            return
         for other in self.stage(shown).walk():
             if other.element["type"] == node.element["type"] and focusing.group_of(other) == focusing.group_of(node):
                 shown.values.setdefault(other.key, {})["selected"] = other.key == node.key
@@ -1301,6 +1459,9 @@ class Player:
             if (found[0].id, found[2]) == hover:
                 self._follow(found)
             return hover
+        elif self.operable and point is not None and self.mode in (MOUSE, STICK) and (found := self._catch(point)) and "#" in found[2] and found[1].element.get("listed"):
+            # テーブルから読む一覧では、無効の項目も選べる
+            self._follow(found)
         return None
 
     # ---- 入力モード
@@ -1810,9 +1971,9 @@ class Player:
                 passed = min(1.0, (self.now - shown.since) / shown.length) if shown.length else 1.0
                 share = dict(Before=0.0, Enter=passed, Exit=1 - passed)[shown.phase]
             popup = (self.popup[1], self.popup[2]) if self.popup and self.popup[0] is shown else None
-            found.append(showing.View(Stage(self.model, shown.document, self.area, live, device=self.device), self.pose(shown), share, shown.shift, popup))
+            found.append(showing.View(Stage(self.model, shown.document, self.area, live, device=self.device, **self._sources(shown)), self.pose(shown), share, shown.shift, popup))
         if bar := self.guide_bar():
-            found.append(showing.View(Stage(self.model, bar.document, self.area, device=self.device)))
+            found.append(showing.View(Stage(self.model, bar.document, self.area, device=self.device, source=self.source)))
         return found
 
     @property

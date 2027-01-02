@@ -19,6 +19,7 @@ MyGame/
 │  ├─ Bgm/
 │  ├─ Se/
 │  └─ Fonts/
+├─ TestData/{ID}.json         確認用データ（第 13.5 節）
 ├─ FlowView.json              フロー編集のノードの位置、注釈、シーンの一覧の順とグループ
 ├─ Output/                    指示書
 └─ .SceneFlowMaster/          ロック、履歴、自動保存。Git で管理しない
@@ -85,9 +86,12 @@ MyGame/
 	"inputs": {
 		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"] },
 		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"] }
-	}
+	},
+	"tables": { "path": "../GameTables/Output/Client" }
 }
 ```
+
+選んだものの定義 `selections` は、[第 13.1 節](#131-管理ファイル) に示す。
 
 | 項目 | 型 | 既定 | 内容 |
 | --- | --- | --- | --- |
@@ -114,6 +118,8 @@ MyGame/
 | `gamepad.swapOnSwitch` | `true`、`false` | `true` | ゲームパッドの種類が Switch の間、`Submit` と `Cancel` のボタンを入れ替えるか |
 | `guideBar` | - | 示さない | 共通のガイド。[第 3.3 節](#33-共通のガイド) |
 | `inputs` | - | [仕様書 第 5.5 節](02-Specification.md#55-入力の割り当て) | 論理的な入力の ID をキーとする割り当て |
+| `tables` | - | `null` | TableMaster のデータを使うときの設定。指示書には含めない |
+| `tables.path` | 文字列 | 必須 | TableMaster の出力フォルダ。プロジェクトからの相対パスとし、`/` で区切る。`../` を使える。絶対パスは書けない |
 
 `buttons` の値は、`South`、`East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、`Start`、`Select`、`DPadUp`、`DPadDown`、`DPadLeft`、`DPadRight` とする。スティックは割り当てられない。`mouse` は、`Submit` の `["Left"]` と、`Cancel` の `["Right"]` だけがあり、変えられない。
 
@@ -437,6 +443,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `indexKeys` | `[]` | 内容を決めるのに使う番号の名前。`ListView` か `TabView` の `indexKey` を並べる |
 | `memo` | 空文字 | 更新する時期や、条件の説明 |
 
+テーブルの値を示すときは、`key` の代わりに `from` を書く。[第 13 章](#13-実データの表示) に示す。
+
 `sample` があれば、`text.value`、`value`、`image` などの代わりに表示する。
 
 ### 5.6 リストビューとタブビュー
@@ -518,9 +526,11 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `ShowToast` | [第 6.3 節](#63-トーストと汎用ダイアログの動作) |
 | `PlaySe` | `asset`（必須）、`volume`（1） |
 | `Branch` | `cases`（必須）: `{ "name", "memo", "actions" }` の配列。`name` は、その分岐の中で一意とする |
-| `RuntimeCall` | `name`（必須）、`memo`、`wait`（`true`） |
+| `RuntimeCall` | `name`（必須）、`memo`、`wait`（`true`）、`arguments`（`{}`）、`results`（`null`） |
+| `MoveSelection` | [第 13.4 節](#134-動作) |
 | `Quit` | なし |
 
+- `RuntimeCall` の `arguments`、`results` は、[第 13.4 節](#134-動作) に示す。
 - `fade` は、管理ファイルの `fade` と同じ形とする。書かなかった項目は、共通設定に従う。
 - `CloseLayout` の `layout` は、Layout の中でだけ省略できる。
 - `CloseDialog` は、Dialog の中でだけ使える。
@@ -765,9 +775,213 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 ```
 
 - `screen` は、そのとき表示しているスクリーンとする。共有するレイアウトの遷移は、使うスクリーンごとに並べる。ダイアログでは、開く元になるスクリーンごとに並べる。
-- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）を、外側から順に並べる。
+- `conditions` は、そこに達するまでの、分岐の行き先（`Branch`）、ダイアログの結果（`DialogResult`）、処理の結果（`CallResult`）、汎用ダイアログの戻り値（`CommonDialogResult`。`name` は番号）を、外側から順に並べる。
 - 対象の動作は、`GoToScreen`、`GoBack`、`OpenLayout`、`CloseLayout`、`OpenDialog`、`CloseDialog`、`CloseAllDialogs`、`OpenCommonDialog`、`Quit` とする。`GoBack` のように相手が決まらないものは、`target` を `null` とする。
 - シーンのきっかけでは、`element` を `null` とする。
 - 動作として書かない遷移も並べ、`trigger` を `null` とする。`TabButton` の `layout` は `event` が `Selected` の `OpenLayout`、ダイアログの `cancelResult` は `event` が `Cancel` の `CloseDialog` とする。
 - `stateTransitions` は、ステートの遷移とする。`scene` のステート `state` で示し、操作できる部品と、働くきっかけから起きるものを並べる。`source` は動作を書いたシーンで、スクリーンが上書きしたレイアウトの動作だけ、`scene` と違う。`targets` は移る先で、`ReturnState` では、戻る先になりうるステートをすべて並べる。なければ `[]` とする。
 - 並びは、`screen`、`scene` の文字コード順、同じシーンの中では、データの順（部品、シーンのきっかけ、`cancelResult`）とする。
+
+## 13. 実データの表示
+
+2027-01-02 に決定した形式。動作は [仕様書 第 4.5 節](02-Specification.md#45-ランタイムで表示する情報) に示す。
+
+どの項目も省略でき、使わないプロジェクトの形式は変わらない。`formatVersion` は上げない。
+
+### 13.1 管理ファイル
+
+テーブルの場所 `tables` は、すでに使える。[第 3 章](#3-管理ファイル) に示す。
+
+```json
+{
+	"selections": {
+		"shop.category": { "table": "GoodsCategory", "memo": "選んだ大カテゴリー" },
+		"shop.subCategory": { "table": "GoodsSubCategory" },
+		"shop.goods": { "table": "Goods", "memo": "カーソルのある品" },
+		"shop.wearer": { "table": "Member", "initial": "First", "memo": "装備する人" }
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `selections` | `{}` | 選んだものの名前をキーとする定義。名前は、`data.key` と同じ書き方とする |
+| `selections.*.table` | 必須 | 対象のテーブル。1 列だけのプライマリーキーを持つものに限る |
+| `selections.*.initial` | `None` | 始めの値。`None`（なし）か、`First`（テーブルの先頭の行） |
+| `selections.*.memo` | 空文字 | 説明 |
+| `testData` | `null` | 既定で使う確認用データの ID。指示書には含めない |
+| `callFailed` | 「処理に失敗しました」 | 失敗を扱う動作がないときに、汎用ダイアログに示す文。1〜1,000 文字 |
+
+### 13.2 値の指定
+
+| 書き方 | 内容 |
+| --- | --- |
+| `{ "const": 3 }` | 決まった値 |
+| `{ "selection": "shop.goods" }` | 選んだ行のキー |
+| `{ "selection": "shop.goods", "column": "price" }` | 選んだ行の列 |
+| `{ "table": "Player", "column": "money" }` | 1 行だけのテーブルの列 |
+| `{ "column": "price" }` | 調べている行の列。`itemEnabledWhen` だけで使う |
+| `{ "state": "Shop" }` | 表示中のシーンの、今のステートの ID |
+
+- 列は、`sub_category.category.name` のように、`.` で参照先の列をたどれる。
+- 途中に null があるか、選んだものがなければ、値はないものとする。
+- 比べる 2 つの値は、同じ型とする。整数と小数は比べられる。
+
+### 13.3 部品
+
+`ListView` は、次のように書く。
+
+```json
+{
+	"id": "Goods",
+	"type": "ListView",
+	"rect": { "sizeDelta": [192, 96] },
+	"itemPrefab": "ShopItem",
+	"edge": "Loop",
+	"data": {
+		"from": {
+			"table": "Goods",
+			"where": [ { "column": "sub_category", "is": "Equal", "value": { "selection": "shop.subCategory" } } ],
+			"orderBy": [ { "column": "price" } ]
+		}
+	},
+	"bind": { "icon": "icon", "name": "name", "price": "price" },
+	"selection": "shop.goods",
+	"itemEnabledWhen": {
+		"all": [ { "left": { "table": "Player", "column": "money" }, "is": "GreaterOrEqual", "right": { "column": "price" } } ]
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `data.from.table` | 必須 | 並べるテーブル |
+| `data.from.where` | `[]` | 絞り込み。`column`、`is`、`value` を書く。`is` は `Equal`、`NotEqual`、`Less`、`LessOrEqual`、`Greater`、`GreaterOrEqual` |
+| `data.from.where[].whenNone` | `Empty` | 値がないとき。`Empty`（行なし）、`All`（この絞り込みを行わない） |
+| `data.from.orderBy` | `[]` | 並べ替え。`column` と、`descending`（`false`）を書く。先に書いたものを優先する |
+| `bind` | `{}` | プレハブが公開した項目と、列の対応。書式は、プレハブの項目のものを使う |
+| `selection` | `null` | 選んだものの名前。`table` が同じものに限る |
+| `itemEnabledWhen` | `null` | 項目を有効にする条件。`all`（すべて）か `any`（どれか）の一方に、`left`、`is`、`right` の配列を書く。`null` なら、すべて有効 |
+
+`TabView` も同じ形とし、`bind` には `text` だけを書く。中のタブは、ひな形の 1 つだけとする。
+
+```json
+{
+	"id": "SubCategories",
+	"type": "TabView",
+	"rect": { "anchorMin": [0, 1], "anchorMax": [0, 1], "pivot": [0, 1], "position": [8, -8], "sizeDelta": [192, 20] },
+	"spacing": [4, 0],
+	"data": {
+		"from": {
+			"table": "GoodsSubCategory",
+			"where": [ { "column": "category", "is": "Equal", "value": { "selection": "shop.category" } } ]
+		}
+	},
+	"bind": { "text": "name" },
+	"selection": "shop.subCategory",
+	"children": [
+		{ "id": "SubCategoryTab", "type": "TabButton", "rect": { "sizeDelta": [60, 20] }, "style": "Tab", "text": { "value": "小分類" }, "selected": true }
+	]
+}
+```
+
+1 行の表示は、次のように書く。
+
+```json
+{
+	"id": "DetailIcon",
+	"type": "Image",
+	"rect": { "sizeDelta": [16, 16] },
+	"image": "Sword",
+	"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "value": "icon" }
+}
+```
+
+```json
+{
+	"id": "Question",
+	"type": "Label",
+	"rect": { "sizeDelta": [224, 32] },
+	"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "format": "{name}を {price} G で買いますか？" }
+}
+```
+
+| 項目 | 内容 |
+| --- | --- |
+| `data.from.table` | 読むテーブル |
+| `data.from.key` | 行を指す値。[第 13.2 節](#132-値の指定) の書き方とする。1 行だけのテーブルでは書かない |
+| `data.value` | 示す列。`Image` では、文字列の列を素材の ID とみなす |
+| `data.format` | 文。`{列}` に値を入れる。`{` と `}` そのものは `{{`、`}}` と書く。文を示す部品だけで使い、`value` とは同時に書けない |
+
+`value` と `format` は、どちらか一方を必ず書く。
+
+`from` を書いた部品では、`key`、`valueType`、`sample`、`indexKeys`、`indexKey`、`sampleItems` を書けない。
+
+`data` を、ランタイムが渡す形からテーブルから読む形へ変えるときは、一度 `null` にしてから書くか、使わなくなる項目に `null` を書く。
+
+### 13.4 動作
+
+```json
+{ "action": "MoveSelection", "selection": "shop.wearer", "by": 1, "loop": true }
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `selection` | 必須 | 動かすものの名前 |
+| `by` | 1 | 進める数。負の値で戻る。0 は書けない |
+| `loop` | `true` | 端で反対へ回るか |
+
+`RuntimeCall` には、引数と結果を書ける。
+
+```json
+{
+	"action": "RuntimeCall",
+	"name": "BuyGoods",
+	"arguments": { "goods": { "selection": "shop.goods" }, "wearer": { "selection": "shop.wearer" } },
+	"results": {
+		"Equippable": [ { "action": "PlaySe", "asset": "Buy" }, { "action": "GoToState", "state": "ConfirmEquip" } ],
+		"Bought": [
+			{ "action": "PlaySe", "asset": "Buy" },
+			{ "action": "ShowToast", "text": "お買い上げ ありがとう！" },
+			{ "action": "ReturnState" }
+		],
+		"Full": [ { "action": "ShowToast", "text": "これ以上は持てません" }, { "action": "ReturnState" } ]
+	},
+	"memo": "選んだ品を 1 つ買い、所持金を減らして保存する"
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `arguments` | `{}` | 引数の名前をキーとする、[第 13.2 節](#132-値の指定) の値。名前は ID と同じ書き方とする |
+| `results` | `null` | 結果の名前をキーとする動作の配列。名前は ID と同じ書き方とする。`null` でなければ、`wait` を `false` にできない |
+
+- `results` に書く名前は、処理が返しうるものをすべて書く。続きの動作がない結果は、空の配列とする。
+- `Failed` は、書かなくても、いつでも返りうる。書けば、失敗を知らせる汎用ダイアログの代わりに、その動作を実行する。
+- 引数では、`column` だけの書き方を使えない。
+
+### 13.5 確認用データ
+
+`TestData/{ID}.json` に置く。
+
+```json
+{
+	"type": "TestData",
+	"formatVersion": 1,
+	"name": "お金が少ない",
+	"tables": { "Player": [ { "money": 100 } ] },
+	"values": {},
+	"selections": { "shop.category": 1 },
+	"calls": {
+		"BuyGoods": { "result": "Bought", "seconds": 0.3, "tables": { "Player": [ { "money": 50 } ] } }
+	}
+}
+```
+
+| 項目 | 既定 | 内容 |
+| --- | --- | --- |
+| `name`、`memo` | 空文字 | 名前と説明 |
+| `tables` | `{}` | テーブルごとの行。書いたテーブルは、すべての行を差し替える。列と型は、テーブルの定義で調べる。すべての列を書く |
+| `values` | `{}` | `data.key` をキーとする、ランタイムが渡す値。見本の値の代わりに示す |
+| `selections` | `{}` | 始めに選んでおくもののキー |
+| `calls` | `{}` | `RuntimeCall` の名前をキーとする、返す結果 `result`（`null`。人間が選ぶ）、掛かる秒数 `seconds`（0）、終わったときに差し替える行 `tables`（`{}`） |

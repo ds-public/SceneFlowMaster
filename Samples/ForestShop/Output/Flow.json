@@ -161,11 +161,33 @@
 			"screen": "Shop",
 			"scene": "Shop",
 			"element": null,
+			"trigger": "ConfirmBuy_Shown",
+			"event": "Shown",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Failed" } ],
+			"action": "OpenCommonDialog",
+			"target": null,
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "Shop",
+			"element": null,
 			"trigger": "ConfirmEquip_Shown",
 			"event": "Shown",
 			"conditions": [],
 			"action": "OpenDialog",
 			"target": "ConfirmEquip",
+			"overridden": false
+		},
+		{
+			"screen": "Shop",
+			"scene": "Shop",
+			"element": null,
+			"trigger": "ConfirmEquip_Shown",
+			"event": "Shown",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Failed" } ],
+			"action": "OpenCommonDialog",
+			"target": null,
 			"overridden": false
 		},
 		{
@@ -287,7 +309,7 @@
 			"element": null,
 			"trigger": "ConfirmBuy_Shown",
 			"event": "Shown",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "装備できる品を買えた" } ],
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Equippable" } ],
 			"action": "GoToState",
 			"targets": ["ConfirmEquip"]
 		},
@@ -298,7 +320,7 @@
 			"element": null,
 			"trigger": "ConfirmBuy_Shown",
 			"event": "Shown",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "装備できない品を買えた" } ],
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Bought" } ],
 			"action": "ReturnState",
 			"targets": ["GoodsList"]
 		},
@@ -309,7 +331,18 @@
 			"element": null,
 			"trigger": "ConfirmBuy_Shown",
 			"event": "Shown",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "Branch", "name": "持ちきれない" } ],
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Full" } ],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmBuy",
+			"source": "Shop",
+			"element": null,
+			"trigger": "ConfirmBuy_Shown",
+			"event": "Shown",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Failed" } ],
 			"action": "ReturnState",
 			"targets": ["GoodsList"]
 		},
@@ -331,7 +364,18 @@
 			"element": null,
 			"trigger": "ConfirmEquip_Shown",
 			"event": "Shown",
-			"conditions": [ { "kind": "DialogResult", "name": "Yes" } ],
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Equipped" } ],
+			"action": "ReturnState",
+			"targets": ["GoodsList"]
+		},
+		{
+			"scene": "Shop",
+			"state": "ConfirmEquip",
+			"source": "Shop",
+			"element": null,
+			"trigger": "ConfirmEquip_Shown",
+			"event": "Shown",
+			"conditions": [ { "kind": "DialogResult", "name": "Yes" }, { "kind": "CallResult", "name": "Failed" } ],
 			"action": "ReturnState",
 			"targets": ["GoodsList"]
 		},

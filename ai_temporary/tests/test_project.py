@@ -221,7 +221,7 @@ def test_queries(tmp_path):
     build(tmp_path)
     info = run(tmp_path, "info")["data"]
     assert info["name"] == "試験" and info["startScreen"] == "Title"
-    assert info["counts"] == dict(screen=2, layout=2, dialog=1, prefab=1, style=1, asset=3, input=11) | {"tween-preset": 1}
+    assert info["counts"] == dict(screen=2, layout=2, dialog=1, prefab=1, style=1, asset=3, input=11) | {"test-data": 0} | {"tween-preset": 1}
     assert [item["id"] for item in run(tmp_path, "list", "--kind", "screen")["data"]["items"]] == ["Title", "Shop"]
     assert len(run(tmp_path, "list")["data"]["items"]) == sum(info["counts"].values())
     title = run(tmp_path, "get", "screen", "Title")["data"]

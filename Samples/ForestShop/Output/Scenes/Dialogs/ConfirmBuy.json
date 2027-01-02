@@ -72,20 +72,13 @@
 				"size": null,
 				"align": "Center",
 				"verticalAlign": "Middle",
-				"wrap": false,
+				"wrap": true,
 				"overflow": "Visible",
 				"lineSpacing": 0,
 				"letterSpacing": 0,
 				"padding": [0, 0, 0, 0]
 			},
-			"data": {
-				"key": "shop.selected.buyQuestion",
-				"valueType": "Text",
-				"sample": "木の剣を 50 G で買いますか？",
-				"format": "{value}",
-				"indexKeys": [],
-				"memo": "選んだ品の名前と値段を入れる"
-			},
+			"data": { "from": { "table": "Goods", "key": { "selection": "shop.goods" } }, "format": "{name}を {price} G で買いますか？" },
 			"tweens": { "enter": [], "exit": [] }
 		},
 		{

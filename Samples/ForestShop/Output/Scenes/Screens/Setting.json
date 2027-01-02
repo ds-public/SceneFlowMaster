@@ -11,7 +11,14 @@
 			"initial": true,
 			"overrides": {
 				"Back_Click": [
-					{ "action": "RuntimeCall", "name": "SaveSettings", "memo": "設定を保存する", "wait": true },
+					{
+						"action": "RuntimeCall",
+						"name": "SaveSettings",
+						"arguments": {},
+						"memo": "設定を保存する",
+						"wait": true,
+						"results": null
+					},
 					{ "action": "GoBack" }
 				]
 			}

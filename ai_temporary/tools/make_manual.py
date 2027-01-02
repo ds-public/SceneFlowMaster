@@ -21,6 +21,7 @@ from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication, QLabel
 
 from gui_sample import Pad, Silent
+from samples import copied
 from scene_flow_master.adapters import settings
 from scene_flow_master.gui import desk, preview, start
 from scene_flow_master.gui import window as window_module
@@ -62,7 +63,7 @@ def main():
     desk.Audition.make = Silent
     window_module.PreviewWindow = lambda parent: preview.PreviewWindow(parent, audio=Silent, pad=Pad())
     for name in ("ForestShop", "TaskBoard"):
-        shutil.copytree(ROOT / "Samples" / name, Path(work.name) / name, ignore=shutil.ignore_patterns(".SceneFlowMaster", "Output"))
+        copied(name, Path(work.name) / name)
     window = window_module.Window()
     window.resize(1440, 900)
     window.show()
@@ -137,6 +138,21 @@ def main():
     chooser.show()
     shot(chooser, "start")
     chooser.close()
+    # テーブルから読む一覧の設定。ほかの分類は閉じ、1 つの画面に収める
+    page = window.open_scene("Shop")
+    wait()
+    page.canvas.fit()
+    page.element_panel.closed |= {"基本", "配置", "見た目", "内容", "操作", "カーソルの移動"}
+    page.canvas.choose(["Goods"])
+    shot(window, "table", 1)
+    page.element_panel.closed.clear()
+    window.common.closed |= {"プロジェクト", "解像度", "既定のフォント", "画面の切り替え", "共通の SE", "カーソル", "入力ガイド"}
+    window.common.key = None
+    window.common.refresh()
+    window.tabs.setCurrentWidget(window.common)
+    shot(window, "data")
+    window.open_tests("Poor")
+    shot(window, "trial")
     page = window.open_scene("Shop")
     page.open_state("Category")
     wait()

@@ -50,7 +50,9 @@ def run(project, script, output=None):
     # 始めたときに鳴った BGM は、最初の手順に含める
     sounds = log = 0
     for number, step in enumerate(script["steps"]):
-        player.choices = list(step.get("choose", ()))
+        # 待つ間に始まる動作は、前の操作の続きなので、残りの指定を引き継ぐ
+        if step["do"] != "Wait" or "choose" in step:
+            player.choices = list(step.get("choose", ()))
         extra = {}
         try:
             if player.question:
@@ -71,9 +73,12 @@ def run(project, script, output=None):
 
 
 def _answer(player):
-    """行き先を指定していない分岐に達していれば、エラーとする。"""
+    """行き先を指定していない分岐か、結果を指定していない処理に達していれば、エラーとする。"""
     if player.question:
-        names = "、".join(player.question.names)
+        names, call = "、".join(player.question.names), player.question.call
+        if call:
+            raise Problem("INVALID_VALUE", f"処理 {call} の結果を待っています。この動作を始めた手順（ダイアログの続きなら、ダイアログを開いた手順）の choose か、確認用データの calls で、"
+                          f"結果を {names} から指定してください。", path="choose")
         raise Problem("INVALID_VALUE", f"分岐に達しました。この動作を始めた手順（ダイアログの続きなら、ダイアログを開いた手順）の choose で、行き先を {names} から指定してください。", path="choose")
 
 
@@ -88,7 +93,7 @@ def state(player):
                 state=main and main.state, calls=list(main.callers) if main else [],
                 states={shown.id: shown.state for shown in player.base() + player.dialogs if shown.state},
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
-                indices=player.indices, bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
+                indices=player.indices, selections=player.selections, bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
 
 
 def _guides(player):
@@ -111,6 +116,16 @@ def _find(player, name):
         if node:
             return shown, node, key
     raise Problem("UNKNOWN_ID", f"表示中のシーンに、部品 {name} はありません。", path="element", value=name)
+
+
+def _text(player, name):
+    """部品が示している文。"""
+    element = _find(player, name)[1].element
+    if "text" in element:
+        return element["text"]["value"]
+    if element["type"] == "TextInput":
+        return element["value"]
+    raise Problem("INVALID_VALUE", f"部品 {name} は、文を示しません。", path="texts", value=name)
 
 
 def _tab(player, step):
@@ -219,5 +234,13 @@ def _expect(player, step):
     for key, value in ((item["key"], item["value"]) for item in step.get("indices", ())):
         if now["indices"].get(key) != value:
             wrong.append(f"番号 {key} は {now['indices'].get(key)} です（期待値は {value}）。")
+    for key, value in ((item["key"], item["value"]) for item in step.get("selections", ())):
+        if key not in now["selections"]:
+            raise Problem("UNKNOWN_ID", f"選んだもの {key} は定義されていません。", path="selections", value=key)
+        if (found := now["selections"][key]) != value or isinstance(found, bool) != isinstance(value, bool):
+            wrong.append(f"選んだもの {key} は {found} です（期待値は {value}）。")
+    for name, value in ((item["key"], item["value"]) for item in step.get("texts", ())):
+        if (found := _text(player, name)) != value:
+            wrong.append(f"{name} の文は「{found}」です（期待値は「{value}」）。")
     if wrong:
         raise Problem("EXPECTATION_FAILED", "".join(wrong))

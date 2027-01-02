@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
+from ..core.dataset import tabled
 from ..core.model import SCENE_KINDS, elements, index_keys
-from ..core.structure import action_lists, starts
+from ..core.structure import FAILED, action_lists, starts
 
 FOLDER = Path(__file__).resolve().parents[1] / "guide"
 LABELS = dict(Screen="スクリーン", Layout="レイアウト", Dialog="ダイアログ")
@@ -48,9 +49,38 @@ def _overview(model, assets):
     return "\n".join(lines)
 
 
+def _spec(spec):
+    """値の指定を、短い文にする。"""
+    if "const" in spec:
+        return f"`{spec['const']}`"
+    if "state" in spec:
+        return f"{spec['state']} の今のステート"
+    place = f"選んだもの `{spec['selection']}`" if "selection" in spec else spec.get("table", "")
+    return f"{place} の `{spec['column']}`" if place and "column" in spec else place or f"`{spec['column']}`"
+
+
+def _call(item):
+    """(引数, 結果) を、短い文にする。"""
+    given = "、".join(f"`{name}` = {_spec(spec)}" for name, spec in item["arguments"].items())
+    return given or "なし", "なし" if item["results"] is None else "、".join(f"`{name}`" for name in dict.fromkeys([*item["results"], FAILED]))
+
+
+def _read(document, element):
+    """テーブルから読む部品の、一覧に示す内容。条件の詳細は、シーンの JSON に任せる。"""
+    data = element["data"]
+    source = data["from"]
+    if "bind" in element:
+        shown = "、".join(f"`{name}` ← `{column}`" for name, column in element["bind"].items())
+        rows = [f"`{item['column']}` {item['is']} {_spec(item['value'])}" for item in source["where"]]
+        rows += [f"`{item['column']}` の{'降順' if item['descending'] else '昇順'}" for item in source["orderBy"]]
+    else:
+        shown, rows = f"`{data['value']}`" if "value" in data else data["format"].replace("\n", " "), [_spec(source["key"])] if "key" in source else []
+    return source["table"], f"{document.id} / {element['id']}", shown, "、".join(rows), element.get("selection") or ""
+
+
 def _points(model):
     """プログラムの側で作る処理と、渡す情報の一覧。"""
-    calls, branches, events, shown, spoken, users = [], [], [], [], [], {}
+    calls, branches, events, shown, read, spoken, users = [], [], [], [], [], [], {}
     overrides = [(document, None, f"{use['layout']} の {id}", actions) for document in model.scenes.values()
                  for use in document.data.get("layouts", ()) for id, actions in use["overrides"].items()]
     for document in sorted(model.scenes.values(), key=lambda item: (SCENE_KINDS.index(item.kind), item.id)):
@@ -60,7 +90,7 @@ def _points(model):
             for _, items in action_lists(actions, ()):
                 for item in items:
                     if item["action"] == "RuntimeCall":
-                        calls.append((item["name"], spot, "待つ" if item["wait"] else "待たない", item["memo"]))
+                        calls.append((item["name"], spot, *_call(item), "待つ" if item["wait"] else "待たない", item["memo"]))
                     elif item["action"] == "Branch":
                         branches += [(spot, case["name"], case["memo"]) for case in item["cases"]]
                     elif item["action"] in ("ShowToast", "OpenCommonDialog"):
@@ -72,6 +102,9 @@ def _points(model):
     for document in (*sorted(model.scenes.values(), key=lambda item: item.id), *sorted(model.prefabs.values(), key=lambda item: item.id)):
         for _, element in elements(document):
             if data := element["data"]:
+                if tabled(element):
+                    read.append(_read(document, element))
+                    continue
                 shown.append((data["key"], data["valueType"], f"{document.id} / {element['id']}", "、".join(f"`{name}`" for name in data["indexKeys"]), data["memo"]))
                 for name in data["indexKeys"]:
                     users.setdefault(name, []).append(f"{document.id} / {element['id']}")
@@ -80,10 +113,13 @@ def _points(model):
                for name in sorted({*makers, *users})]
     parts = []
     for title, head, rows in (
-            ("プログラムが行う処理（`RuntimeCall`）", ["名前", "場所（シーン / 部品 / きっかけ）", "完了", "内容"], calls),
+            ("プログラムが行う処理（`RuntimeCall`）", ["名前", "場所（シーン / 部品 / きっかけ）", "引数", "結果", "完了", "内容"], calls),
             ("プログラムが選ぶ分岐（`Branch`）", ["場所（シーン / 部品 / きっかけ）", "行き先", "条件"], branches),
             ("プログラムが知らせる出来事（`RuntimeEvent`）", ["名前", "シーン", "説明"], events),
             ("プログラムが渡す情報（`data`）", ["`key`", "型", "場所", "使う番号", "説明"], shown),
+            ("テーブルから読む表示（`data.from`）", ["テーブル", "場所", "内容", "行", "選んだもの"], read),
+            ("選んだもの（`selections`）", ["名前", "テーブル", "始めの値", "説明"],
+             [(f"`{name}`", item["table"], "先頭の行" if item["initial"] == "First" else "なし", item["memo"]) for name, item in model.project.data["selections"].items()]),
             ("選んだ番号（`indexKey`）", ["名前", "番号を入れる部品", "番号で内容が決まる部品"], numbers),
             ("プログラムが決める、トーストと汎用ダイアログの文（`key`）", ["`key`", "場所（シーン / 部品 / きっかけ）", "見本の文"], spoken)):
         parts += [f"### {title}", "", _table(head, rows) if rows else "このプロジェクトにはありません。", ""]

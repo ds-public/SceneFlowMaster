@@ -41,6 +41,14 @@
 	},
 	"cursor": { "hover": "Focus", "focus": { "image": "Hand", "offset": [4, 0] } },
 	"guideBar": { "enabled": true, "anchor": [1, 0], "pivot": [1, 0], "position": [-8, 4] },
+	"tables": { "path": "../ForestShopTables/Output/Client" },
+	"selections": {
+		"shop.category": { "table": "GoodsCategory", "memo": "選んだ大カテゴリー" },
+		"shop.subCategory": { "table": "GoodsSubCategory", "memo": "選んだ小カテゴリーのタブ" },
+		"shop.goods": { "table": "Goods", "memo": "カーソルのある品" },
+		"shop.wearer": { "table": "Member", "initial": "First", "memo": "装備する人" }
+	},
+	"testData": "Default",
 	"inputs": {
 		"WearerPrevious": { "name": "前の人", "keys": ["Z"], "buttons": ["LeftTrigger"] },
 		"WearerNext": { "name": "次の人", "keys": ["X"], "buttons": ["RightTrigger"] }

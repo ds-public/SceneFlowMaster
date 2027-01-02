@@ -20,6 +20,8 @@ def examples():
         data = json_io.parse(raw.encode())
         if data.get("type") in json_io.kinds():
             yield data
+        elif "selections" in data:
+            yield dict(type="SceneFlowProject", formatVersion=1, name="例", resolution=dict(mode="Fixed", size=[384, 216]), font=dict(asset="Main", size=12), **data)
         elif "action" in data:
             yield dict(type="Screen", formatVersion=1, triggers=[dict(id="A", event="Shown", actions=[data])])
         elif "key" in data:
@@ -36,7 +38,7 @@ EXAMPLES = list(examples())
 
 
 def test_all_examples_are_found():
-    assert len(EXAMPLES) == TEXT.count("```json") == 14
+    assert len(EXAMPLES) == TEXT.count("```json") == 22
 
 
 @pytest.mark.parametrize("data", EXAMPLES, ids=lambda data: data["type"])
