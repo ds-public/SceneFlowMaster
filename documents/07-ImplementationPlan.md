@@ -260,7 +260,7 @@ S6 まで終わった（2027-01-01）。S6 の結果は [ステートの実施�
 
 D6 まで終わった（2027-01-02）。
 
-- お店のテーブルは `Samples/ForestShopTables/` にあり、`ai_temporary/tools/make_shop_tables.py` で作る。
+- お店のテーブルは `Samples/ForestShopTables/` にあり、`ai_temporary/tools/make_shop_tables.py` で作る。出力は `Samples/ForestShop/Database/` に置き、お店のフォルダだけで完結させる（2027-01-02 決定）。
 - D2 では、お店の出力に加え、すべての型と、配列、null、複合キーを含む試験用の出力（`ai_temporary/tests/tables/`。`make_type_tables.py` で作る）でも、`Expected.json` と比べた。
 - テーブルの内容は、プロジェクトの照合値に含めていない。保存と履歴の照合に使うためである。指示書の新旧は、テーブルの内容を加えた、別の照合値で判定する。
 - D3 の場面は、`ai_temporary/tests/table_shop.py` が作る、見本のお店の写しで確かめる。

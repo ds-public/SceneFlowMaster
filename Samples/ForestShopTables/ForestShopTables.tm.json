@@ -2,5 +2,8 @@
 	"type": "TableProject",
 	"formatVersion": 1,
 	"displayName": "森の道具屋のテーブル",
-	"description": "SceneFlowMaster の見本 ForestShop の、お店に示すデータ"
+	"description": "SceneFlowMaster の見本 ForestShop の、お店に示すデータ",
+	"export": {
+		"client": "../ForestShop/Database"
+	}
 }

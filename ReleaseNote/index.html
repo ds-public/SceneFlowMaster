@@ -35,7 +35,7 @@
 				<li><a href="../Manual/preview.html#trial">確認用データ</a>を作る画面を加え、プレビューの上で切り替えられるようにしました。</li>
 				<li>動作の編集で、<a href="../Manual/flow.html#call">ランタイムの処理に渡す値と、結果ごとの続き</a>を決められるようにしました。「選んだものを動かす」の動作も加えられます。</li>
 				<li>CLI の <code>refs</code> で、選んだものを使っている場所を調べられるようにしました（例: <code>refs selection shop.goods</code>）。</li>
-				<li>見本「森のお店」のお店を、TableMaster のデータを示すものに作り直しました。分類を選ぶと品が替わり、お金が足りない品は選べなくなります。お金が少ないとき、品がないときなどの<a href="../Manual/ai.html#tables">確認用データ</a>も 4 つ入れました。見本を写すときは、隣の <code>ForestShopTables</code> も一緒に写してください。</li>
+				<li>見本「森のお店」のお店を、TableMaster のデータを示すものに作り直しました。分類を選ぶと品が替わり、お金が足りない品は選べなくなります。お金が少ないとき、品がないときなどの<a href="../Manual/ai.html#tables">確認用データ</a>も 4 つ入れました。データは見本の中の <code>Database</code> に入っているので、このフォルダだけで使えます。</li>
 				<li>「ランタイムの処理を呼ぶ」の動作に、渡す値と、結果ごとの続きの動作を決められるようにしました。結果は、プレビューの「分岐の選択」で選びます。失敗したときは、決めた文のダイアログで知らせます。</li>
 				<li>お金が少ないとき、一覧が空のときなどの状況を、<a href="../Manual/ai.html#tables">確認用データ</a>として作れるようにしました。CLI に、操作 <code>SetTestData</code>、<code>RenameTestData</code>、<code>DeleteTestData</code> と、オプション <code>--test-data</code> を加えました。</li>
 				<li>テーブルを使うプロジェクトの指示書に、TableMaster の出力を含めるようにしました。テーブルが変わると、指示書は古いものとして示します。</li>

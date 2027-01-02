@@ -23,7 +23,7 @@ from table_shop import GOODS, SAMPLES, chosen, equal, row
 from test_player import click, expect, key, player_of, script, screen, wait
 
 IDLE = dict(do="Wait", until="Idle")
-CLIENT = SAMPLES / "ForestShopTables/Output/Client"
+CLIENT = SAMPLES / "ForestShop/Database"
 
 
 @pytest.fixture(scope="module")
@@ -573,7 +573,7 @@ def test_every_row_is_measured(tmp_path):
 def test_tables_cannot_be_read(tmp_path):
     """テーブルを読めないときも編集と保存はでき、使うシーンの描画と、プレビューだけができない。"""
     root = table_shop.build(tmp_path)
-    (tmp_path / "ForestShopTables/Output/Client/Schema.json").unlink()
+    (root / "Database/Schema.json").unlink()
     project = saving.load(root)
     errors, _, _ = queries.diagnose(project)
     assert [item.code for item in errors] == ["TABLES_NOT_FOUND"]

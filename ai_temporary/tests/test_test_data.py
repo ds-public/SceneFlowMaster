@@ -395,7 +395,7 @@ def test_deploy(tmp_path):
     root = table_shop.complete(tmp_path)
     found = deploying.deploy(root, [], verify=True)
     assert found["comparedImages"]
-    output, source = root / "Output", tmp_path / "ForestShopTables/Output/Client"
+    output, source = root / "Output", root / "Database"
     names = sorted(path.name for path in (output / "Tables").iterdir())
     assert names == ["ForestShopTables.tmb", "Format.md", "Schema.json"] and all((output / "Tables" / name).read_bytes() == (source / name).read_bytes() for name in names)
     shared = json.loads((output / "Project.json").read_text("utf-8"))

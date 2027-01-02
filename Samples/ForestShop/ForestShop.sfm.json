@@ -41,7 +41,7 @@
 	},
 	"cursor": { "hover": "Focus", "focus": { "image": "Hand", "offset": [4, 0] } },
 	"guideBar": { "enabled": true, "anchor": [1, 0], "pivot": [1, 0], "position": [-8, 4] },
-	"tables": { "path": "../ForestShopTables/Output/Client" },
+	"tables": { "path": "Database" },
 	"selections": {
 		"shop.category": { "table": "GoodsCategory", "memo": "選んだ大カテゴリー" },
 		"shop.subCategory": { "table": "GoodsSubCategory", "memo": "選んだ小カテゴリーのタブ" },

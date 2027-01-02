@@ -26,14 +26,15 @@ def face():
 
 
 def test_output_matches_the_tables():
-    """出力し忘れを見つける。Expected.json には、行の一部だけが、キーの順にある。"""
-    expected = {item["name"]: item for item in load(TABLES / "Output/Client/Expected.json")["tables"]}
+    """出力し忘れを見つける。出力先は、お店の中とする。Expected.json には、行の一部だけが、キーの順にある。"""
+    assert load(TABLES / "ForestShopTables.tm.json")["export"]["client"] == "../ForestShop/Database" and not (TABLES / "Output").exists()
+    expected = {item["name"]: item for item in load(SHOP / "Database/Expected.json")["tables"]}
     assert set(expected) == {path.stem for path in (TABLES / "Tables").glob("*.json")}
     for name, found in expected.items():
         assert found["rowCount"] == len(rows(name)) and found["rows"], name
         for made in found["rows"]:
             assert {key: value for key, value in made["values"].items() if value is not None} in rows(name), (name, made)
-    assert (TABLES / "Output/Client/ForestShopTables.tmb").is_file() and (TABLES / "Output/Client/Schema.json").is_file()
+    assert (SHOP / "Database/ForestShopTables.tmb").is_file() and (SHOP / "Database/Schema.json").is_file()
 
 
 def test_ids_exist_in_the_shop():

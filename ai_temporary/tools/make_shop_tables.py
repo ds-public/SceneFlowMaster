@@ -10,6 +10,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+# 隣にある、お店の見本の中。お店を、そのフォルダだけで完結させる
+OUTPUT = "../ForestShop/Database"
 TABLE_MASTER = ROOT.parent / "TableMaster" / "tm.bat"
 
 
@@ -72,8 +74,8 @@ TABLES = dict(
                     (MEDICINE * 100 + 1, 2), key="goods", kind="readWrite"))
 
 
-def make(folder, title="森の道具屋のテーブル", memo="SceneFlowMaster の見本 ForestShop の、お店に示すデータ", tables=TABLES):
-    """テーブルを作り、クライアント用に出力する。警告も許さない。"""
+def make(folder, output=None, title="森の道具屋のテーブル", memo="SceneFlowMaster の見本 ForestShop の、お店に示すデータ", tables=TABLES):
+    """テーブルを作り、クライアント用に出力する。output は、folder からの相対の出力先。警告も許さない。"""
     def run(*args):
         place = [] if args[0] == "create-project" else ["--project", str(folder)]
         done = subprocess.run([str(TABLE_MASTER), *map(str, args), *place, "--json"], capture_output=True, encoding="utf-8")
@@ -91,6 +93,8 @@ def make(folder, title="森の道具屋のテーブル", memo="SceneFlowMaster �
     run("work", "begin", f"{title}を作る")
     try:
         run("apply", "--input", operations, "--message", "最初の版")
+        if output:
+            run("set-project", "--client-output", output)
         found = run("validate", "--export")
         run("export", "--target", "client")
     finally:
@@ -103,4 +107,4 @@ def make(folder, title="森の道具屋のテーブル", memo="SceneFlowMaster �
 
 if __name__ == "__main__":
     target = (Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Samples/ForestShopTables").resolve()
-    print(json.dumps(make(target), ensure_ascii=False))
+    print(json.dumps(make(target, OUTPUT), ensure_ascii=False))

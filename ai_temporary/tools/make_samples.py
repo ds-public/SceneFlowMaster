@@ -1,7 +1,7 @@
 """Samples/ の 2 つの見本を、CLI だけで作り直す。素材も、ここで作る。
 
 使い方: python ai_temporary/tools/make_samples.py [作る場所]
-お店に示す品などは、隣の ForestShopTables（make_shop_tables.py で作る）から読む。作る場所になければ、Samples/ のものの出力を複製する。
+お店に示す品などは、お店の中の Database/ から読む。ForestShopTables（make_shop_tables.py で作る）の出力で、Samples/ のお店から複製する。なければ、TableMaster で出力する。
 場所を省くと、Samples/ に作る。すでにある見本のフォルダは上書きせず、止まる。
 """
 
@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import wave
@@ -318,9 +319,12 @@ def shop_states():
 def make_game(place, folder):
     """森のお店。384×216 の固定の解像度で、キーボードとゲームパッドを主に使うゲーム。"""
     project = place / "ForestShop"
-    if not (tables := place / "ForestShopTables").exists():
-        shutil.copytree(ROOT / "Samples/ForestShopTables/Output", tables / "Output")
+    data = ROOT / "Samples/ForestShop/Database"
     run("create-project", project, "--mode", "fixed", "--size", "384x216", "--name", "森のお店")
+    if data.exists():
+        shutil.copytree(data, project / "Database")
+    else:
+        subprocess.run([str(ROOT.parent / "TableMaster/tm.bat"), "export", "--target", "client", "--output", str(project / "Database"), "--project", str(ROOT / "Samples/ForestShopTables")], check=True)
     draw_game(folder)
     to = "--project", project
     run("import", folder / "Window.png", folder / "ButtonFrame.png", "--kind", "image", "--final", "--border", "4,4,4,4", *to)
@@ -330,7 +334,7 @@ def make_game(place, folder):
     run("import", folder / "ForestTheme.wav", "--kind", "bgm", *to)
     toast = lambda text: dict(action="ShowToast", text=text)
     operations = [
-        dict(op="SetProject", values=dict(tables=dict(path="../ForestShopTables/Output/Client"), selections=SELECTIONS)),
+        dict(op="SetProject", values=dict(tables=dict(path="Database"), selections=SELECTIONS)),
         dict(op="SetProject", values=dict(
             memo="森の中の小さなお店で、旅の道具を買うゲームの見本です。キーボードとゲームパッドで遊ぶ人を主に考えています。",
             se=dict(focus="Cursor", submit="Decide", cancel="Cancel", disabled="Buzzer"), fade=dict(out=0.2, hold=0.05) | {"in": 0.2},

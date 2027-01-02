@@ -19,7 +19,7 @@ from scene_flow_master.cli import execute
 from scene_flow_master.core.problem import Problem, Problems
 
 ROOT = Path(__file__).resolve().parents[2]
-SHOP = ROOT / "Samples/ForestShopTables/Output/Client"
+SHOP = ROOT / "Samples/ForestShop/Database"
 TYPES = Path(__file__).resolve().parent / "tables"
 BINARY = "TypeTables.tmb"
 

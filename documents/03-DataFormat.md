@@ -19,6 +19,7 @@ MyGame/
 │  ├─ Bgm/
 │  ├─ Se/
 │  └─ Fonts/
+├─ Database/                  TableMaster の出力。場所は tables で決める（第 13 章）
 ├─ TestData/{ID}.json         確認用データ（第 13.5 節）
 ├─ FlowView.json              フロー編集のノードの位置、注釈、シーンの一覧の順とグループ
 ├─ Output/                    指示書
@@ -87,7 +88,7 @@ MyGame/
 		"Submit": { "name": "決定", "keys": ["Enter", "Space"], "buttons": ["South"] },
 		"Cancel": { "name": "キャンセル", "keys": ["Escape"], "buttons": ["East"] }
 	},
-	"tables": { "path": "../GameTables/Output/Client" }
+	"tables": { "path": "Database" }
 }
 ```
 

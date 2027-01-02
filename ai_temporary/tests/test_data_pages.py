@@ -82,10 +82,10 @@ def test_from_nothing(make, tmp_path, monkeypatch):
     window, page = shop.window, shop.window.common
     window.tabs.setCurrentWidget(page)
     assert shop.model.tables is None and "使っていません" in page.tables_note.text()
-    folder = root.parent / "ForestShopTables/Output/Client"
+    folder = root / "Database"
     monkeypatch.setattr(data_settings.FileDialog, "getExistingDirectory", lambda *args: str(folder))
     shop.click(page, "選ぶ…")
-    assert shop.model.project.data["tables"] == dict(path="../ForestShopTables/Output/Client") and "7 個のテーブル" in page.tables_note.text()
+    assert shop.model.project.data["tables"] == dict(path="Database") and "7 個のテーブル" in page.tables_note.text()
     for name, item in table_shop.SELECTIONS.items():
         def answer(dialog, name=name, item=item):
             dialog.line.setText(name)
@@ -214,7 +214,7 @@ def test_selections(make):
     assert "spare" not in shop.model.project.data["selections"]
     count = len(window.asked)
     shop.fill(page, **{"tables.path": "C:/Data"})
-    assert len(window.asked) == count + 1 and page.fields["tables.path"].known.startswith("../")
+    assert len(window.asked) == count + 1 and page.fields["tables.path"].known == "Database"
     shop.fill(page, callFailed="うまくいきませんでした")
     shop.fill(page, callFailed=" ")
     assert shop.model.project.data["callFailed"] == "うまくいきませんでした"
@@ -354,7 +354,7 @@ def test_exported_again(make, tmp_path):
     """テーブルが出力し直されたら、表示を改め、プレビューで尋ねる。編集の途中でも読み直す。"""
     shop = make()
     window, page = shop.window, shop.open("Shop")
-    folder = tmp_path / "ForestShopTables/Output/Client"
+    folder = tmp_path / "ForestShop/Database"
     before = window.playable()
     window.check_outside()
     assert window.playable() == before
