@@ -138,7 +138,14 @@
 					"multiline": false,
 					"hint": "例: 画面の一覧を作る",
 					"value": "",
-					"data": { "key": "task.name", "valueType": "Text", "sample": "画面の一覧を作る", "format": "{value}", "memo": "" },
+					"data": {
+						"key": "task.name",
+						"valueType": "Text",
+						"sample": "画面の一覧を作る",
+						"format": "{value}",
+						"indexKeys": [],
+						"memo": ""
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -207,6 +214,7 @@
 						"valueType": "Text",
 						"sample": "1/8",
 						"format": "{value}",
+						"indexKeys": [],
 						"memo": "月/日。日付でなければ、保存を無効にする"
 					},
 					"tweens": { "enter": [], "exit": [] },
@@ -270,7 +278,14 @@
 					"options": [ { "id": "Todo", "text": "まだ" }, { "id": "Doing", "text": "作業中" }, { "id": "Done", "text": "終わった" } ],
 					"selected": "Doing",
 					"visibleRows": 5,
-					"data": { "key": "task.state", "valueType": "Text", "sample": "Doing", "format": "{value}", "memo": "" },
+					"data": {
+						"key": "task.state",
+						"valueType": "Text",
+						"sample": "Doing",
+						"format": "{value}",
+						"indexKeys": [],
+						"memo": ""
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },

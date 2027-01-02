@@ -121,6 +121,9 @@
 						"$ref": "#/$defs/Op_ArrangeStates"
 					},
 					{
+						"$ref": "#/$defs/Op_SetStateContainers"
+					},
+					{
 						"$ref": "#/$defs/Op_ApplyTweenPreset"
 					},
 					{
@@ -239,6 +242,7 @@
 					"MoveState",
 					"SetStatePosition",
 					"ArrangeStates",
+					"SetStateContainers",
 					"ApplyTweenPreset",
 					"CreatePrefab",
 					"SetPrefab",
@@ -1363,6 +1367,32 @@
 			"required": [
 				"op",
 				"scene"
+			],
+			"additionalProperties": false
+		},
+		"Op_SetStateContainers": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"type": "string",
+					"const": "SetStateContainers"
+				},
+				"scene": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"containers": {
+					"type": "array",
+					"items": {
+						"type": "object"
+					}
+				}
+			},
+			"required": [
+				"op",
+				"scene",
+				"containers"
 			],
 			"additionalProperties": false
 		},

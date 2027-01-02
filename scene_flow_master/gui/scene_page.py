@@ -19,7 +19,7 @@ from ..core.model import elements
 from ..core.problem import Problem
 from .canvas_bar import CanvasBar
 from .element_panel import ElementPanel
-from .flow_inspector import StartPanel, button
+from .flow_inspector import ContainerPanel, StartPanel, button
 from .folding import FoldTabs, SideBox
 from .guide_view import DEVICES
 from .part_icons import part_icon
@@ -34,7 +34,7 @@ from .shelves import Shelves
 from .state_desk import SceneTweens, StateDesk
 from .state_flow import StateFlow
 from .state_icons import button_icon
-from .state_list import StateBar, StateList
+from .state_list import StateBar, StateList, StateSteps
 from .state_panel import SharedPanel, StateCard, StatePanel
 from .tips import attach
 from .widgets import Number, scene_label
@@ -97,6 +97,8 @@ class ScenePage(StateDesk, QWidget):
         middle = QSplitter(Qt.Orientation.Vertical, childrenCollapsible=False)
         self.bar = CanvasBar()
         self.bar.chosen.connect(self.set_grid)
+        self.steps = StateSteps(self.canvas)
+        self.steps.wanted.connect(self.follow_arrow)
         self.state_bar = StateBar()
         self.state_bar.called.connect(self.set_caller)
         self.state_bar.faded.connect(self.set_faint)
@@ -203,7 +205,7 @@ class ScenePage(StateDesk, QWidget):
         line.addWidget(self.device_box)
         self.note = QLabel("")
         line.addWidget(self.note, 1)
-        self.play_button = button("プレビュー", "このシーンから再生します  Shift+F5", self.host.preview_scene)
+        self.play_button = button("▶ プレビュー", "このシーンから再生します  Shift+F5", self.host.preview_scene)
         line.addWidget(self.play_button)
         self.zoom_label = QLabel("")
         line.addWidget(self.zoom_label)
@@ -216,7 +218,8 @@ class ScenePage(StateDesk, QWidget):
         self.setting_panel = PrefabPanel(self) if self.prefab else SettingPanel(self)
         self.start_panel = StartPanel(self)
         self.state_panel, self.state_card, self.shared_panel = (None, None, None) if self.prefab else (StatePanel(self), StateCard(self), SharedPanel(self))
-        self.panels = [panel for panel in (self.element_panel, self.many_panel, self.setting_panel, self.start_panel, self.state_panel, self.state_card, self.shared_panel) if panel]
+        self.container_panel = None if self.prefab else ContainerPanel(self.flow, "ステート")
+        self.panels = [panel for panel in (self.element_panel, self.many_panel, self.setting_panel, self.start_panel, self.state_panel, self.state_card, self.shared_panel, self.container_panel) if panel]
         body = QWidget(objectName="panel")
         column = QVBoxLayout(body)
         for widget in self.panels:
@@ -346,6 +349,7 @@ class ScenePage(StateDesk, QWidget):
         self.play_button.setVisible(not self.prefab)
         self.play_button.setToolTip(f"この{'ステート' if self.named else 'シーン'}から再生します  Shift+F5")
         self.state_bar.show_state(model, self.document, self.state if self.marking else None, self.calls, self.canvas.arrows)
+        self.steps.show_state(self.document, self.editing, self.arrows() if self.editing else ())
         self.show_bar()
 
     def show_chosen(self, forced=False):
@@ -362,6 +366,9 @@ class ScenePage(StateDesk, QWidget):
             if picked := self.flow.picked():
                 self.start_panel.show_port(*picked)
                 shown = self.start_panel
+            elif (index := self.flow.view.chosen_container) is not None:
+                self.container_panel.show_container(index)
+                shown = self.container_panel
             elif self.named:
                 self.state_card.show_state(self.state)
                 shown = self.state_card
@@ -601,7 +608,7 @@ class ScenePage(StateDesk, QWidget):
 
     def drop_part(self, kind, source, point):
         """一覧からドラッグした部品を、放した位置に加える。"""
-        parent = composing.holder_at(self.canvas.easel.stage, point, self.veiled)
+        parent = composing.holder_at(self.canvas.easel.stage, point, kind, self.veiled)
         self._add(kind, source or None, parent, point)
 
     def drop_row(self, kind, source, parent, index):
@@ -609,17 +616,21 @@ class ScenePage(StateDesk, QWidget):
         if parent is None and self.prefab:
             parent, index = self.document.data["root"]["id"], None
         node = self.node_of(parent) if parent else None
-        if node and node.element["type"] not in composing.HOLDERS:
+        if node and node.element["type"] == "TabView" and not composing.holds(node.element, kind):
+            # タブビューに入れられないものは、その隣に加える
+            parent, index = composing.place(self.document, parent)
+            node, index = self.node_of(parent) if parent else None, index + 1
+        if node and not composing.holds(node.element, kind):
             node = None
         self._add(kind, source or None, node, None, index)
 
     def add_part(self, kind, source=""):
         """一覧でダブルクリックした部品を、選んでいる部品の中か、画面の中央に加える。"""
         chosen = self.canvas.nodes()
-        parent = next((node for node in chosen if node.element["type"] in composing.HOLDERS), None) if len(chosen) == 1 else None
+        parent = next((node for node in chosen if composing.holds(node.element, kind)), None) if len(chosen) == 1 else None
         stage = self.canvas.easel.stage
         if parent is None and self.prefab:
-            parent = composing.holder_at(stage, (-1, -1))
+            parent = composing.holder_at(stage, (-1, -1), kind)
         matrix, area = parent.inner if parent else (stage.matrix, stage.area)
         self._add(kind, source or None, parent, composing.layout.apply(matrix, [value / 2 for value in area]))
 
@@ -634,6 +645,7 @@ class ScenePage(StateDesk, QWidget):
                 return
         try:
             element = composing.new_element(self.project, self.document, kind, source, grid=self.canvas.grid)
+            element = composing.fitted(element, parent and parent.element)
             if point is None:
                 element = composing.at_pivot(element, parent and parent.element)
             elif parent is not None and parent.element.get("arrange", "None") == "None" or parent is None:
@@ -715,7 +727,7 @@ class ScenePage(StateDesk, QWidget):
         names = {item["id"] for item in found["items"]}
         if len(chosen) == 1:
             element = next(element for _, element in elements(document) if element["id"] == chosen[0])
-            if element["type"] in composing.HOLDERS and element["id"] not in names:
+            if composing.holds(element, *(item["type"] for item in found["items"])) and element["id"] not in names:
                 parent = element["id"]
         if chosen and parent is None:
             parent, index = composing.place(document, chosen[-1])

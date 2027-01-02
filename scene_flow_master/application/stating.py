@@ -6,7 +6,7 @@ state は、編集しているステートの ID。None なら、シーン編集
 import copy
 import re
 
-from ..core import state_graph, states
+from ..core import graph, state_graph, states
 from ..core.model import elements
 from ..core.problem import Problem
 from . import composing, flowing, operations
@@ -304,12 +304,28 @@ def settle_places(model, document, moved=()):
     return [put_node(document, id, place) for id, place in state_graph.places(model, document).items() if id not in known and id not in moved]
 
 
-def free_place(model, document, place):
-    """place に最も近い、ほかのノードに重ならない位置。"""
+def free_place(model, document, place, inside=None):
+    """place に最も近い、ほかのノードと、番号が inside のもののほかのコンテナに、重ならない位置。"""
     if not states.machine(document):
         return place
     shapes = state_graph.nodes(model, document)
-    return flowing.free_spot(place, [(*spot, *shapes[id].size) for id, spot in state_graph.places(model, document, shapes).items()])
+    places = state_graph.places(model, document, shapes)
+    boxes = [(*spot, *shapes[id].size) for id, spot in places.items()]
+    boxes += [graph.frame(item, members, shapes, places) for index, item, members in state_graph.containers(model, document, shapes) if index != inside]
+    return flowing.free_spot(place, boxes)
+
+
+def containers(model, document):
+    return copy.deepcopy(model.view.data["stateContainers"].get(document.id, []))
+
+
+def set_containers(document, found):
+    return dict(op="SetStateContainers", scene=document.id, containers=found)
+
+
+def regroup(model, document, ids, index=None, shifts=None, **new):
+    """ステートを、番号が index のコンテナに移す操作。引数は flowing.regrouped と同じとする。"""
+    return set_containers(document, flowing.regrouped(containers(model, document), state_graph.corners(model, document), "states", ids, index, shifts, new))
 
 
 def returns(model, document, state):

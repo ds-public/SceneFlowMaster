@@ -88,7 +88,7 @@ def state(player):
                 state=main and main.state, calls=list(main.callers) if main else [],
                 states={shown.id: shown.state for shown in player.base() + player.dialogs if shown.state},
                 history=[item["screen"] for item in player.history], focus=focus and "/".join(focus), cursor=player.drawn_cursor() is not None,
-                bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
+                indices=player.indices, bgm=player.bgm, mode=player.mode, guides=_guides(player), idle=player.idle, ended=player.ended)
 
 
 def _guides(player):
@@ -113,6 +113,17 @@ def _find(player, name):
     raise Problem("UNKNOWN_ID", f"表示中のシーンに、部品 {name} はありません。", path="element", value=name)
 
 
+def _tab(player, step):
+    """item の番号の、タブビューのタブ。タブビューでなければ None。"""
+    shown, view, _ = _find(player, step["element"])
+    if view.element["type"] != "TabView":
+        return None
+    node = next((node for node in view.children if (node.path[-1] if node.number is None else node.number) == step["item"]), None)
+    if node is None:
+        raise Problem("UNKNOWN_ID", f"タブビュー {step['element']} に、番号 {step['item']} のタブはありません。", path="item", value=step["item"])
+    return shown, node, node.key
+
+
 def _aim(player, step):
     """(点, 部品に当たるか)。部品は、中央を指す。"""
     if "position" in step:
@@ -121,8 +132,10 @@ def _aim(player, step):
         if not player.top or not player.top.common:
             raise Problem("UNKNOWN_ID", "汎用ダイアログを表示していないため、button は使えません。", path="button", value=step["button"])
         step = dict(element=f"{assembling.COMMON}/Button{step['button']}")
-    name = step["element"] + (f"#{step['item']}" if "item" in step else "")
-    shown, node, key = _find(player, name)
+    name, view = step["element"] + (f"#{step['item']}" if "item" in step else ""), None
+    if "item" in step:
+        view = _tab(player, step)
+    shown, node, key = view or _find(player, name)
     point = layout.apply(node.matrix, [size / 2 for size in node.size])
     if not player.operable:
         return point, True  # 操作を受け付けないことは、結果で示す
@@ -203,5 +216,8 @@ def _expect(player, step):
             or key == "focus" and wanted and found and found.partition("/")[2] == wanted
         if not same:
             wrong.append(f"{key} は {found} です（期待値は {wanted}）。")
+    for key, value in ((item["key"], item["value"]) for item in step.get("indices", ())):
+        if now["indices"].get(key) != value:
+            wrong.append(f"番号 {key} は {now['indices'].get(key)} です（期待値は {value}）。")
     if wrong:
         raise Problem("EXPECTATION_FAILED", "".join(wrong))

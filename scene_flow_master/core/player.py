@@ -136,6 +136,8 @@ class Player:
         self.now, self.ended, self.changing = 0, False, False
         self.screen, self.layouts, self.dialogs, self.toasts, self.waiting_toasts = None, [], [], [], []
         self.history, self.memory, self.focus = [], {}, None
+        # 選んだ番号。indexKey をキーとする
+        self._indices = {}
         self.bgm, self.sounds, self.log = None, [], []
         self.mode, self.mouse, self.pressed, self.held = MOUSE, None, None, None
         # ゲームパッドの種類。入力ガイドアイコンと、決定と取消の入れ替えに使う
@@ -416,7 +418,28 @@ class Player:
 
     def _prepare(self, shown):
         shown.parts = tweening.parts(self.stage(shown))
+        self._note_tabs(shown)
         return shown
+
+    # ---- 選んだ番号
+
+    @property
+    def indices(self):
+        """選んだ番号の、今の値。決めていないものは含めない。"""
+        for shown in self.base() + self.dialogs:
+            self._note_tabs(shown)
+        return dict(self._indices)
+
+    def _note_tabs(self, shown):
+        """タブビューの番号を、選ばれているタブに合わせる。"""
+        for node in self.stage(shown).walk():
+            if node.element["type"] == "TabButton" and node.element["selected"]:
+                self._note_tab(node)
+
+    def _note_tab(self, node):
+        view = node.parent
+        if view is not None and view.element["type"] == "TabView" and view.element["indexKey"]:
+            self._indices[view.element["indexKey"]] = node.path[-1] if node.number is None else node.number
 
     def _entry(self, document, state, caller):
         """state から始めるときの、ステートと遷移元の記録。"""
@@ -1128,6 +1151,8 @@ class Player:
             if not item or not item.enabled:
                 self.play(self.project["se"]["disabled"])
                 return "Disabled"
+            if element["indexKey"]:
+                self._indices[element["indexKey"]] = int(key.rpartition("#")[2])
         event = dict(Button="Click", TabButton="Selected", CheckBox="ValueChanged", RadioButton="ValueChanged", ListView="ItemSubmit").get(kind)
         found = event and self._interaction(node, event)
         actions = self._actions(shown, found) if found else ()
@@ -1159,8 +1184,9 @@ class Player:
 
     def _choose(self, shown, node):
         """同じグループの中で、1 つだけを選ぶ。"""
+        self._note_tab(node)
         for other in self.stage(shown).walk():
-            if other.element["type"] == node.element["type"] and other.element["group"] == node.element["group"]:
+            if other.element["type"] == node.element["type"] and focusing.group_of(other) == focusing.group_of(node):
                 shown.values.setdefault(other.key, {})["selected"] = other.key == node.key
 
     def _stepped(self, element, value):
@@ -1732,7 +1758,7 @@ class Player:
             tabs = [node for node in self.stage(shown).walk() if node.element["type"] == "TabButton" and not node.frozen and not focusing.in_list(node)]
             chosen = next((node for node in tabs if node.element["selected"]), None) or (tabs[0] if tabs else None)
             if chosen:
-                group = [node for node in tabs if node.element["group"] == chosen.element["group"] and (node.enabled or node is chosen)]
+                group = [node for node in tabs if focusing.group_of(node) == focusing.group_of(chosen) and (node.enabled or node is chosen)]
                 target = group[(group.index(chosen) + (move if chosen.element["selected"] else 0)) % len(group)]
                 if target is not chosen or not chosen.element["selected"]:
                     if self.position and any(self.position == (shown.id, node.key) for node in group):

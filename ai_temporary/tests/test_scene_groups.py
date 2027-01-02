@@ -173,7 +173,8 @@ def test_rename_in_place(grouped, qtbot):
         editor = scenes.viewport().findChild(QLineEdit)
         editor.setText(text)
         QTest.keyClick(editor, Qt.Key.Key_Return)
-        qtbot.wait(20)
+        # 前の入力欄が残っていると、次にそちらへ書いてしまう
+        qtbot.waitUntil(lambda: scenes.viewport().findChild(QLineEdit) is None)
     write(scenes.folders["Inner"], "奥")
     assert scenes.folders["Inner"].text(0) == "奥 (1)"
     write(scenes.rows["Alpha"], "甲")

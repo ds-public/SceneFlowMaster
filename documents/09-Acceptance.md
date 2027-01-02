@@ -38,11 +38,11 @@
 | 3.5 | `test_common_dialog.py`、`test_notice_pages.py` | |
 | 3.6 | `test_states.py::test_show_rules`、`test_states.py::test_place_and_tweens`、`test_states.py::test_hidden_keeps_the_arrangement`、`test_states.py::test_frozen_parts`、`test_states.py::test_state_triggers`、`test_states.py::test_cancel_and_guides`、`test_states.py::test_state_problems` | |
 | 3.7 | `test_states.py::test_shop_from_start_to_end`、`test_states.py::test_leave_then_enter`、`test_states.py::test_overlap`、`test_states.py::test_first_state_and_leaving`、`test_states.py::test_call_stack`、`test_states.py::test_go_back`、`test_states.py::test_focus_rules`、`test_states.py::test_layout_and_dialog` | |
-| 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |
+| 4.1 | `test_composing.py::test_every_kind_can_be_added`、`test_tab_view.py`、`test_player.py::test_check_radio_and_disabled`、`test_player.py::test_long_press` | |
 | 4.2 | `test_drawing.py::test_state_priority_falls_back_per_item`、`test_player.py::test_state_changes_gradually` | |
 | 4.3 | `test_desk.py::test_style_states`、`test_scene_page.py::test_look_override_and_reset` | |
 | 4.4 | `test_operations.py::test_prefabs`、`test_player.py::test_prefab_events` | |
-| 4.5 | `test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
+| 4.5 | `test_tab_view.py::test_index_is_kept`、`test_tab_view.py::test_unknown_index_and_guide`、`test_drawing.py::test_sample_value_is_shown`、`test_player.py::test_list_size_follows_items`、`test_player.py::test_list_items_fit_width` | |
 | 4.6 | `test_golden.py::test_gallery`、`test_drawing.py::test_nine_slice_keeps_corners`、`test_drawing.py::test_wrap_keeps_words_and_brackets` | M4 の開始前に、見本の画像を承認 |
 | 5.1 | `test_player.py::test_every_mode_switch`、`test_player.py::test_stick_pointer`、`test_player.py::test_stick_drags_and_scrolls`、`test_preview.py::test_modes_hide_the_mouse_cursor`、`test_player.py::test_slider`、`test_player.py::test_list_view`、`test_player.py::test_drop_down`、`test_player.py::test_text_input` | |
 | 5.2 | `test_player.py::test_cancel_button`、`test_player.py::test_cancel_button_that_cannot_be_used`、`test_preview.py::test_right_button_is_cancel` | |
@@ -70,7 +70,7 @@
 | --- | --- |
 | [データ形式](03-DataFormat.md) | `test_format.py`。文書の中の JSON の例を、すべて照合する |
 | [CLI 仕様](04-CliSpecification.md) | `test_cli.py`、`test_states.py::test_shop_commands`、`test_states.py::test_state_operations`、`test_deploy.py::test_every_command_and_operation_is_documented_and_tested` |
-| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_list.py`、`test_scene_groups.py`、`test_containers.py`、`test_scene_page.py`、`test_state_page.py`、`test_state_flow.py`、`test_prefab_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
+| [GUI 仕様](05-GuiSpecification.md) | `test_flow_page.py`、`test_scene_list.py`、`test_scene_groups.py`、`test_containers.py`、`test_scene_page.py`、`test_state_page.py`、`test_state_flow.py`、`test_state_containers.py`、`test_state_steps.py`、`test_prefab_page.py`、`test_desk.py`、`test_notice_pages.py`、`test_window.py`、`test_tips.py`、`test_gui_project.py` |
 | [イージングの計算仕様](06-Easing.md) | `test_player.py::test_easing_matches_table` |
 | [説明書](../Manual/index.html) | `test_manual.py`。リンクと、画面の言葉、コマンドを照合する |
 

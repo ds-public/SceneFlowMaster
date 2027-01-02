@@ -194,7 +194,7 @@ class PreviewWindow(QWidget):
         column.addWidget(self.runtime_box)
         shown, box = panel("今の状態")
         self.fields = {}
-        for name in ("スクリーン", "レイアウト", "ダイアログ", "ステート", "遷移元", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
+        for name in ("スクリーン", "レイアウト", "ダイアログ", "ステート", "遷移元", "選んだ番号", "トースト", "履歴", "カーソル", "入力モード", "BGM", "時間"):
             line = QHBoxLayout()
             title, value = QLabel(name, objectName="weak"), plain()
             title.setFixedWidth(76)
@@ -698,6 +698,7 @@ class PreviewWindow(QWidget):
                                 トースト="、".join(f"{item['slot']}「{item['text']}」".replace("\n", " ") for item in now["toasts"]), 履歴=" → ".join(now["history"]),
                                 ステート="、".join(self._state_word(id, state, len(now["states"]) > 1) for id, state in now["states"].items()),
                                 遷移元=" → ".join(self._caller_words(player)),
+                                選んだ番号="、".join(f"{name} = {value}" for name, value in now["indices"].items()),
                                 カーソル=now["focus"] and now["focus"] + ("" if now["cursor"] else "（非表示）"), 入力モード=MODE_NAMES[now["mode"]], BGM=now["bgm"]).items():
             self.fields[name].setText(value or "なし")
         self._show_question(player)

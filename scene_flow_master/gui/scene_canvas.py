@@ -38,6 +38,10 @@ def distance(a, b):
     return math.hypot(a.x() - b.x(), a.y() - b.y())
 
 
+# 左下と右下に重ねるものと、端との間
+EDGE = 12
+
+
 class SceneCanvas(QWidget):
     # 選んだ部品の ID の一覧
     chosen_changed = Signal()
@@ -79,6 +83,8 @@ class SceneCanvas(QWidget):
         # 選んだステートだけの位置か Tween を持つ部品の ID
         self.replaced = set()
         self.moves = [], []
+        # 左下と右下に重ねて示すもの
+        self.corners = ()
         # 広さを変えないように、キャンバスの上に重ねる
         self.bars = [QScrollBar(way, self) for way in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical)]
         for axis, bar in enumerate(self.bars):
@@ -191,6 +197,9 @@ class SceneCanvas(QWidget):
         self.bars[0].setGeometry(0, whole[1] - BAR, rooms[0], BAR)
         self.bars[1].setGeometry(whole[0] - BAR, 0, BAR, rooms[1])
         self.corner = QPointF(*found)
+        for right, widget in enumerate(self.corners):
+            widget.adjustSize()
+            widget.move(round(rooms[0]) - EDGE - widget.width() if right else EDGE, round(rooms[1]) - EDGE - widget.height())
         self.update()
 
     @property
@@ -603,7 +612,8 @@ class SceneCanvas(QWidget):
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event):
-        self.over = composing.holder_at(self.easel.stage, self.to_scene(event.position()), self.easel.veiled)
+        kind, _ = json.loads(bytes(event.mimeData().data(MIME)))
+        self.over = composing.holder_at(self.easel.stage, self.to_scene(event.position()), kind, self.easel.veiled)
         event.acceptProposedAction()
         self.update()
 

@@ -618,6 +618,31 @@
 						"x-id": true
 					}
 				},
+				"indices": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"key": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							},
+							"value": {
+								"type": [
+									"integer",
+									"null"
+								],
+								"minimum": 0
+							}
+						},
+						"required": [
+							"key",
+							"value"
+						],
+						"additionalProperties": false
+					}
+				},
 				"focus": {
 					"type": [
 						"string",

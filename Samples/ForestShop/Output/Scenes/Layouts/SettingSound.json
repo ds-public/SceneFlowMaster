@@ -77,6 +77,7 @@
 				"valueType": "Number",
 				"sample": 0.8,
 				"format": "{value}",
+				"indexKeys": [],
 				"memo": "0〜1。動かすたびに、音の大きさに反映する"
 			},
 			"tweens": { "enter": [], "exit": [] },
@@ -148,6 +149,7 @@
 				"valueType": "Number",
 				"sample": 0.8,
 				"format": "{value}",
+				"indexKeys": [],
 				"memo": "0〜1。動かすたびに、音の大きさに反映する"
 			},
 			"tweens": { "enter": [], "exit": [] },

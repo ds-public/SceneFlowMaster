@@ -4,11 +4,13 @@
 	"nodes": {
 		"Title": { "position": [0, 0] },
 		"Opening": { "position": [340, 0] },
-		"Shop": { "position": [340, -300] },
-		"Setting": { "position": [680, 0] },
-		"SettingSound": { "position": [1020, 0] },
-		"SettingGame": { "position": [1020, -220] },
-		"Footer": { "position": [1020, -440] }
+		"Shop": { "position": [680, 0] },
+		"Setting": { "position": [1020, 0] },
+		"ConfirmBuy": { "position": [1360, 0] },
+		"ConfirmEquip": { "position": [1360, -300] },
+		"SettingSound": { "position": [1360, -600] },
+		"SettingGame": { "position": [1700, 0] },
+		"Footer": { "position": [1700, -220] }
 	},
 	"stateNodes": {
 		"Shop": {

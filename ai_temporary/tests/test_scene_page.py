@@ -540,7 +540,7 @@ def test_timeline(shop):
 
 
 # 見本のお店で、出現の Tween を持つ部品
-MOVING = {"Head", "TopMenu", "Talk", "CategoryBack", "GoodsBack", "Detail", "Wearer", "BuyPanel", "EquipPanel"}
+MOVING = {"Head", "TopMenu", "Talk", "CategoryBack", "GoodsBack", "Detail", "Wearer"}
 
 
 def test_tween_groups(shop):

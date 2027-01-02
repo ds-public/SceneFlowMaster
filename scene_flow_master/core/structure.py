@@ -2,7 +2,7 @@
 
 from .forms import joined
 from .ids import RESERVED, repeated
-from .model import elements
+from .model import elements, select_groups
 from .problem import Problem
 
 # 待つもののない動作。並びの最後にだけ書ける
@@ -90,6 +90,13 @@ def check(document):
                 if id in seen:
                     yield problem("INVALID_VALUE", f"シーン {id} を、コンテナに 2 回入れています。", ("containers", index, "scenes"), value=id)
                 seen.add(id)
+        for scene, containers in data["stateContainers"].items():
+            seen = set()
+            for index, item in enumerate(containers):
+                for id in item["states"]:
+                    if id in seen:
+                        yield problem("INVALID_VALUE", f"{scene} のステート {id} を、コンテナに 2 回入れています。", ("stateContainers", scene, index, "states"), value=id)
+                    seen.add(id)
         yield from _scene_groups(data["sceneGroups"], problem)
     else:
         yield from _scene(document, problem)
@@ -207,11 +214,11 @@ def _scene(document, problem):
     yield from _tweens(data.get("tweens", {}), (), None, problem)
     if "rect" in data:
         yield from _rect(data["rect"], (), None, problem)
-    selected = set()
+    selected, groups = set(), select_groups(document)
     for _, element in found:
         yield from _rect(element["rect"], (), element, problem)
         yield from _tweens(element["tweens"], (), element, problem)
-        yield from _element(element, selected, problem)
+        yield from _element(element, selected, groups, problem)
     for index, item in enumerate(data.get("triggers", ())):
         yield from _actions(item["actions"], ("triggers", index, "actions"), None, problem)
     if states:
@@ -257,17 +264,27 @@ def _states(machine, found, problem):
                 yield problem("INVALID_VALUE", "ステートで変えられるのは位置だけです。anchorMin と anchorMax の差は、部品と同じにしてください。", (*spot, "place"), value=id)
 
 
-def _element(element, selected, problem):
+def _element(element, selected, groups, problem):
     kind = element["type"]
+    if kind == "TabView":
+        for child in element["children"]:
+            if child["type"] != "TabButton":
+                yield problem("INVALID_VALUE", f"{child['id']} は、TabButton ではないため、TabView の中に置けません。", ("children",), element, value=child["id"])
+        if element["data"] is not None:
+            if element["data"]["valueType"] != "List":
+                yield problem("INVALID_VALUE", "TabView の data の valueType は、List にしてください。", ("data", "valueType"), element, value=element["data"]["valueType"])
+            if len(element["children"]) != 1:
+                yield problem("INVALID_VALUE", "data のある TabView には、ひな形の TabButton を 1 つだけ置いてください。", ("children",), element)
     events = [item["event"] for item in element.get("interactions", ())]
     for name in sorted({name for name in events if events.count(name) > 1}):
         yield problem("INVALID_VALUE", f"{name} のきっかけが重複しています。", ("interactions",), element)
     for index, item in enumerate(element.get("interactions", ())):
         yield from _actions(item["actions"], ("interactions", index, "actions"), element, problem)
     if kind in ("TabButton", "RadioButton") and element["selected"]:
-        if (kind, element["group"]) in selected:
-            yield problem("INVALID_VALUE", f"グループ {element['group']} で、2 つ以上が選択されています。", ("selected",), element)
-        selected.add((kind, element["group"]))
+        group = groups[element["id"]]
+        if group in selected:
+            yield problem("INVALID_VALUE", f"{'タブビュー' if group[1] == 'TabView' else 'グループ'} {group[2] or '（指定なし）'} で、2 つ以上が選択されています。", ("selected",), element)
+        selected.add(group)
     if kind in ("Slider", "ProgressBar"):
         if element["min"] >= element["max"]:
             yield problem("INVALID_VALUE", "min は、max より小さくしてください。", ("min",), element)

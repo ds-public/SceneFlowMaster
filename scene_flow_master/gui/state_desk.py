@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QMenu
 
 from ..application import composing, stating
 from ..application.easel import Easel
-from ..core import states
+from ..core import state_graph, states
 from ..core.problem import Problem, Problems
 from .scene_dialogs import NameDialog, StateDialog, WordsDialog
 from .state_list import SHARED
@@ -28,7 +28,7 @@ class StateDesk:
 
     def begin_states(self):
         self.stage, self.state, self.caller, self.faint = "scene", None, None, False
-        self._made = self._whole = None
+        self._made = self._whole = self._arrows = None
 
     # ---- 示す内容
 
@@ -123,10 +123,10 @@ class StateDesk:
 
     # ---- 画面の切り替え
 
-    def show_stage(self, stage, state=None):
+    def show_stage(self, stage, state=None, caller=None):
         """画面を切り替える。部品ときっかけの選択は外す。"""
         self.tween_panel.stop()
-        self.stage, self.state, self.caller, self.start = stage, state, None, None
+        self.stage, self.state, self.caller, self.start = stage, state, caller, None
         self.mode, self.canvas.arrows = "place", False
         self.canvas.chosen, self.element_panel.state = [], "Normal"
         if self.graphing:
@@ -147,6 +147,17 @@ class StateDesk:
     def open_state(self, id):
         """ステート編集に移る。id が SHARED なら、「共通」を編集する。"""
         self.show_stage("state", id)
+
+    def arrows(self):
+        """ステートの間の線。同じ内容なら、調べ直さない。"""
+        model, document = self.project.model, self.document
+        if self._arrows is None or self._arrows[0] is not model or self._arrows[1] is not document:
+            self._arrows = model, document, state_graph.arrows(model, document)
+        return self._arrows[2]
+
+    def follow_arrow(self, arrow, ahead):
+        """線をたどり、先か元のステートの編集に移る。呼んだ先では、今のステートを遷移元とする。"""
+        self.show_stage("state", arrow.target if ahead else arrow.source, arrow.source if ahead and arrow.action == "CallState" else None)
 
     def choose_state(self, state):
         """グラフのステートを選び、見える所に示す。端子と線の選択は外す。"""
@@ -257,8 +268,8 @@ class StateDesk:
 
     # ---- ステート
 
-    def fill_state_menu(self, menu, id):
-        """ステートの一覧とグラフの、右クリックのメニュー。"""
+    def fill_state_menu(self, menu, id, more=None):
+        """ステートの一覧とグラフの、右クリックのメニュー。more は、削除の前に、ほかの項目を加える関数。"""
         def add(text, tip, action, on=True):
             entry = menu.addAction(text)
             entry.setToolTip(tip)
@@ -272,6 +283,9 @@ class StateDesk:
         add("複製…", "同じ内容の、新しいステートを作ります", lambda: self.flow.duplicate(id))
         add("最初のステートにする", "シーンに入ったときの、最初のステートにします", lambda: self.set_first_state(id), self.machine["initial"] != id)
         menu.addSeparator()
+        if more:
+            more()
+            menu.addSeparator()
         add("削除", "このステートを削除します。移る動作が残っていると、削除できません", lambda: self.delete_state(id))
 
     def add_state(self):
@@ -313,11 +327,11 @@ class StateDesk:
             if self.apply([dict(op="RenameState", scene=self.id, id=id, to=to)], f"ステート {id} の ID を変える") and same:
                 self.choose_state(to)
 
-    def duplicate_state(self, id, place=None):
+    def duplicate_state(self, id, place=None, more=None):
         names = states.names(self.document)
         dialog = NameDialog(self, "ステートを複製する", "ステート", composing.numbered(id, {name.casefold() for name in names}), names)
         if self.run(dialog):
-            self._with_state(dialog.result_id, [dict(op="DuplicateState", scene=self.id, id=id, to=dialog.result_id), *self._placed(dialog.result_id, place)], f"ステート {id} を複製する")
+            self._with_state(dialog.result_id, [dict(op="DuplicateState", scene=self.id, id=id, to=dialog.result_id), *self._placed(dialog.result_id, place), *(more(dialog.result_id) if more else ())], f"ステート {id} を複製する")
 
     def delete_state(self, id):
         self.delete_states([id])

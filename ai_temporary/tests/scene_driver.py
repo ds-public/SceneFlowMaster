@@ -83,14 +83,14 @@ class Artist(Hand):
             QApplication.sendEvent(self.canvas, kind(spot.toPoint(), Qt.DropAction.CopyAction, data, LEFT, NONE))
         QApplication.sendEvent(self.canvas, QDropEvent(spot, Qt.DropAction.CopyAction, data, LEFT, NONE))
 
-    def spot_in(self, parent):
-        """放すと、parent の子になるところ。"""
+    def spot_in(self, parent, kind="Label"):
+        """kind の部品を放すと、parent の子になるところ。"""
         canvas = self.canvas
         width, height = canvas.easel.area
         for row in range(1, 60):
             for column in range(1, 60):
                 point = column / 60 * width, row / 60 * height
-                found = composing.holder_at(canvas.easel.stage, point)
+                found = composing.holder_at(canvas.easel.stage, point, kind)
                 if (found and found.key) == parent:
                     return canvas.to_view(point)
         return None

@@ -34,7 +34,7 @@ def digest(element, model):
     elif kind == "InputGuide":
         found = element["button"] or value_name("source", element["source"]) if element["button"] or element["source"] != "Input" else model.project.data["inputs"].get(
             element["input"], {}).get("name") or element["input"]
-    elif kind == "Panel":
+    elif kind in ("Panel", "TabView"):
         found = value_name("arrange", element["arrange"]) if element["arrange"] != "None" else ""
     elif kind == "Placeholder":
         found = value_name("content", element["content"])

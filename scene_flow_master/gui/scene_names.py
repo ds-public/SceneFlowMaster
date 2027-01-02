@@ -1,11 +1,11 @@
 """シーン編集で示す、項目と値の名前と説明。"""
 
-PARTS = dict(Panel="パネル", Label="ラベル", Image="イメージ", Placeholder="ダミーイメージ", Button="ボタン", TabButton="タブボタン", CheckBox="チェックボックス",
-             RadioButton="ラジオボタン", Slider="スライダー", ProgressBar="プログレスバー", TextInput="文字の入力欄", DropDown="プルダウン", ScrollArea="スクロールビュー",
+PARTS = dict(Panel="パネル", Label="ラベル", Image="イメージ", Placeholder="ダミーイメージ", Button="ボタン", TabButton="タブボタン", TabView="タブビュー", CheckBox="チェックボックス",
+             RadioButton="ラジオボタン", Slider="スライダー", ProgressBar="プログレスバー", TextInput="インプットフィールド", DropDown="プルダウン", ScrollArea="スクロールビュー",
              ListView="リストビュー", Prefab="プレハブ", InputGuide="入力ガイド")
 PART_TIPS = dict(
     Panel="土台です。子を縦、横、格子に自動で並べられます", Label="文字です", Image="画像の素材を表示します", Placeholder="スプライトなど、ランタイムが別のものを表示する場所です",
-    Button="押すと、動作を実行します", TabButton="同じグループの中で、1 つだけが選ばれるボタンです", CheckBox="オンとオフを切り替えます",
+    Button="押すと、動作を実行します", TabButton="同じグループの中で、1 つだけが選ばれるボタンです", TabView="タブボタンを、自動で横か縦に並べる土台です。中のタブは、1 つだけが選ばれます", CheckBox="オンとオフを切り替えます",
     RadioButton="同じグループの中から、1 つを選びます", Slider="範囲の中の数値を選びます", ProgressBar="割合を表示します", TextInput="文字を入力します",
     DropDown="一覧から 1 つを選びます", ScrollArea="広い内容の一部を表示します", ListView="同じ形の項目を並べます。項目には、プレハブを使います",
     Prefab="登録したプレハブを置きます", InputGuide="操作に使うキーやボタンの図柄です。使っている機器に合わせて替わります")
@@ -36,6 +36,7 @@ FIELDS = dict(
     visibleRows=("示す行の数", "開いたときに、一度に示す選択肢の数です"), horizontal=("横に動かす", "横にスクロールできるようにします"),
     vertical=("縦に動かす", "縦にスクロールできるようにします"), contentSize=("内容の広さ", "スクロールする内容の、幅と高さです"),
     showScrollBar=("スクロールバー", "見えている範囲を示す棒を表示します"), itemPrefab=("項目のプレハブ", "項目として並べるプレハブです"),
+    indexKey=("選んだ番号の名前", "選んだ要素の番号（先頭が 0）を、この名前で、遷移先などの部品に渡します（例: shop.category）。受け取る側は、「ランタイムで表示する情報」の「使う番号」で選びます"),
     sizeMode=("大きさの変え方", "項目の数に合わせて、動かす向きの大きさを変えるかどうかです"), edge=("端での動き", "カーソルが、リストの端に達したときの動きです"),
     fitItems=("項目の幅をリストに合わせる", "リストの幅に合わせて、項目を伸び縮みさせます。縦に動かすリストで使います"),
     source=("示す操作", "図柄で示す操作の種類です"), button=("合わせるボタン", "このボタンに対応する入力を示します。ボタンが無効のときは薄くし、表示していないときは隠します"),

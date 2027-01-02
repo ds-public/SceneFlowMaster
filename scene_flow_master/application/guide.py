@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from ..core.model import SCENE_KINDS, elements
+from ..core.model import SCENE_KINDS, elements, index_keys
 from ..core.structure import action_lists, starts
 
 FOLDER = Path(__file__).resolve().parents[1] / "guide"
@@ -50,7 +50,7 @@ def _overview(model, assets):
 
 def _points(model):
     """プログラムの側で作る処理と、渡す情報の一覧。"""
-    calls, branches, events, shown, spoken = [], [], [], [], []
+    calls, branches, events, shown, spoken, users = [], [], [], [], [], {}
     overrides = [(document, None, f"{use['layout']} の {id}", actions) for document in model.scenes.values()
                  for use in document.data.get("layouts", ()) for id, actions in use["overrides"].items()]
     for document in sorted(model.scenes.values(), key=lambda item: (SCENE_KINDS.index(item.kind), item.id)):
@@ -72,13 +72,19 @@ def _points(model):
     for document in (*sorted(model.scenes.values(), key=lambda item: item.id), *sorted(model.prefabs.values(), key=lambda item: item.id)):
         for _, element in elements(document):
             if data := element["data"]:
-                shown.append((data["key"], data["valueType"], f"{document.id} / {element['id']}", data["memo"]))
+                shown.append((data["key"], data["valueType"], f"{document.id} / {element['id']}", "、".join(f"`{name}`" for name in data["indexKeys"]), data["memo"]))
+                for name in data["indexKeys"]:
+                    users.setdefault(name, []).append(f"{document.id} / {element['id']}")
+    makers = index_keys(model)
+    numbers = [(f"`{name}`", "、".join(f"{document.id} / {element['id']}" for document, element in makers.get(name, ())), "、".join(users.get(name, ())))
+               for name in sorted({*makers, *users})]
     parts = []
     for title, head, rows in (
             ("プログラムが行う処理（`RuntimeCall`）", ["名前", "場所（シーン / 部品 / きっかけ）", "完了", "内容"], calls),
             ("プログラムが選ぶ分岐（`Branch`）", ["場所（シーン / 部品 / きっかけ）", "行き先", "条件"], branches),
             ("プログラムが知らせる出来事（`RuntimeEvent`）", ["名前", "シーン", "説明"], events),
-            ("プログラムが渡す情報（`data`）", ["`key`", "型", "場所", "説明"], shown),
+            ("プログラムが渡す情報（`data`）", ["`key`", "型", "場所", "使う番号", "説明"], shown),
+            ("選んだ番号（`indexKey`）", ["名前", "番号を入れる部品", "番号で内容が決まる部品"], numbers),
             ("プログラムが決める、トーストと汎用ダイアログの文（`key`）", ["`key`", "場所（シーン / 部品 / きっかけ）", "見本の文"], spoken)):
         parts += [f"### {title}", "", _table(head, rows) if rows else "このプロジェクトにはありません。", ""]
     return "\n".join(parts).rstrip()

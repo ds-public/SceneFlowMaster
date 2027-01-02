@@ -1,9 +1,10 @@
-"""ステートグラフの左の一覧と、ステート編集のキャンバスの上の帯。"""
+"""ステートグラフの左の一覧と、ステート編集のキャンバスの上の帯、キャンバスに重ねる、前後のステートへ移るボタン。"""
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QVBoxLayout, QWidget
 
 from ..application import stating
+from ..application.drawing_flow import WAYS
 from ..core import states
 from . import theme
 from .fields import head
@@ -122,3 +123,67 @@ class StateBar(QWidget):
             for id in [*([] if known else [None]), *found]:
                 self.callers.addItem(stating.word(document, id) if id else "なし", id)
             self.callers.setCurrentIndex(max(0, self.callers.findData(calls[-1] if calls else None)))
+
+
+class StateSteps(QObject):
+    """キャンバスの左下と右下に重ねて示す、線をたどって、呼び出し元か遷移先のステートへ移るボタン。"""
+
+    # 選んだ線と、進むか
+    wanted = Signal(object, bool)
+
+    def __init__(self, canvas):
+        super().__init__(canvas)
+        self.document, self.ways = None, {False: [], True: []}
+        self.back, self.ahead = button("◀ ステートを戻る", "呼び出し元のステートの編集に移ります", lambda: self.step(False)), button("ステートを進む ▶", "遷移先のステートの編集に移ります", lambda: self.step(True))
+        for widget in (self.back, self.ahead):
+            widget.setObjectName("primary")
+            widget.setParent(canvas)
+            widget.setCursor(Qt.CursorShape.ArrowCursor)
+            # 押した後も、矢印キーなどの操作がキャンバスに届くようにする
+            widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            # 押せないときに、下の部品を選ばないようにする
+            widget.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation)
+            widget.hide()
+        canvas.corners = self.back, self.ahead
+
+    def word(self, arrow, ahead):
+        return stating.word(self.document, arrow.target if ahead else arrow.source)
+
+    def show_state(self, document, state, arrows):
+        """state が None なら、何も示さない。"""
+        for widget in (self.back, self.ahead):
+            widget.setVisible(state is not None)
+        if state is None:
+            return
+        self.document, self.ways = document, {False: [item for item in arrows if item.target == state], True: [item for item in arrows if item.source == state]}
+        for ahead, widget, none, many in ((False, self.back, "このステートへ移る遷移がありません", "呼び出し元"),
+                                          (True, self.ahead, "このステートから、ほかのステートへ進む遷移がありません。「前のステートに戻る」は含みません", "遷移先")):
+            found = self.ends(ahead)
+            widget.setEnabled(bool(found))
+            widget.setToolTip(none if not found else f"{many}の「{self.word(found[0], ahead)}」の編集に移ります" if len(found) == 1 else f"{len(found)} 個の{many}から、編集するステートを選びます")
+
+    def ends(self, ahead):
+        """行き先のステートごとに、1 本の線。後で戻れるものを先にする。"""
+        found = {}
+        for item in self.ways[ahead]:
+            id = item.target if ahead else item.source
+            if id not in found or item.action == "CallState" != found[id].action:
+                found[id] = item
+        return list(found.values())
+
+    def step(self, ahead):
+        """行き先が 1 つなら、すぐに移る。複数なら、移る理由とステートの名前を並べて選ばせる。"""
+        ends, widget = self.ends(ahead), self.ahead if ahead else self.back
+        if len(ends) == 1:
+            self.wanted.emit(ends[0], ahead)
+            return
+        menu = QMenu(widget)
+        for item in self.ways[ahead]:
+            entry = menu.addAction(f"{' › '.join(item.words)}\t{'→' if ahead else '←'} {self.word(item, ahead)}".replace("&", "&&"))
+            entry.setToolTip(f"「{self.word(item, ahead)}」の編集に移ります\n{stating.word(self.document, item.source)} → {stating.word(self.document, item.target)}（{WAYS[item.action]}）")
+            entry.triggered.connect(lambda _, item=item: self.wanted.emit(item, ahead))
+        attach(menu)
+        menu.aboutToHide.connect(menu.deleteLater)
+        # キャンバスの下の端にあるため、ボタンの上に開く
+        size = menu.sizeHint()
+        menu.popup(widget.mapToGlobal(QPoint(widget.width() - size.width() if ahead else 0, -size.height())))

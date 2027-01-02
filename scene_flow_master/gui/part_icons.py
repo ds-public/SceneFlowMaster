@@ -95,6 +95,13 @@ def _drop_down(p):
     _shape(p, (6.5, 6.5), (12.5, 6.5), (9.5, 10))
 
 
+def _tabs(p):
+    # 並んだタブと、その下の土台
+    p.drawRect(QRectF(1.5, 3.5, 13, 9))
+    _fill(p, 1.5, 3.5, 4.6, 9)
+    _line(p, 10.3, 3.5, 10.3, 12.5)
+
+
 def _scroll(p):
     p.drawRect(QRectF(1.5, 2, 13, 12))
     _fill(p, 11, 3.5, 2, 5)
@@ -123,7 +130,7 @@ def _guide(p):
     _fill(p, 6, 5, 4, 4)
 
 
-DRAW = dict(InputGuide=_guide, Panel=_panel, Label=_label, Image=_image, Placeholder=_placeholder, Button=_button, TabButton=_tab, CheckBox=_check, RadioButton=_radio, Slider=_slider,
+DRAW = dict(InputGuide=_guide, Panel=_panel, Label=_label, Image=_image, Placeholder=_placeholder, Button=_button, TabButton=_tab, TabView=_tabs, CheckBox=_check, RadioButton=_radio, Slider=_slider,
             ProgressBar=_progress, TextInput=_input, DropDown=_drop_down, ScrollArea=_scroll, ListView=_list, Prefab=_prefab)
 
 

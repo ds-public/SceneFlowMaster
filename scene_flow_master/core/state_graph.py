@@ -102,12 +102,49 @@ def nodes(model, document):
     return result
 
 
+@dataclass
+class Arrow:
+    """ステートから、ほかのステートへの 1 本の線。words は、移る理由とする（操作、分岐の行き先、ダイアログの結果の順）。"""
+
+    source: str
+    target: str
+    action: str
+    words: tuple
+
+
+def arrows(model, document):
+    """今あるステートの間の線を、ステートと端子の順に返す。自分へ移るものは除く。"""
+    shapes, found = nodes(model, document) if states.machine(document) else {}, []
+    for id, item in shapes.items():
+        words = ()
+        for port in item.ports:
+            words = *words[:port.depth], port.text
+            found += [Arrow(id, target, action, words) for action, target in port.links if target in shapes and target != id]
+    return found
+
+
+def containers(model, document, shapes):
+    """このシーンの、コンテナの (番号, 内容, 中のステート)。"""
+    return graph.boxed(model.view.data["stateContainers"].get(document.id, ()), "states", shapes)
+
+
+def corners(model, document):
+    """すべてのコンテナの、枠の左上の角。保存する形とする。"""
+    shapes = nodes(model, document)
+    return graph.box_corners(containers(model, document, shapes), shapes, places(model, document, shapes))
+
+
 def arranged(model, document, shapes=None):
-    """最初のステートからの、遷移の回数ごとに、左から右へ並べた位置。"""
+    """すべてのノードの位置。"""
+    return arrangement(model, document, shapes)[0]
+
+
+def arrangement(model, document, shapes=None):
+    """最初のステートからの、遷移の回数ごとに、左から右へ並べた位置と、空か、大きさを決めたコンテナの {番号: 位置}。"""
     shapes = shapes or nodes(model, document)
     first = states.machine(document)["initial"]
     near = {id: [target for port in item.ports for _, target in port.links if target in shapes] for id, item in shapes.items()}
-    return graph.lay({id: item.size for id, item in shapes.items()}, near, sorted(shapes, key=lambda id: id != first), first)
+    return graph.arranged_boxes(shapes, near, sorted(shapes, key=lambda id: id != first), first, containers(model, document, shapes))
 
 
 def places(model, document, shapes=None):

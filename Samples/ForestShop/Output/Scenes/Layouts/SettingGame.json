@@ -86,6 +86,7 @@
 				"valueType": "Text",
 				"sample": null,
 				"format": "{value}",
+				"indexKeys": [],
 				"memo": "選ばれているボタンの value を保存する"
 			},
 			"tweens": { "enter": [], "exit": [] },
@@ -132,6 +133,7 @@
 				"valueType": "Text",
 				"sample": null,
 				"format": "{value}",
+				"indexKeys": [],
 				"memo": "選ばれているボタンの value を保存する"
 			},
 			"tweens": { "enter": [], "exit": [] },
@@ -178,6 +180,7 @@
 				"valueType": "Text",
 				"sample": null,
 				"format": "{value}",
+				"indexKeys": [],
 				"memo": "選ばれているボタンの value を保存する"
 			},
 			"tweens": { "enter": [], "exit": [] },
@@ -251,7 +254,14 @@
 				"padding": [0, 0, 0, 0]
 			},
 			"checked": true,
-			"data": { "key": "setting.vibration", "valueType": "Boolean", "sample": true, "format": "{value}", "memo": "" },
+			"data": {
+				"key": "setting.vibration",
+				"valueType": "Boolean",
+				"sample": true,
+				"format": "{value}",
+				"indexKeys": [],
+				"memo": ""
+			},
 			"tweens": { "enter": [], "exit": [] },
 			"interactions": [],
 			"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },

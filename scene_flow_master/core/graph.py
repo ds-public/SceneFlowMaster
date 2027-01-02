@@ -186,10 +186,15 @@ def step(height):
     return math.ceil((height + GAP[1]) / GRID) * GRID
 
 
+def boxed(items, key, shapes):
+    """コンテナの (番号, 内容, 中のもの)。key は、中のものの ID を並べた項目。今はないものは除く。"""
+    for index, item in enumerate(items):
+        yield index, item, [id for id in item[key] if id in shapes]
+
+
 def containers(model, shapes):
-    """コンテナの (番号, 内容, 中のシーン)。今はないシーンは除く。"""
-    for index, item in enumerate(model.view.data["containers"]):
-        yield index, item, [id for id in item["scenes"] if id in shapes]
+    """フロー編集の、コンテナの (番号, 内容, 中のシーン)。"""
+    return boxed(model.view.data["containers"], "scenes", shapes)
 
 
 def frame(item, members, shapes, places):
@@ -216,7 +221,11 @@ def corners(model):
     """すべてのコンテナの、枠の左上の角。保存する形とする。"""
     shapes = nodes(model)
     spots = places(model, shapes)
-    return [[round(value) for value in frame(item, members, shapes, spots)[:2]] for _, item, members in containers(model, shapes)]
+    return box_corners(containers(model, shapes), shapes, spots)
+
+
+def box_corners(boxes, shapes, spots):
+    return [[round(value) for value in frame(item, members, shapes, spots)[:2]] for _, item, members in boxes]
 
 
 def arranged(model, shapes=None):
@@ -237,8 +246,14 @@ def arrangement(model, shapes=None):
     # たどり着けないものは、スクリーン、レイアウト、ダイアログの順に、後ろへ続ける
     kinds = ("Screen", "Layout", "Dialog")
     rest = sorted(shapes, key=lambda id: (id != first, kinds.index(shapes[id].document.kind), id))
+    return arranged_boxes(shapes, near, rest, first, containers(model, shapes))
+
+
+def arranged_boxes(shapes, near, rest, first, boxes):
+    """near のつながりに沿って、rest の順に並べた位置と、空か、大きさを決めたコンテナの {番号: 位置}。"""
+    near, rest = dict(near), list(rest)
     sizes, owner, inner, blank, sized = {id: item.size for id, item in shapes.items()}, {id: id for id in shapes}, {}, {}, set()
-    for index, item, members in containers(model, shapes):
+    for index, item, members in boxes:
         if not members:
             sizes[index], near[index], owner[index] = tuple(item["size"] or EMPTY), [], index
             rest.append(index)

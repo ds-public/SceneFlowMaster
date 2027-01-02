@@ -77,3 +77,25 @@ def _tree(path, element):
     yield path, element
     for index, item in enumerate(element.get("children", ())):
         yield from _tree((*path, "children", index), item)
+
+
+def select_groups(document):
+    """1 つだけを選ぶ部品の ID をキーとする、グループ。タブビューの中のタブは、そのタブビューで 1 つのグループとする。"""
+    views, found = {}, {}
+    for path, element in elements(document):
+        if element["type"] == "TabView":
+            views[path] = element["id"]
+        elif element["type"] in ("TabButton", "RadioButton"):
+            view = views.get(path[:-2])
+            found[element["id"]] = (element["type"], "TabView", view) if view else (element["type"], "group", element["group"])
+    return found
+
+
+def index_keys(model):
+    """選んだ番号の名前をキーとする、それを渡す部品の (文書, 部品) の一覧。"""
+    found = {}
+    for document in (*model.scenes.values(), *model.prefabs.values()):
+        for _, element in elements(document):
+            if key := element.get("indexKey"):
+                found.setdefault(key, []).append((document, element))
+    return found

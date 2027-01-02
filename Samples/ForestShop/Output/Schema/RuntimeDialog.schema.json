@@ -724,6 +724,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -735,6 +743,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -1020,6 +1029,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -1031,6 +1048,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -1247,6 +1265,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -1258,6 +1284,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -1479,6 +1506,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -1490,6 +1525,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -1775,6 +1811,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -1786,6 +1830,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -2078,6 +2123,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -2089,6 +2142,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -2506,7 +2560,10 @@
 					]
 				},
 				"group": {
-					"type": "string",
+					"type": [
+						"string",
+						"null"
+					],
 					"maxLength": 100,
 					"minLength": 1
 				},
@@ -2559,6 +2616,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -2570,6 +2635,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -2769,6 +2835,302 @@
 				"interactions",
 				"navigation",
 				"focusable"
+			]
+		},
+		"TabView": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true
+				},
+				"type": {
+					"type": "string",
+					"const": "TabView"
+				},
+				"name": {
+					"type": "string",
+					"maxLength": 100
+				},
+				"memo": {
+					"type": "string",
+					"maxLength": 4000
+				},
+				"visible": {
+					"type": "boolean"
+				},
+				"enabled": {
+					"type": "boolean"
+				},
+				"opacity": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				},
+				"rect": {
+					"type": "object",
+					"properties": {
+						"anchorMin": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"anchorMax": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0,
+								"maximum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"pivot": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"position": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"sizeDelta": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"rotation": {
+							"type": "number"
+						},
+						"scale": {
+							"type": "array",
+							"items": {
+								"type": "number",
+								"minimum": 0
+							},
+							"minItems": 2,
+							"maxItems": 2
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"anchorMin",
+						"anchorMax",
+						"pivot",
+						"position",
+						"sizeDelta",
+						"rotation",
+						"scale"
+					]
+				},
+				"style": {
+					"type": [
+						"string",
+						"null"
+					],
+					"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+					"x-id": true,
+					"x-ref": "style"
+				},
+				"styleOverrides": {
+					"type": "object",
+					"properties": {
+						"Normal": {
+							"$ref": "#/$defs/State"
+						},
+						"Selected": {
+							"$ref": "#/$defs/State"
+						},
+						"Focused": {
+							"$ref": "#/$defs/State"
+						},
+						"Hover": {
+							"$ref": "#/$defs/State"
+						},
+						"Pressed": {
+							"$ref": "#/$defs/State"
+						},
+						"Disabled": {
+							"$ref": "#/$defs/State"
+						}
+					},
+					"additionalProperties": false,
+					"required": []
+				},
+				"arrange": {
+					"type": "string",
+					"enum": [
+						"Horizontal",
+						"Vertical"
+					]
+				},
+				"padding": {
+					"type": "array",
+					"items": {
+						"type": "number",
+						"minimum": 0
+					},
+					"minItems": 4,
+					"maxItems": 4
+				},
+				"spacing": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"childAlign": {
+					"type": "string",
+					"enum": [
+						"TopLeft",
+						"TopCenter",
+						"TopRight",
+						"MiddleLeft",
+						"MiddleCenter",
+						"MiddleRight",
+						"BottomLeft",
+						"BottomCenter",
+						"BottomRight"
+					]
+				},
+				"indexKey": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1
+				},
+				"sampleItems": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string"
+							},
+							"state": {
+								"type": "string",
+								"enum": [
+									"Normal",
+									"Disabled"
+								]
+							}
+						},
+						"additionalProperties": false,
+						"required": [
+							"text",
+							"state"
+						]
+					}
+				},
+				"data": {
+					"type": [
+						"object",
+						"null"
+					],
+					"properties": {
+						"key": {
+							"type": "string",
+							"maxLength": 100,
+							"minLength": 1
+						},
+						"valueType": {
+							"type": "string",
+							"enum": [
+								"Text",
+								"Integer",
+								"Number",
+								"Boolean",
+								"Image",
+								"List"
+							]
+						},
+						"sample": {
+							"type": [
+								"string",
+								"number",
+								"boolean",
+								"null"
+							]
+						},
+						"format": {
+							"type": "string",
+							"maxLength": 200
+						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
+						"memo": {
+							"type": "string",
+							"maxLength": 4000
+						}
+					},
+					"additionalProperties": false,
+					"required": [
+						"key",
+						"valueType",
+						"sample",
+						"format",
+						"indexKeys",
+						"memo"
+					]
+				},
+				"tweens": {
+					"$ref": "#/$defs/Tweens"
+				},
+				"children": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/Element"
+					}
+				}
+			},
+			"additionalProperties": false,
+			"x-element": true,
+			"required": [
+				"id",
+				"type",
+				"name",
+				"memo",
+				"visible",
+				"enabled",
+				"opacity",
+				"rect",
+				"style",
+				"styleOverrides",
+				"arrange",
+				"padding",
+				"spacing",
+				"childAlign",
+				"indexKey",
+				"sampleItems",
+				"data",
+				"tweens",
+				"children"
 			]
 		},
 		"CheckBox": {
@@ -3023,6 +3385,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -3034,6 +3404,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -3494,6 +3865,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -3505,6 +3884,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -3907,6 +4287,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -3918,6 +4306,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -4306,6 +4695,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -4317,6 +4714,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -4537,6 +4935,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -4548,6 +4954,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -4953,6 +5360,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -4964,6 +5379,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -5351,6 +5767,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -5362,6 +5786,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -5589,6 +6014,14 @@
 						"Loop"
 					]
 				},
+				"indexKey": {
+					"type": [
+						"string",
+						"null"
+					],
+					"maxLength": 100,
+					"minLength": 1
+				},
 				"sampleItems": {
 					"type": "array",
 					"items": {
@@ -5660,6 +6093,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -5671,6 +6112,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -5870,6 +6312,7 @@
 				"sizeMode",
 				"fitItems",
 				"edge",
+				"indexKey",
 				"sampleItems",
 				"data",
 				"tweens",
@@ -6070,6 +6513,14 @@
 							"type": "string",
 							"maxLength": 200
 						},
+						"indexKeys": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"maxLength": 100,
+								"minLength": 1
+							}
+						},
 						"memo": {
 							"type": "string",
 							"maxLength": 4000
@@ -6081,6 +6532,7 @@
 						"valueType",
 						"sample",
 						"format",
+						"indexKeys",
 						"memo"
 					]
 				},
@@ -6301,6 +6753,9 @@
 					"$ref": "#/$defs/TabButton"
 				},
 				{
+					"$ref": "#/$defs/TabView"
+				},
+				{
 					"$ref": "#/$defs/CheckBox"
 				},
 				{
@@ -6337,6 +6792,7 @@
 				"Placeholder",
 				"Button",
 				"TabButton",
+				"TabView",
 				"CheckBox",
 				"RadioButton",
 				"Slider",

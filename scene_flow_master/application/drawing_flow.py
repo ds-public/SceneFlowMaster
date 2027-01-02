@@ -96,11 +96,7 @@ def draw(project, pictures=None):
     size = [round(max(x + w for x, _, w, _ in boxes) + MARGIN - left), round(top - min(y - h for _, y, _, h in boxes) + MARGIN)]
     corner = {id: (round(x - left), round(top - y)) for id, (x, y) in places.items()}
     sheet = _Sheet(size)
-    for item, (x, y, w, h) in frames:
-        x, y, w, h = round(x - left), round(top - y), round(w), round(h)
-        sheet.draw.rectangle((x, y, x + w, y + h), fill=GROUP_BODY, outline=GROUP, width=2)
-        sheet.draw.rectangle((x, y, x + w, y + graph.TITLE - 1), fill=GROUP)
-        sheet.words(x + 10, y + graph.TITLE / 2, item["name"] or "コンテナ", "#FFFFFF", 15, w - 20)
+    _frames(sheet, frames, left, top)
     for item in notes:
         x, y = round(float(item["position"][0]) - left), round(top - float(item["position"][1]))
         w, h = map(round, map(float, item["size"]))
@@ -118,6 +114,15 @@ def draw(project, pictures=None):
     if max(image.size) > MOST:
         image.thumbnail((MOST, MOST), Image.Resampling.BOX)
     return image
+
+
+def _frames(sheet, frames, left, top):
+    """コンテナの枠。折り畳んでいても、開いた姿で描く。"""
+    for item, (x, y, w, h) in frames:
+        x, y, w, h = round(x - left), round(top - y), round(w), round(h)
+        sheet.draw.rectangle((x, y, x + w, y + h), fill=GROUP_BODY, outline=GROUP, width=2)
+        sheet.draw.rectangle((x, y, x + w, y + graph.TITLE - 1), fill=GROUP)
+        sheet.words(x + 10, y + graph.TITLE / 2, item["name"] or "コンテナ", "#FFFFFF", 15, w - 20)
 
 
 def _lines(sheet, model, shapes, corner):
@@ -164,9 +169,11 @@ def draw_states(project, scene, pictures=None):
     model, document = project.model, queries.with_states(project, scene)
     shapes = state_graph.nodes(model, document)
     places = state_graph.places(model, document, shapes)
-    left, top = min(x for x, _ in places.values()) - MARGIN, max(y for _, y in places.values()) + MARGIN
-    sheet = _Sheet((round(max(places[id][0] + item.size[0] for id, item in shapes.items()) + MARGIN - left),
-                    round(top - min(places[id][1] - item.size[1] for id, item in shapes.items()) + MARGIN)))
+    frames = [(item, graph.frame(item, members, shapes, places)) for _, item, members in state_graph.containers(model, document, shapes)]
+    boxes = [(*places[id], *item.size) for id, item in shapes.items()] + [box for _, box in frames]
+    left, top = min(box[0] for box in boxes) - MARGIN, max(box[1] for box in boxes) + MARGIN
+    sheet = _Sheet((round(max(x + w for x, _, w, _ in boxes) + MARGIN - left), round(top - min(y - h for _, y, _, h in boxes) + MARGIN)))
+    _frames(sheet, frames, left, top)
     corner, first = {id: (round(x - left), round(top - y)) for id, (x, y) in places.items()}, states.machine(document)["initial"]
     for id, item in shapes.items():
         x, y = corner[id]

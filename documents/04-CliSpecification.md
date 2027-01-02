@@ -123,7 +123,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `do` | 内容 |
 | --- | --- |
 | `Wait` | 秒数か、`until` の `Idle`（動作と Tween がすべて終わるまで）を待つ |
-| `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` では `item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。汎用ダイアログのボタンは、`button` に番号を書く。`Hover` で両方を省くと、マウスを画面の外へ出す |
+| `Click`、`LongPress`、`Hover` | マウスで部品の中央を操作する。`touch` が `true` なら、タッチとする。`ListView` と `TabView` では、`item` に番号を書く。`element` の代わりに、`position` で画面の座標を指定できる。汎用ダイアログのボタンは、`button` に番号を書く。`Hover` で両方を省くと、マウスを画面の外へ出す |
 | `Drag` | 部品か座標から、`by` の `[X, Y]` だけドラッグする |
 | `Input` | 論理的な入力を送る。`seconds` があれば、その間、押し続ける。`device` は、`Keyboard`（既定）、`Gamepad`、`Mouse`（右ボタン。`Cancel` だけで使える）とする |
 | `Stick` | スティックを `seconds` の間、倒し続けて戻す。`left` と `right` に、`[X, Y]` を -1〜1 で書く。右と上が正 |
@@ -131,10 +131,10 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | `RuntimeEvent` | 通知を発生させる |
 | `Resize` | 仮想画面の広さを変える |
 | `Capture` | その時点の PNG を、`--output-dir` に出力する |
-| `Expect` | `state`（スクリーンのステート）、`calls`（その遷移元の記録。古い順）、`states`（ステートを持つ、表示中のシーンごとのステート）、`screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`ended`（終了したか）が一致しなければ、エラーとする |
+| `Expect` | `state`（スクリーンのステート）、`calls`（その遷移元の記録。古い順）、`states`（ステートを持つ、表示中のシーンごとのステート）、`screen`、`layouts`、`dialogs`、`commonDialog`（汎用ダイアログを表示しているか）、`toasts`（`{ "slot", "text" }` の配列）、`focus`、`bgm`、`mode`（入力モード）、`indices`（選んだ番号。`{ "key", "value" }` の配列で、書いたものだけを比べる。値がなければ `null`）、`ended`（終了したか）が一致しなければ、エラーとする |
 
 - `choose` は、そのステップから始まる動作で達する分岐の行き先を、順に指定する。ダイアログの結果の続きにある分岐は、ダイアログを開いたステップに書く。足りなければエラーとする。
-- 結果には、手順ごとに、表示中のシーン、履歴、ステート（`state`、`calls`、`states`）、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
+- 結果には、手順ごとに、表示中のシーン、履歴、ステート（`state`、`calls`、`states`）、選んだ要素の番号（`indices`。`indexKey` をキーとする）、カーソルの位置、入力モード、共通のガイドの内容（`guides`。図柄の名前 `icon` と `text` の配列）、再生中の BGM、鳴らした SE、実行した動作を示す。始めたときに鳴る BGM は、最初の手順に含める。音は鳴らさない。
 - `start` を省くと、開始スクリーンから始める。`screen` は、レイアウトなどから始めるときに、背後に表示するスクリーン、`size` は、仮想画面の最初の広さ、`gamepad` は、ゲームパッドの種類（既定は `Xbox`）とする。`state` は、始めるシーンのステート（省くと最初のもの）、`caller` は、その遷移元とする。
 - 操作の結果は、`result` に次の値で示す。受け付けられなかった操作は、エラーとしない。
 
@@ -209,7 +209,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 | ステート | `CreateState`、`SetState`、`DuplicateState`、`RenameState`、`DeleteState`、`MoveState` | `scene`、`id`、`values`、`to`、`index`、`keepShown` |
 | ステートごとの部品 | `SetStateElements` | `scene`、`state`、`elements` |
 | ステートの全体の設定 | `SetStateMachine` | `scene`、`values` |
-| ステートの遷移図 | `SetStatePosition`、`ArrangeStates` | `scene`、`id`、`position` |
+| ステートの遷移図 | `SetStatePosition`、`ArrangeStates`、`SetStateContainers` | `scene`、`id`、`position`、`containers` |
 | きっかけ | `SetInteraction`、`DeleteInteraction`、`SetTrigger`、`DeleteTrigger` | `scene`、`element`、`interaction`、`trigger` |
 | Tween | `ApplyTweenPreset` | `scene`、`id`、`preset` |
 | プレハブ | `CreatePrefab`、`SetPrefab`、`DuplicatePrefab`、`RenamePrefab`、`DeletePrefab` | `id`、`values`、`fromElement` |
@@ -233,6 +233,7 @@ sfm.bat render Title --output Title.png --layouts Footer,Help --dialogs Confirm 
 - `DeleteSceneGroup` は、グループだけを消す。中のグループとシーンは、1 つ外側に出す。シーンは消えない。
 - `ArrangeNodes` は、すべてのノードを、開始スクリーンからの遷移の回数ごとに、左から右へ並べ直し、長くなれば下の段に続ける。コンテナの中のシーンは、まとめて並べる。今の位置は失われる。
 - `SetNotes` と `SetContainers` は、すべての注釈、すべてのコンテナを、渡した配列に置き換える。シーンの ID の変更と削除は、コンテナにも反映する。最後のシーンを削除したコンテナは、空のまま残る。
+- `SetStateContainers` は、1 つのシーンの、ステートのコンテナをすべて、渡した配列に置き換える。空の配列なら、取り除く。ステートの ID の変更と削除は、`SetContainers` と同じように反映する。`ArrangeStates` は、コンテナの中のステートをまとめて並べる。
 - `render-flow` と指示書の遷移図では、折り畳んだコンテナも、開いた姿で描く。
 - `index` は 0 から数える。省略すると最後とし、`DuplicateElement` では元の部品の次とする。`MoveElement` では、元の場所から取り除いた後の番号とし、`parent` を省略すると親を変えない。シーンの直下は `null` とする。
 - `RenameScene` などの ID の変更では、参照もすべて直す。大文字と小文字だけを変える場合は、別の ID に変えて保存してから、もう一度変える。

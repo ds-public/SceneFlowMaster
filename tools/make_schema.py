@@ -120,7 +120,7 @@ FADING = [dict(property="opacity", value=0, delay=0, duration=0.15, ease="Linear
 SOFT = default(obj(dict.fromkeys(("enter", "exit"), default(array(union("property", [name for name in TWEENS if name != "Tweens"])), FADING))), {})
 DATA = obj(dict(key=KEY, valueType=enum(*VALUE_TYPES, "List"),
                 sample=default(dict(type=["string", "number", "boolean", "null"]), None),
-                format=default(text(200), "{value}"), memo=MEMO))
+                format=default(text(200), "{value}"), indexKeys=default(array(KEY), []), memo=MEMO))
 PIVOT_NAMES = [v + h for v in ("Top", "Middle", "Bottom") for h in ("Left", "Center", "Right")]
 
 
@@ -151,7 +151,10 @@ ELEMENTS = dict(
     InputGuide=(dict(source=GUIDE_SOURCE, input=default(target("input"), "Submit"), button=default(nullable(target("element")), None)), None),
     Placeholder=(dict(content=default(enum("Sprite", "Video", "Model3D", "Other"), "Sprite"), text=words()), None),
     Button=(dict(text=words(), longPress=default(SECONDS, 0.5), input=default(nullable(target("input")), None), scaleFromCenter=ON), ("Click", "LongPress")),
-    TabButton=(dict(text=words(), group=KEY, selected=OFF, layout=default(nullable(target("layout")), None), scaleFromCenter=ON), ("Selected",)),
+    TabButton=(dict(text=words(), group=default(nullable(KEY), None), selected=OFF, layout=default(nullable(target("layout")), None), scaleFromCenter=ON), ("Selected",)),
+    TabView=(dict(arrange=default(enum("Horizontal", "Vertical"), "Horizontal"), padding=default(EDGES, [0, 0, 0, 0]),
+                  spacing=default(vector(), [0, 0]), childAlign=default(enum(*PIVOT_NAMES), "TopLeft"), indexKey=default(nullable(KEY), None),
+                  sampleItems=default(array(obj(dict(text=default(text(), ""), state=default(enum("Normal", "Disabled"), "Normal")))), [])), None),
     CheckBox=(dict(text=words(), checked=OFF), VALUE_CHANGED),
     RadioButton=(dict(text=words(), group=KEY, value=KEY, selected=OFF), VALUE_CHANGED),
     Slider=(dict(min=default(number(), 0), max=default(number(), 1), step=default(number(0), 0.1), value=default(number(), 0),
@@ -167,7 +170,7 @@ ELEMENTS = dict(
                    columns=default(number(1, kind="integer"), 1), spacing=default(vector(), [0, 0]),
                    padding=default(EDGES, [0, 0, 0, 0]), showScrollBar=ON,
                    sizeMode=default(enum("Fixed", "Grow", "Shrink"), "Fixed"), fitItems=OFF,
-                   edge=default(enum("Exit", "Stop", "Loop"), "Exit"),
+                   edge=default(enum("Exit", "Stop", "Loop"), "Exit"), indexKey=default(nullable(KEY), None),
                    sampleItems=default(array(obj(dict(
                        values=default(table(dict(type=["string", "number", "boolean", "null"])), {}),
                        state=default(enum("Normal", "Selected", "Disabled"), "Normal")))), [])),
@@ -175,7 +178,7 @@ ELEMENTS = dict(
     Prefab=(dict(prefab=target("prefab"), overrides=default(table(
         dict(type=["string", "number", "boolean", "null"])), {})), ()),
 )
-CONTAINERS = ("Panel", "ScrollArea")
+CONTAINERS = ("Panel", "ScrollArea", "TabView")
 MOVE = {"oneOf": [dict(type="string", pattern=f"^(Auto|None|[A-Za-z0-9_-]{{1,64}}){END}", **{"x-ref": "move"}),
                   obj(dict(scene=target("scene"), element=ID))]}
 
@@ -398,6 +401,7 @@ OPERATIONS = dict(
     DuplicateState=dict(scene=ID) | TO, RenameState=dict(scene=ID) | TO, DeleteState=dict(scene=ID) | ONE,
     MoveState=dict(scene=ID, id=ID, index=number(0, kind="integer")),
     SetStatePosition=dict(scene=ID, id=ID, position=nullable(vector())), ArrangeStates=dict(scene=ID),
+    SetStateContainers=dict(scene=ID, containers=array(ANY)),
     ApplyTweenPreset=ELEMENT_FIELD | dict(id=ID, preset=ID),
     CreatePrefab=dict(id=ID, values=optional(ANY), fromElement=optional(obj(dict(scene=ID, element=ID)))),
     SetPrefab=VALUES, DuplicatePrefab=TO, RenamePrefab=TO, DeletePrefab=ONE,
@@ -430,7 +434,7 @@ STEPS = dict(
     RuntimeEvent=dict(name=KEY), Resize=dict(size=vector(number(1, 8192, "integer"))), Capture=dict(file=text(200, 1)),
     Expect=dict(screen=optional(nullable(ID)), layouts=optional(array(ID)), dialogs=optional(array(ID)), commonDialog=optional(BOOL),
                 toasts=optional(array(obj(dict(slot=number(0, SLOTS - 1, "integer"), text=text())))),
-                state=optional(nullable(ID)), calls=optional(array(ID)), states=optional(table(ID)),
+                state=optional(nullable(ID)), calls=optional(array(ID)), states=optional(table(ID)), indices=optional(array(obj(dict(key=KEY, value=nullable(number(0, kind="integer")))))),
                 focus=optional(nullable(text(200, 1))), bgm=optional(nullable(ID)), ended=optional(BOOL),
                 mode=optional(enum("MousePointer", "KeyboardConsole", "GamepadConsole", "GamepadPointer", "Touch"))))
 
@@ -486,12 +490,14 @@ def build():
         styles=default(table(style), {}), tweenPresets=default(table(obj(ALIGNED | dict(tweens=ref("Tweens")))), {})),
         TWEENS | dict(State=STATE))
     yield document("AssetList", dict(assets=default(table(union("kind", list(assets()))), {})), assets())
+    def containers(members):
+        return array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
+                              position=default(vector(), [0, 0]), size=default(nullable(vector(number(1))), None)) | {members: array(ID)}))
     yield document("FlowView", dict(nodes=default(table(obj(dict(position=vector()))), {}),
                                     stateNodes=default(table(table(obj(dict(position=vector())))), {}),
                                     notes=default(array(obj(dict(text=text(4000), position=vector(), size=vector(number(1))))), []),
-                                    containers=default(array(obj(dict(name=default(text(100), ""), memo=default(text(4000), ""), closed=default(BOOL, False),
-                                                                      position=default(vector(), [0, 0]), size=default(nullable(vector(number(1))), None),
-                                                                      scenes=array(ID)))), []),
+                                    containers=default(containers("scenes"), []),
+                                    stateContainers=default(table(containers("states")), {}),
                                     sceneGroups=default(array(obj(dict(id=ID, kind=enum("Screen", "Layout", "Dialog"), name=default(text(100), ""),
                                                                        memo=default(text(4000), ""), parent=default(nullable(ID), None),
                                                                        scenes=default(array(ID), [])))), []),

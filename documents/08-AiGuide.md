@@ -52,11 +52,13 @@ AI が、CLI で画面の下書きを作り、指示書を出力するまでの�
   1. 一緒に切り替わる部品を、パネルにまとめて `AddElement` で加える。
   2. `CreateState` で、すべてのステートを先に作る。最初に作ったものが、最初のステートになる。
   3. `SetStateElements` で、ずっと示すものを共通（`state` を省く）に、ほかを各ステートに指定する。指定のない部品は示さない。
-  4. 後で戻る遷移は `CallState` と `ReturnState`、戻らない遷移は `GoToState` で書く。`ReturnState` の後には、ほかの動作を書かない。
-  5. 確認のように、前の画面を背後に残すステートは、`keepCaller` を `true` にする。
+  4. 後で戻る遷移は `CallState` と `ReturnState`、戻らない遷移は `GoToState` で書く。`ReturnState` の後の動作は、戻り終わってから進む。
+  5. 確認のように、前の画面を背後に残すステートは、`keepCaller` を `true` にする。「はい」「いいえ」などの結果を尋ねる窓は、スクリーンの部品にせず、ダイアログにする。確認のステートの `Shown` で `OpenDialog` を行い、`results` に、結果ごとのステートの遷移を書く。
   6. ステートごとに `focus.initial` を指定する。キャンセルで戻るステートには、`cancelElement` か、`SetTrigger` の `state` で `Input` のきっかけを加える。
-  7. `ArrangeStates` で、遷移図を並べる。
+  7. `ArrangeStates` で、遷移図を並べる。ステートが多いときは、先に `SetStateContainers` で、関わりのあるものをまとめる。人間が並べたものと、人間が作ったコンテナは変えない。
 - 通知は `ShowToast` で書く。見た目と場所は、`SetProject` の `toast` のスロットで決め、`render-toast` で確かめる。
+- 同じ要素を並べるときは、静的か動的かを先に決める。数が少なく、要素ごとに遷移先が違うなら、`data` のない `TabView` か、`arrange` を指定した `Panel` に `Button` を置く。データから並べ、遷移先が同じなら、`ListView` か、`data` のある `TabView` を使う。
+- 動的に並べるものには `indexKey` を付け、選んだ番号で内容が決まる部品の `data.indexKeys` に、その名前を書く。説明の文だけで伝えない。
 - リストには、項目の数が変わるときの大きさ `sizeMode` と、端での動き `edge` を選ぶ。`Grow` と `Shrink` では、`pivot` を、並べ始める端（縦なら上）に合わせる。中央のままだと、項目が少ないときに中央へ寄る。
 - 解像度可変の画面で、縦のリストの幅が変わるときは、`fitItems` を `true` にし、項目のプレハブの中を、左右のアンカーで伸び縮みするように配置する。
 - `memo` に、JSON の値や PNG と食い違う見た目を書かない。形式で表せないことは、人間に相談する。

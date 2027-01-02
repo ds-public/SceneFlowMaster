@@ -37,6 +37,9 @@ class Node:
     arranged: bool = False
     scrolled: bool = False
     direct: bool = True
+    # タブビューのひな形から並べたタブの番号と、ひな形を写したもの（2 つ目から後）か
+    number: int | None = None
+    copy: bool = False
     # ステートが、見た目を変えずに操作を止めているか
     frozen: bool = False
     content: tuple | None = None
@@ -51,6 +54,16 @@ class Node:
         yield self
         for child in self.children:
             yield from child.walk()
+
+
+def listed_tabs(element):
+    """子の (部品, ひな形から並べた番号, 無効か)。ランタイムの情報から並べるタブビューでは、見本の数だけ、ひな形を並べる。"""
+    children = element["children"]
+    if element["type"] != "TabView" or element["data"] is None or not children or not element["sampleItems"]:
+        return [(item, None, False) for item in children]
+    first = children[0]
+    return [(first | dict(text=first["text"] | dict(value=item["text"]), data=None, selected=first["selected"] and number == 0), number, item["state"] == "Disabled")
+            for number, item in enumerate(element["sampleItems"])]
 
 
 def shown_values(element):
@@ -150,13 +163,17 @@ class Stage:
         """名前の部品。表示していなければ None。"""
         return next((node for node in self.walk() if node.key == key), None)
 
-    def _node(self, element, path, parent, prefix, matrix, area, box=None, whole=False, states=frozenset(), direct=True):
+    def _node(self, element, path, parent, prefix, matrix, area, box=None, whole=False, states=frozenset(), direct=True, number=None):
         """部品を展開する。表示しなければ None。
 
         box は、整列で決まった左下の位置と大きさ。whole なら、親の全体に広げる。
+        number は、ひな形から並べたタブの番号。2 つ目から後は、名前に番号を付け、動きはひな形と同じにする。
         """
-        key = prefix + element["id"]
+        key, copied = prefix + element["id"], bool(number)
         live = self.live.get(key, {})
+        if copied:
+            live = {name: live[name] for name in ("tween", "veiled") if name in live} | self.live.get(f"{key}@{number}", {})
+            key, direct = f"{key}@{number}", False
         if "values" in live:
             # プレビューで変えた値は、見本の値より優先する
             element = element | live["values"] | dict(data=None)
@@ -196,7 +213,7 @@ class Stage:
         if parent is not None and parent.content is not None:
             clips += ((parent.matrix, parent.size),)
         node = Node(key, element, size, layout.multiply(matrix, place), shape, opacity, enabled, clips,
-                    parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors,
+                    parent, path, states=frozenset(own), arranged=box is not None, scrolled=bool(clips), direct=direct, colors=colors, number=number, copy=copied,
                     frozen=element.get("gate") == "Frozen" or parent is not None and parent.frozen)
         if element["type"] == "InputGuide":
             self.guides.append(node)
@@ -216,7 +233,7 @@ class Stage:
                 node.children = [child] if child else []
         elif kind == "ListView":
             self._items(node, live, states)
-        elif kind in ("Panel", "ScrollArea"):
+        elif kind in ("Panel", "ScrollArea", "TabView"):
             matrix, area = node.matrix, node.size
             if kind == "ScrollArea":
                 node.content = tuple(map(float, element["contentSize"]))
@@ -224,18 +241,20 @@ class Stage:
             node.inner = matrix, area
             # 状態は、プレハブとリストの項目の中だけで、子孫に及ぶ
             inner = frozenset(states if not node.direct else ())
-            places = self._arranged(node) if element.get("arrange", "None") != "None" else {}
-            for index, item in enumerate(element["children"]):
-                child = self._node(item, (*node.path, "children", index), node, prefix, matrix, area, places.get(index), states=inner, direct=node.direct)
+            rows = listed_tabs(element)
+            places = self._arranged(node, [item for item, *_ in rows]) if element.get("arrange", "None") != "None" else {}
+            for index, (item, number, off) in enumerate(rows):
+                child = self._node(item, (*node.path, "children", index if number is None else 0), node, prefix, matrix, area, places.get(index),
+                                   states=inner | ({"Disabled"} if off else set()), direct=node.direct, number=number)
                 if child:
                     node.children.append(child)
 
-    def _arranged(self, node):
+    def _arranged(self, node, children):
         element = node.element
         shown = [(index, self._list_size(item, tuple(max(0.0, float(value)) for value in item["rect"]["sizeDelta"])))
-                 for index, item in enumerate(element["children"]) if item["visible"]]
+                 for index, item in enumerate(children) if item["visible"]]
         found = layout.arrange(element["arrange"], [size for _, size in shown], node.size, [float(v) for v in element["padding"]],
-                               [float(v) for v in element["spacing"]], element["columns"], element["childAlign"])
+                               [float(v) for v in element["spacing"]], element.get("columns", 1), element["childAlign"])
         return {index: (at, size) for (index, size), at in zip(shown, found)}
 
     def _scrolled(self, node, live):

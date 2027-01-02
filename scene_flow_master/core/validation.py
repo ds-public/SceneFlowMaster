@@ -3,7 +3,7 @@
 from . import guiding, states
 from .flow import MOVES, STATES, scene_transitions, screen_transitions
 from .forms import joined
-from .model import elements
+from .model import elements, index_keys
 from .problem import Problem
 from .references import published_values, references
 from .structure import fits, placed_actions, starts
@@ -38,6 +38,7 @@ def validate(model, more=()):
             warnings += _states(model, document)
     warnings += _blockers(model, flows)
     warnings += _movement(model, start, flows)
+    warnings += _indices(model)
     warnings += _provisional(model)
     hidden = [item for item in warnings if _suppressed(model, item)]
     return errors, [item for item in warnings if item not in hidden], hidden
@@ -187,6 +188,16 @@ def _guides(model):
                 yield Problem("INVALID_VALUE", "決定、取消、方向の入力は、ボタンに対応させられません。取消には、シーンのキャンセルのボタンを使ってください。", **place, path="input", value=element["input"])
             if element["type"] == "InputGuide" and element["button"] in found and found[element["button"]]["type"] not in ("Button", "Prefab"):
                 yield Problem("INVALID_VALUE", "入力ガイドアイコンには、ボタンを指定してください。", **place, path="button", value=element["button"])
+
+
+def _indices(model):
+    """渡す部品のない番号を使うもの。"""
+    known = index_keys(model)
+    for document in (*model.scenes.values(), *model.prefabs.values()):
+        for _, element in elements(document):
+            for name in (element["data"] or {}).get("indexKeys", ()):
+                if name not in known:
+                    yield Problem("INDEX_KEY_NOT_FOUND", f"選んだ番号 {name} を渡す、リストビューかタブビューがありません。", **document.place, element=element["id"], path="data.indexKeys", value=name)
 
 
 def _unguided(model):

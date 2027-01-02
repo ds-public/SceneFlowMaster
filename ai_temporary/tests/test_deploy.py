@@ -229,11 +229,11 @@ def test_guide_lists_what_the_program_does(root):
         data["elements"][0]["children"][0]["interactions"][0]["actions"][1]["cases"][0]["memo"] = "1 つ | 以上"
         data["triggers"].append(dict(id="Ready", event="RuntimeEvent", name="Loaded", actions=[dict(action="RuntimeCall", name="Prepare", memo="準備\n2 行目")]))
     edit(root, "Scenes/Screens/Title.json", change)
-    edit(root, "Scenes/Layouts/Goods.json", lambda data: data["elements"][0].update(data=dict(key="shop.goods", valueType="List", memo="品")))
+    edit(root, "Scenes/Layouts/Goods.json", lambda data: data["elements"][0].update(data=dict(key="shop.goods", valueType="List", indexKeys=["shop.category"], memo="品"), indexKey="shop.goodsIndex"))
     deploying.deploy(root, [])
     text = output(root)["README.md"].decode()
     for line in ("| Prepare | Title / - / Ready | 待つ | 準備<br>2 行目 |", "| Title / Start / Start_Click | データあり | 1 つ \\| 以上 |", "| Loaded | Title |  |",
-                 "| shop.goods | List | Goods / List | 品 |"):
+                 "| shop.goods | List | Goods / List | `shop.category` | 品 |", "| `shop.goodsIndex` | Goods / List |  |", "| `shop.category` |  | Goods / List |"):
         assert line in text
     assert "{{" not in text and all((root / "Output" / path).is_file() for path in re.findall(r"\]\((Images/[^)]+)\)", text))
 

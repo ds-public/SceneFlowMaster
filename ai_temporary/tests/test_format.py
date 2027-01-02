@@ -36,7 +36,7 @@ EXAMPLES = list(examples())
 
 
 def test_all_examples_are_found():
-    assert len(EXAMPLES) == TEXT.count("```json") == 13
+    assert len(EXAMPLES) == TEXT.count("```json") == 14
 
 
 @pytest.mark.parametrize("data", EXAMPLES, ids=lambda data: data["type"])

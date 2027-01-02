@@ -16,8 +16,9 @@ from ..core import graph, state_graph, states
 from ..core.problem import Problem, Problems
 from . import theme
 from .compositor import converted
+from .container_desk import ContainerDesk
 from .flow_inspector import button
-from .flow_view import DOT, EDGE, NODE, EdgeItem, FlowView, Link, NodeItem, port_key
+from .flow_view import DOT, EDGE, NODE, ContainerItem, EdgeItem, FlowView, Link, NodeItem, port_key
 from .tips import attach
 
 COLORS = dict(GoToState="goto", CallState="call")
@@ -71,21 +72,46 @@ class StateItem(NodeItem):
     def paint(self, painter, option, widget=None):
         super().paint(painter, option, widget)
         if self.first:
-            middle, color = graph.HEADER / 2, theme.color("text")
-            painter.setPen(QPen(color, 2))
-            painter.drawLine(QPointF(-ENTRY, middle), QPointF(-10, middle))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(color)
-            painter.drawEllipse(QPointF(-ENTRY, middle), 6, 6)
-            painter.drawPolygon([QPointF(-1, middle), QPointF(-12, middle - 6), QPointF(-12, middle + 6)])
+            draw_entry(painter, graph.HEADER / 2)
         if self.id in self.view.backs:
-            pen = QPen(theme.color("chosen"), 3)
-            pen.setDashPattern([3, 2])
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(self.frame())
-            painter.setFont(self.view.fonts[13, True])
-            painter.drawText(QRectF(0, -23, 200, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "戻る先")
+            draw_back(painter, self.frame(), self.view)
+
+
+def draw_entry(painter, middle):
+    """入口から、最初のステートの左端への矢印。"""
+    color = theme.color("text")
+    painter.setPen(QPen(color, 2))
+    painter.drawLine(QPointF(-ENTRY, middle), QPointF(-10, middle))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawEllipse(QPointF(-ENTRY, middle), 6, 6)
+    painter.drawPolygon([QPointF(-1, middle), QPointF(-12, middle - 6), QPointF(-12, middle + 6)])
+
+
+def draw_back(painter, frame, view):
+    """戻る先の強調。"""
+    pen = QPen(theme.color("chosen"), 3)
+    pen.setDashPattern([3, 2])
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRect(frame)
+    painter.setFont(view.fonts[13, True])
+    painter.drawText(QRectF(0, -23, 200, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "戻る先")
+
+
+class StateBox(ContainerItem):
+    """ステートのコンテナ。折り畳んだ箱には、中のステートの、入口の矢印と「戻る先」を示す。"""
+
+    def boundingRect(self):
+        return super().boundingRect().adjusted(-ENTRY - 10, -24, 0, 0)
+
+    def paint(self, painter, option, widget=None):
+        super().paint(painter, option, widget)
+        if self.closed:
+            if any(self.view.node_items[id].first for id in self.members):
+                draw_entry(painter, graph.TITLE / 2)
+            if self.view.backs & set(self.members):
+                draw_back(painter, self.frame(), self.view)
 
 
 class StateEdge(EdgeItem):
@@ -116,6 +142,8 @@ class StateEdge(EdgeItem):
 
 
 class StateView(FlowView):
+    box_class, member_word = StateBox, "ステート"
+
     def __init__(self):
         super().__init__()
         self.document = None
@@ -147,6 +175,7 @@ class StateView(FlowView):
             item.common = common
             item.setPos(places[id][0], -places[id][1])
         self.rows = {(id, self.key_of(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
+        self._containers(state_graph.containers(model, document, shapes), shapes, places)
         for item in self.edge_items:
             self.scene().removeItem(item)
         self.edge_items = []
@@ -177,7 +206,7 @@ class StateView(FlowView):
         return super()._node_under(point, {*without, *own})
 
     def _open_at(self, point):
-        return super()._node_under(point) is None
+        return super()._node_under(point) is None and super()._open_at(point)
 
     def drawForeground(self, painter, rect):
         if self.node_items or self.document is None:
@@ -191,8 +220,9 @@ class StateView(FlowView):
         painter.restore()
 
 
-class StateFlow(QWidget):
+class StateFlow(ContainerDesk, QWidget):
     """図と、その上の操作のボタン。"""
+    box_key = "states"
 
     def __init__(self, desk):
         super().__init__()
@@ -207,6 +237,8 @@ class StateFlow(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(6, 2, 6, 2)
         row.addWidget(button("ステートを追加", "新しいステートを、表示の中央に追加します", lambda: self.create()))
+        self.group_button = button("コンテナにまとめる", "選んだステートを 1 つの枠にまとめ、一緒に動かしたり、折り畳んだりできるようにします  Ctrl+G", self.group)
+        row.addWidget(self.group_button)
         row.addWidget(button("並べ直す", "すべてのステートを、最初のステートからの順に並べ直します。元に戻せます", self.arrange))
         self.snap = QCheckBox("グリッドに揃える", toolTip="動かしたステートを、下地のグリッドに揃えます。Alt を押している間は揃えません。フロー編集と共通の設定です")
         self.snap.toggled.connect(self.set_snap)
@@ -215,7 +247,8 @@ class StateFlow(QWidget):
         column.addLayout(row)
         column.addWidget(self.view, 1)
         view = self.view
-        for signal, action in ((view.chosen, self.told), (view.moved, self.move), (view.linked, self.connect_to), (view.dropped, self.connect_new),
+        for signal, action in ((view.chosen, self.told), (view.moved, self.move), (view.container_toggled, self.toggle_container),
+                               (view.container_resized, self.resize_container), (view.group_wanted, self.group), (view.linked, self.connect_to), (view.dropped, self.connect_new),
                                (view.delete_wanted, self.delete_chosen), (view.opened, self.open), (view.menu_wanted, self.show_menu)):
             signal.connect(action)
         self.painter = QTimer(self, interval=0)
@@ -328,6 +361,7 @@ class StateFlow(QWidget):
         if named != now and not (named and named in view.chosen_nodes):
             self._choose([named] if named else ())
         self._show_backs()
+        self.group_button.setEnabled(bool(view.chosen_nodes))
 
     def pick_state(self, state):
         """ステートを選び、端子と線の選択を外す。"""
@@ -381,27 +415,68 @@ class StateFlow(QWidget):
         spot = self.view.mapToScene(self.view.viewport().rect().center())
         return spot.x() - graph.WIDTH / 2, -spot.y() + 100
 
-    def settled(self, place):
-        place = tuple(self.view.near(value) for value in place) if self.view.snap else place
-        return stating.free_place(self.project.model, self.document, place)
+    def free_place(self, place, inside):
+        return stating.free_place(self.project.model, self.document, self.settled(place), inside)
+
+    def _inside(self, inside, more=None):
+        """作るステートの ID から、コンテナに入れる操作と、続けて行う操作を返す関数。"""
+        return lambda id: [*(() if inside is None else [self.box_moves([id], inside)]), *(more(id) if more else ())]
 
     def create(self, place=None, more=None):
-        """more は、作るステートの ID から、続けて行う操作を返す関数。作った ID を返す。"""
-        return self.desk.create_state(self.settled(place or self.middle()), more)
+        """more は、作るステートの ID から、続けて行う操作を返す関数。作った ID を返す。place がコンテナの中なら、そこに入れる。"""
+        inside = place and self.container_at(place)
+        return self.desk.create_state(self.free_place(place or self.middle(), inside), self._inside(inside, more))
 
     def duplicate(self, id):
-        item = self.view.node_items[id]
-        self.desk.duplicate_state(id, self.settled((item.x() + graph.WIDTH + graph.GAP[0], -item.y())))
+        """複製は、元と同じコンテナに入れる。"""
+        item, inside = self.view.node_items[id], self.container_of(id)
+        self.desk.duplicate_state(id, self.free_place((item.x() + graph.WIDTH + graph.GAP[0], -item.y()), inside), self._inside(inside))
 
-    def move(self, places, *_):
+    def move(self, places, change=None, shifts=None):
+        """change は、コンテナの出入り。shifts は、一緒に動いた枠。"""
         model, document = self.project.model, self.document
-        if not self.desk.apply([*stating.settle_places(model, document, places), *(stating.put_node(document, id, place) for id, place in places.items())], "ステートのノードを動かす"):
+        items = [*stating.settle_places(model, document, places), *(stating.put_node(document, id, place) for id, place in places.items())]
+        if change or shifts:
+            items.append(self.box_moves(*(change or ((), None)), shifts=shifts))
+        if not self.apply(items, "ステートのノードを動かす"):
             self.made = None
             self.refresh()
 
     def arrange(self):
         if self.desk.machine and self.desk.apply([dict(op="ArrangeStates", scene=self.document.id)], "ステートのノードを並べ直す"):
             self.view_all()
+
+    # ---- コンテナ
+
+    @property
+    def boxes(self):
+        return self.project.model.view.data["stateContainers"].get(self.document.id, [])
+
+    @property
+    def members(self):
+        return states.names(self.document)
+
+    def member_label(self, id):
+        name = states.find(self.document, id)["name"]
+        return f"{id}　{name}" if name else id
+
+    def settle_items(self):
+        return stating.settle_places(self.project.model, self.document)
+
+    def box_items(self, found):
+        return stating.set_containers(self.document, found)
+
+    def box_moves(self, ids, index=None, **more):
+        return stating.regroup(self.project.model, self.document, ids, index, **more)
+
+    def apply(self, items, label):
+        return self.desk.apply(items, label)
+
+    def run(self, dialog):
+        return self.desk.run(dialog)
+
+    def select(self, id):
+        self.desk.choose_state(id)
 
     # ---- 遷移
 
@@ -466,10 +541,12 @@ class StateFlow(QWidget):
         self.desk.apply(flowing.disconnect(self.project, self.place(port), link.spot), f"{link.scene} から {link.target} への遷移を削除する")
 
     def delete_chosen(self):
-        """Delete キー。線か、ステートを消す。"""
+        """Delete キー。線か、コンテナの枠か、ステートを消す。"""
         view = self.view
         if view.chosen_link:
             self.delete_link(view.chosen_link)
+        elif view.chosen_container is not None:
+            self.delete_container(view.chosen_container)
         elif view.chosen_nodes and not view.chosen_port:
             self.desk.delete_states([id for id in states.names(self.document) if id in view.chosen_nodes])
 
@@ -495,9 +572,13 @@ class StateFlow(QWidget):
             else:
                 add("「前のステートに戻る」を追加", "呼んだステートに戻る動作を、この端子に追加します", lambda: self.add_return(state, port))
         elif isinstance(item, StateItem):
-            desk.fill_state_menu(menu, item.id)
+            desk.fill_state_menu(menu, item.id, lambda: self.member_entries(add, item.id))
+        elif isinstance(item, ContainerItem):
+            self.container_entries(add, item)
         else:
             add("ステートを追加…", "新しいステートを、ここに追加します", lambda: self.create((spot.x(), -spot.y())))
+            self.add_container_entry(add, (spot.x(), -spot.y()))
+            menu.addSeparator()
             add("並べ直す", "すべてのステートを並べ直します", self.arrange, bool(desk.machine))
         attach(menu)
         menu.aboutToHide.connect(menu.deleteLater)

@@ -175,6 +175,7 @@
 					"sizeMode": "Shrink",
 					"fitItems": true,
 					"edge": "Exit",
+					"indexKey": null,
 					"sampleItems": [
 						{ "values": { "name": "画面の一覧を作る", "limit": "1/8" }, "state": "Normal" },
 						{ "values": { "name": "ボタンの見た目を決める", "limit": "1/12" }, "state": "Selected" },
@@ -182,7 +183,7 @@
 						{ "values": { "name": "説明書の下書き", "limit": "1/20" }, "state": "Normal" },
 						{ "values": { "name": "要件をまとめる", "limit": "12/20" }, "state": "Disabled" }
 					],
-					"data": { "key": "tasks", "valueType": "List", "sample": null, "format": "{value}", "memo": "" },
+					"data": { "key": "tasks", "valueType": "List", "sample": null, "format": "{value}", "indexKeys": [], "memo": "" },
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [
 						{

@@ -8,12 +8,22 @@ from decimal import Decimal
 import math
 
 from ..core import layout
-from ..core.model import Document, elements
+from ..core.model import Document, elements, select_groups
 from ..core.problem import Problem
 from .arranging import exact, space
 from .editing import Edit, numbered, walk
 
-HOLDERS = ("Panel", "ScrollArea")
+HOLDERS = ("Panel", "ScrollArea", "TabView")
+# タブビューを加えるときに、中に入れておくタブの数
+TABS = 3
+
+
+def holds(element, *kinds):
+    """その種類の部品を、子にできるか。タブビューは、タブボタンだけを入れられる。"""
+    if element["type"] == "TabView":
+        # ランタイムの情報から並べるときは、ひな形の 1 つだけとする
+        return all(kind == "TabButton" for kind in kinds) and (element["data"] is None or not element["children"])
+    return element["type"] in HOLDERS
 # アンカーの選択肢。(横, 縦) の順で、それぞれ (最小, 最大, 合わせるピボット)
 HALF = Decimal("0.5")
 SPOTS = dict(Low=(0, 0, 0), Middle=(HALF, HALF, HALF), High=(1, 1, 1), Stretch=(0, 1, HALF))
@@ -273,13 +283,13 @@ def veiled(node, hidden):
     return False
 
 
-def holder_at(stage, point, hidden=()):
-    """点の上にある、最も手前の、子を置ける部品。なければ None。hidden は、編集の間だけ隠した部品の ID。"""
+def holder_at(stage, point, kind, hidden=()):
+    """点の上にある、最も手前の、kind の部品を子にできる部品。なければ None。hidden は、編集の間だけ隠した部品の ID。"""
     found = None
     for node in stage.walk():
-        if node.direct and node.element["type"] in HOLDERS and node.element["visible"] and contains(node, point) and not locked(stage, node) and not veiled(node, hidden):
+        if node.direct and holds(node.element, kind) and node.element["visible"] and contains(node, point) and not locked(stage, node) and not veiled(node, hidden):
             found = node
-    return found or (stage.nodes[0] if stage.document.kind == "Prefab" and stage.nodes[0].element["type"] in HOLDERS else None)
+    return found or (stage.nodes[0] if stage.document.kind == "Prefab" and holds(stage.nodes[0].element, kind) else None)
 
 
 def contains(node, point):
@@ -309,6 +319,9 @@ def new_size(model, kind, source=None, grid=1):
     area = model.project.data["resolution"]["size"]
     if kind == "Prefab" and source in model.prefabs:
         return [exact(float(value)) for value in model.prefabs[source].data["root"]["rect"]["sizeDelta"]]
+    if kind == "TabView":
+        width, height = new_size(model, "TabButton", grid=grid)
+        return [width * TABS, height]
     edge = grid if grid > 1 else 4
     return [exact(float(max(edge, round(length * share / edge) * edge))) for length, share in zip(area, SHARES[kind])]
 
@@ -325,6 +338,15 @@ def new_element(project, document, kind, source=None, size=None, grid=1):
     element = dict(id=id, type=kind, rect=dict(sizeDelta=size))
     if kind in WORDS:
         element["text"] = dict(value=WORDS[kind])
+    if kind == "TabView":
+        taken, count = used | {id.casefold()}, 0
+        element["children"] = []
+        for index in range(TABS):
+            count += 1
+            while f"tabbutton{count}" in taken:
+                count += 1
+            element["children"].append(dict(id=f"TabButton{count}", type="TabButton", rect=dict(sizeDelta=new_size(model, "TabButton", grid=grid)),
+                                            text=dict(value=f"{WORDS['TabButton']}{index + 1}"), selected=index == 0))
     if kind in ("TabButton", "RadioButton"):
         element["group"] = "Group1"
     if kind == "RadioButton":
@@ -336,6 +358,14 @@ def new_element(project, document, kind, source=None, size=None, grid=1):
             raise Problem("INVALID_VALUE", "画像の素材がありません。" if kind == "Image" else "プレハブがありません。")
         element[dict(Image="image", ListView="itemPrefab", Prefab="prefab")[kind]] = source
     return element
+
+
+def fitted(element, parent):
+    """タブビューに加えるタブを、隣のタブの大きさとスタイルに揃える。"""
+    if parent is None or parent["type"] != "TabView" or not parent["children"]:
+        return element
+    last = parent["children"][-1]
+    return element | dict(rect=element["rect"] | dict(sizeDelta=list(last["rect"]["sizeDelta"])), style=last["style"])
 
 
 def add_element(document, element, parent=None, index=None):
@@ -501,13 +531,44 @@ def can_hold(document, ids, parent):
 
 def select_one(document, id, on):
     """同じグループで選ばれているものを外してから、選ぶ。"""
-    target = next(element for _, element in elements(document) if element["id"] == id)
-    result = []
+    result, groups = [], select_groups(document)
     if on:
         for _, element in elements(document):
-            if element["id"] != id and element["type"] == target["type"] and element["group"] == target["group"] and element["selected"]:
+            if element["id"] != id and groups.get(element["id"]) == groups[id] and element["selected"]:
                 result.append(set_element(document, element["id"], selected=False))
     return [*result, set_element(document, id, selected=on)]
+
+
+# ---- 並べるもとを替えるタブビュー
+
+
+def tabs_from_data(project, document, id, on):
+    """タブビューを、ランタイムの情報から並べるか、1 つずつ置くかを替える操作。今のタブの文は、見本と行き来させる。"""
+    view = next(element for _, element in elements(document) if element["id"] == id)
+    tabs, result = view["children"], []
+    if on:
+        if not tabs:
+            made = new_element(project, document, "TabButton") | dict(selected=True)
+            return [add_element(document, made, id), set_element(document, id, data=dict(key=id, valueType="List"), sampleItems=[dict(text=made["text"]["value"])])]
+        others = [tab["id"] for tab in tabs[1:]]
+        result = delete(document, others) if others else []
+        if any(tab["selected"] for tab in tabs[1:]):
+            result.append(set_element(document, tabs[0]["id"], selected=True))
+        items = [dict(text=tab["text"]["value"], state="Normal" if tab["enabled"] else "Disabled") for tab in tabs]
+        return [*result, set_element(document, id, data=dict(key=id, valueType="List"), sampleItems=items)]
+    result.append(set_element(document, id, data=None, sampleItems=[]))
+    items = view["sampleItems"]
+    if items:
+        result.append(set_element(document, tabs[0]["id"], text=dict(value=items[0]["text"]), enabled=items[0]["state"] == "Normal"))
+    taken, number = {name.casefold() for name in names(document)}, 0
+    for item in items[1:]:
+        number += 1
+        while f"tabbutton{number}" in taken:
+            number += 1
+        made = dict(id=f"TabButton{number}", type="TabButton", rect=dict(sizeDelta=list(tabs[0]["rect"]["sizeDelta"])), style=tabs[0]["style"],
+                    text=dict(value=item["text"]), enabled=item["state"] == "Normal")
+        result.append(add_element(document, made, id))
+    return result
 
 
 # ---- プレハブ
@@ -598,7 +659,7 @@ def rename_published(project, prefab, group, name, to):
             values = {}
             if group == "properties" and name in element.get("overrides", {}):
                 values["overrides"] = {name: None, to: element["overrides"][name]}
-            if group == "properties" and any(name in item["values"] for item in element.get("sampleItems", ())):
+            if group == "properties" and element["type"] == "ListView" and any(name in item["values"] for item in element.get("sampleItems", ())):
                 values["sampleItems"] = [item | dict(values={to if key == name else key: value for key, value in item["values"].items()}) for item in element["sampleItems"]]
             if group == "events" and element["type"] == "Prefab" and any(item["event"] == name for item in element["interactions"]):
                 saved = saved_element(project, document, element["id"])["interactions"]

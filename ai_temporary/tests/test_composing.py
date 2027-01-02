@@ -161,7 +161,7 @@ def test_every_kind_can_be_added(session):
             found = composing.placed(stage(session, where), found, None, (100, 100))
             add(session, found, where=where)
             assert found["rect"]["position"][0] == int(found["rect"]["position"][0])
-    assert len(composing.kinds(project.model, scene(session))) == 16
+    assert len(composing.kinds(project.model, scene(session))) == 17
     names = composing.names(scene(session))
     assert len({name.casefold() for name in names}) == len(names)
     with pytest.raises(Problem):

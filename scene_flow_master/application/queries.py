@@ -155,9 +155,9 @@ def rects(project, scene, size=None, state=None):
     found = []
     document = model.scenes[scene] if state is None else rendering.settled(model, model.scenes[scene], state)
     for node in Stage(model, document, area).walk():
-        if node.direct:
+        if node.direct or node.copy and node.parent.direct:
             left, bottom, right, top = layout.bounds(node.matrix, node.size)
-            found.append(dict(id=node.element["id"], type=node.element["type"], parent=node.parent and node.parent.key,
+            found.append(dict(id=node.element["id"], **({} if node.number is None else dict(item=node.number)), type=node.element["type"], parent=node.parent and node.parent.key,
                               position=[_short(left), _short(bottom)], size=[_short(right - left), _short(top - bottom)],
                               rectSize=[_short(value) for value in node.size]))
     return dict(size=list(area), elements=found)

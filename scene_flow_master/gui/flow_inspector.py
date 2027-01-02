@@ -440,9 +440,9 @@ class StartPanel(QWidget):
 
 
 class ContainerPanel(QWidget):
-    """1 つのコンテナの設定。"""
+    """1 つのコンテナの設定。desk は ContainerDesk、word は中に入れるものの種類とする。"""
 
-    def __init__(self, desk):
+    def __init__(self, desk, word="シーン"):
         super().__init__(objectName="group")
         self.desk, self.index = desk, None
         column = QVBoxLayout(self)
@@ -452,15 +452,15 @@ class ContainerPanel(QWidget):
         self.form.add("name", "名前", Line("", lambda value: self.set("name", value, "コンテナの名前を変える"), "見出しに示す名前です。日本語を使えます"))
         self.form.add("memo", "説明", Memo("", lambda value: self.set("memo", value, "コンテナの説明を変える"), "まとめた目的などのメモです。マウスを重ねると示します"))
         column.addWidget(self.form)
-        self.fold_button = button("", "中のシーンを隠して小さく示すか、元の大きさで示します", lambda: self.desk.toggle_container(self.index))
-        column.addWidget(line(self.fold_button, button("コンテナを解く", "枠だけを削除します。中のシーンは残ります", lambda: self.desk.delete_container(self.index))))
-        column.addWidget(head("中のシーン"))
-        self.list = QListWidget(toolTip="ダブルクリックすると、そのシーンを選びます")
+        self.fold_button = button("", f"中の{word}を隠して小さく示すか、元の大きさで示します", lambda: self.desk.toggle_container(self.index))
+        column.addWidget(line(self.fold_button, button("コンテナを解く", f"枠だけを削除します。中の{word}は残ります", lambda: self.desk.delete_container(self.index))))
+        column.addWidget(head(f"中の{word}"))
+        self.list = QListWidget(toolTip=f"ダブルクリックすると、その{word}を選びます")
         self.list.setFixedHeight(150)
         self.list.itemActivated.connect(lambda item: self.desk.select(item.data(ROLE)))
         self.list.currentItemChanged.connect(lambda *_: self.show_button())
         column.addWidget(self.list)
-        self.out_button = button("コンテナから出す", "選んだシーンを、このコンテナから出します。位置は変わりません", lambda: self.desk.regroup([self.list.currentItem().data(ROLE)]))
+        self.out_button = button("コンテナから出す", f"選んだ{word}を、このコンテナから出します。位置は変わりません", lambda: self.desk.regroup([self.list.currentItem().data(ROLE)]))
         column.addWidget(self.out_button)
         column.addStretch(1)
 
@@ -472,14 +472,13 @@ class ContainerPanel(QWidget):
 
     def show_container(self, index):
         self.index = index
-        model = self.desk.project.model
-        data = model.view.data["containers"][index]
+        data = self.desk.boxes[index]
         self.form.load(dict(name=data["name"], memo=data["memo"]))
         self.fold_button.setText("開く" if data["closed"] else "折り畳む")
         self.list.clear()
-        for id in data["scenes"]:
-            if id in model.scenes:
-                item = QListWidgetItem(scene_label(model.scenes[id]))
+        for id in data[self.desk.box_key]:
+            if id in self.desk.members:
+                item = QListWidgetItem(self.desk.member_label(id))
                 item.setData(ROLE, id)
                 self.list.addItem(item)
         self.show_button()

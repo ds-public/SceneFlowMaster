@@ -359,128 +359,6 @@
 					"focusable": false
 				}
 			]
-		},
-		{
-			"id": "BuyPanel",
-			"type": "Panel",
-			"rect": { "sizeDelta": [256, 104] },
-			"style": "Window",
-			"tweens": {
-				"enter": [
-					{ "property": "opacity", "value": 0, "duration": 0.12 },
-					{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
-				],
-				"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
-			},
-			"children": [
-				{
-					"id": "BuyPanelText",
-					"type": "Label",
-					"rect": { "position": [0, 20], "sizeDelta": [224, 32] },
-					"text": { "align": "Center" },
-					"data": {
-						"key": "shop.selected.buyQuestion",
-						"valueType": "Text",
-						"sample": "木の剣を 50 G で買いますか？",
-						"memo": "選んだ品の名前と値段を入れる"
-					}
-				},
-				{
-					"id": "BuyYes",
-					"type": "Button",
-					"rect": { "position": [-48, -24], "sizeDelta": [80, 24] },
-					"style": "Button",
-					"text": { "value": "はい" },
-					"interactions": [
-						{
-							"id": "BuyYes_Click",
-							"event": "Click",
-							"actions": [
-								{ "action": "RuntimeCall", "name": "BuyGoods", "memo": "選んだ品を 1 つ買い、所持金を減らして保存する" },
-								{
-									"action": "Branch",
-									"cases": [
-										{
-											"name": "装備できる品を買えた",
-											"memo": "今の「装備する人」が装備できる品を買えた",
-											"actions": [ { "action": "PlaySe", "asset": "Buy" }, { "action": "GoToState", "state": "ConfirmEquip" } ]
-										},
-										{
-											"name": "装備できない品を買えた",
-											"actions": [
-												{ "action": "PlaySe", "asset": "Buy" },
-												{ "action": "ShowToast", "text": "お買い上げ ありがとう！" },
-												{ "action": "ReturnState" }
-											]
-										},
-										{
-											"name": "持ちきれない",
-											"memo": "持ち物の数が上限に達している",
-											"actions": [ { "action": "ShowToast", "text": "これ以上は持てません" }, { "action": "ReturnState" } ]
-										}
-									]
-								}
-							]
-						}
-					]
-				},
-				{
-					"id": "BuyNo",
-					"type": "Button",
-					"rect": { "position": [48, -24], "sizeDelta": [80, 24] },
-					"style": "Button",
-					"text": { "value": "いいえ" },
-					"interactions": [ { "id": "BuyNo_Click", "event": "Click", "actions": [ { "action": "ReturnState" } ] } ]
-				}
-			]
-		},
-		{
-			"id": "EquipPanel",
-			"type": "Panel",
-			"rect": { "sizeDelta": [256, 104] },
-			"style": "Window",
-			"tweens": {
-				"enter": [
-					{ "property": "opacity", "value": 0, "duration": 0.12 },
-					{ "property": "scale", "value": [0.9, 0.9], "ease": "OutCubic" }
-				],
-				"exit": [ { "property": "opacity", "value": 0, "duration": 0.1 } ]
-			},
-			"children": [
-				{
-					"id": "EquipPanelText",
-					"type": "Label",
-					"rect": { "position": [0, 20], "sizeDelta": [224, 32] },
-					"text": { "align": "Center" },
-					"data": { "key": "shop.selected.equipQuestion", "valueType": "Text", "sample": "木の剣を 装備しますか？", "memo": "買った品の名前を入れる" }
-				},
-				{
-					"id": "EquipYes",
-					"type": "Button",
-					"rect": { "position": [-48, -24], "sizeDelta": [80, 24] },
-					"style": "Button",
-					"text": { "value": "はい" },
-					"interactions": [
-						{
-							"id": "EquipYes_Click",
-							"event": "Click",
-							"actions": [
-								{ "action": "RuntimeCall", "name": "EquipGoods", "memo": "買った品を、今の「装備する人」に装備する" },
-								{ "action": "ShowToast", "text": "装備しました" },
-								{ "action": "ReturnState" }
-							]
-						}
-					]
-				},
-				{
-					"id": "EquipNo",
-					"type": "Button",
-					"rect": { "position": [48, -24], "sizeDelta": [80, 24] },
-					"style": "Button",
-					"text": { "value": "いいえ" },
-					"interactions": [ { "id": "EquipNo_Click", "event": "Click", "actions": [ { "action": "ReturnState" } ] } ]
-				}
-			]
 		}
 	],
 	"stateMachine": {
@@ -534,18 +412,79 @@
 			{
 				"id": "ConfirmBuy",
 				"name": "購入の確認",
+				"memo": "買うかを、ダイアログ「購入確認」で尋ねる。お店の部品は操作しない",
 				"keepCaller": true,
-				"elements": { "BuyPanel": { "show": "Shown" } },
-				"focus": { "initial": "BuyYes", "remember": false },
-				"cancelElement": "BuyNo"
+				"elements": { "Bar": { "show": "Frozen" } },
+				"triggers": [
+					{
+						"id": "ConfirmBuy_Shown",
+						"event": "Shown",
+						"memo": "ダイアログで尋ね、結果に合わせて次のステートへ移る",
+						"actions": [
+							{
+								"action": "OpenDialog",
+								"dialog": "ConfirmBuy",
+								"results": {
+									"Yes": [
+										{ "action": "RuntimeCall", "name": "BuyGoods", "memo": "選んだ品を 1 つ買い、所持金を減らして保存する" },
+										{
+											"action": "Branch",
+											"cases": [
+												{
+													"name": "装備できる品を買えた",
+													"memo": "今の「装備する人」が装備できる品を買えた",
+													"actions": [ { "action": "PlaySe", "asset": "Buy" }, { "action": "GoToState", "state": "ConfirmEquip" } ]
+												},
+												{
+													"name": "装備できない品を買えた",
+													"actions": [
+														{ "action": "PlaySe", "asset": "Buy" },
+														{ "action": "ShowToast", "text": "お買い上げ ありがとう！" },
+														{ "action": "ReturnState" }
+													]
+												},
+												{
+													"name": "持ちきれない",
+													"memo": "持ち物の数が上限に達している",
+													"actions": [ { "action": "ShowToast", "text": "これ以上は持てません" }, { "action": "ReturnState" } ]
+												}
+											]
+										}
+									],
+									"No": [ { "action": "ReturnState" } ]
+								}
+							}
+						]
+					}
+				]
 			},
 			{
 				"id": "ConfirmEquip",
 				"name": "装備の確認",
+				"memo": "買った品を装備するかを、ダイアログ「装備確認」で尋ねる。お店の部品は操作しない",
 				"keepCaller": true,
-				"elements": { "EquipPanel": { "show": "Shown" } },
-				"focus": { "initial": "EquipYes", "remember": false },
-				"cancelElement": "EquipNo"
+				"elements": { "Bar": { "show": "Frozen" } },
+				"triggers": [
+					{
+						"id": "ConfirmEquip_Shown",
+						"event": "Shown",
+						"memo": "ダイアログで尋ね、結果に合わせて次のステートへ移る",
+						"actions": [
+							{
+								"action": "OpenDialog",
+								"dialog": "ConfirmEquip",
+								"results": {
+									"Yes": [
+										{ "action": "RuntimeCall", "name": "EquipGoods", "memo": "買った品を、今の「装備する人」に装備する" },
+										{ "action": "ShowToast", "text": "装備しました" },
+										{ "action": "ReturnState" }
+									],
+									"No": [ { "action": "ReturnState" } ]
+								}
+							}
+						]
+					}
+				]
 			}
 		]
 	}

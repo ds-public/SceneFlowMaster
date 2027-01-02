@@ -431,7 +431,7 @@ def test_halt_after_buying(preview):
     preview.driver.perform(dict(do="Click", element="Goods", item=0))
     preview.driver.wait(1)
     assert player.screen.state == "ConfirmBuy" and preview.box is None
-    preview.driver.perform(dict(do="Click", element="BuyYes"))
+    preview.driver.perform(dict(do="Click", element="Yes"))
     preview.driver.wait(1)
     assert "装備できる品を買えた" in preview.box.text()
     press_box(preview, "停止する")

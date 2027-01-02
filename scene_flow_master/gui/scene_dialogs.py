@@ -8,7 +8,7 @@ from ..core.problem import Problem
 from .tips import Dialog
 from .widgets import LABELS, plain
 
-PARTS = dict(Button="ボタン", TabButton="タブボタン", CheckBox="チェックボックス", RadioButton="ラジオボタン", Slider="スライダー", TextInput="文字の入力欄",
+PARTS = dict(Button="ボタン", TabButton="タブボタン", CheckBox="チェックボックス", RadioButton="ラジオボタン", Slider="スライダー", TextInput="インプットフィールド",
              DropDown="プルダウン", ListView="リストビュー")
 
 

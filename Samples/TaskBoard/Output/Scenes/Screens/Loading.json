@@ -102,7 +102,14 @@
 			"max": 1,
 			"value": 0.4,
 			"direction": "Horizontal",
-			"data": { "key": "loading.progress", "valueType": "Number", "sample": 0.4, "format": "{value}", "memo": "0〜1" },
+			"data": {
+				"key": "loading.progress",
+				"valueType": "Number",
+				"sample": 0.4,
+				"format": "{value}",
+				"indexKeys": [],
+				"memo": "0〜1"
+			},
 			"tweens": { "enter": [], "exit": [] }
 		}
 	],

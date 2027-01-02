@@ -6,6 +6,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from gui_sample import LEFT, NONE
+from scene_flow_master.application.flowing import MOVING
 from scene_flow_master.gui.action_editor import NAMES
 from scene_flow_master.gui.fields import Check, Choice, Line, Memo, Tint
 
@@ -188,7 +189,9 @@ class Hand:
         """path の並びに、動作を上から順に加える。"""
         for index, item in enumerate(actions):
             spot = (*path, index)
-            if item["action"] in MOVES and screen is None:
+            # 前に移る動作がある所では、線を引くと置き換えか分岐になるので、並びに加える
+            moved = any(before["action"] in MOVING for before in actions[:index])
+            if item["action"] in MOVES and screen is None and not moved:
                 self.wire(scene, key, path, item[MOVES[item["action"]]])
                 panel = self.press(scene, key)
             else:
@@ -201,6 +204,8 @@ class Hand:
                 self.choose(tree.menu, NAMES[item["action"]])
             editor = panel.editor
             editor.tree.setCurrentItem(editor.rows[spot])
+            if moved and item["action"] in MOVES:
+                self.fill(editor.form, target=item[MOVES[item["action"]]])
             self.detail(editor, item, spot)
             if item["action"] == "Branch":
                 # 新しい分岐には、2 つの行き先がある
@@ -249,6 +254,8 @@ class Hand:
                 self.fill(page.start_panel.form, **{name: item[name] for name in ("id", "input", "seconds", "repeat", "name", "memo") if name in item})
                 self.click(page.start_panel, "ステートの設定へ")
         self.window.tabs.setCurrentIndex(0)
+        # 部品を置いて縦に伸びたノードが、ほかに重なっていることがある
+        self.click(self.page, "並べ直す")
         for state in machine["states"]:
             for item in state.get("triggers", ()):
                 self.build(scene, item["id"], (), item["actions"])

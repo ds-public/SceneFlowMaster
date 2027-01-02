@@ -191,9 +191,10 @@ def _duplicate(edit, source, id):
 @operation
 def duplicate_scene(edit, item):
     _duplicate(edit, edit.scene(item["id"]), item["to"])
-    nodes = edit.model.view.data.get("stateNodes", {})
-    if item["id"] in nodes:
-        nodes[item["to"]] = copy.deepcopy(nodes[item["id"]])
+    for name in ("stateNodes", "stateContainers"):
+        found = edit.model.view.data.get(name, {})
+        if item["id"] in found:
+            found[item["to"]] = copy.deepcopy(found[item["id"]])
 
 
 def _rename_document(edit, table, document, to, kinds, label):
@@ -210,9 +211,10 @@ def _rename_document(edit, table, document, to, kinds, label):
 def rename_scene(edit, item):
     document = edit.scene(item["id"])
     _rename_document(edit, edit.model.scenes, document, item["to"], {"scene", document.kind.lower()}, "シーン")
-    for nodes in (edit.model.view.data.get("nodes", {}), edit.model.view.data.get("stateNodes", {})):
-        if item["id"] in nodes:
-            nodes[item["to"]] = nodes.pop(item["id"])
+    for name in ("nodes", "stateNodes", "stateContainers"):
+        found = edit.model.view.data.get(name, {})
+        if item["id"] in found:
+            found[item["to"]] = found.pop(item["id"])
     if order := edit.model.view.data.get("order"):
         order[:] = [item["to"] if id == item["id"] else id for id in order]
     for container in (*edit.model.view.data.get("containers", ()), *edit.model.view.data.get("sceneGroups", ())):
@@ -234,18 +236,26 @@ def delete_scene(edit, item):
     # 空になるコンテナは、枠のあった場所に残す
     corners = graph.corners(edit.filled()) if edit.model.view.data.get("containers") else []
     _delete_document(edit, edit.model.scenes, document, edit.places({"scene", document.kind.lower()}, document.id), "シーン")
-    for name in ("nodes", "stateNodes"):
+    for name in ("nodes", "stateNodes", "stateContainers"):
         edit.model.view.data.get(name, {}).pop(item["id"], None)
     if order := edit.model.view.data.get("order"):
         order[:] = [id for id in order if id != item["id"]]
     for group in edit.model.view.data.get("sceneGroups", ()):
         group["scenes"] = [id for id in group.get("scenes", ()) if id != item["id"]]
-    if containers := edit.model.view.data.get("containers"):
-        for container, corner in zip(containers, corners):
-            if item["id"] in container["scenes"]:
-                container["scenes"].remove(item["id"])
-                if not container["scenes"] and container.get("size") is None:
-                    container["position"] = corner
+    _leave_containers(edit.model.view.data.get("containers", ()), corners, "scenes", item["id"])
+
+
+def _leave_containers(containers, corners, key, id):
+    """消したものを、コンテナから外す。空になるものは、枠のあった場所 corners に残す。"""
+    for container, corner in zip(containers, corners):
+        if id in container[key]:
+            container[key].remove(id)
+            if not container[key] and container.get("size") is None:
+                container["position"] = corner
+
+
+def _state_containers(edit, document):
+    return edit.model.view.data.get("stateContainers", {}).get(document.id, [])
 
 
 @operation
@@ -355,8 +365,10 @@ def _put(edit, document, parent, index, element):
     else:
         path, found = edit.find(document, parent)
         edit.guard(document, path)
-        if found["type"] not in ("Panel", "ScrollArea"):
+        if found["type"] not in ("Panel", "ScrollArea", "TabView"):
             raise edit.problem("INVALID_VALUE", f"{found['type']} は、子を持てません。", document, element=parent)
+        if found["type"] == "TabView" and element["type"] != "TabButton":
+            raise edit.problem("INVALID_VALUE", "TabView の中には、TabButton だけを置けます。", document, element=parent)
         path, items = (*path, "children"), found.setdefault("children", [])
     _insert(items, index, element)
     # 同じ内容の部品があっても、入れたものの場所を返す
@@ -638,7 +650,8 @@ def set_state_machine(edit, item):
             _refuse_state(edit, document, state, True)
         edit.confirm(f"{document.id} のステートを、すべて削除します。", document, path="stateMachine")
         del document.data["stateMachine"]
-        edit.model.view.data.get("stateNodes", {}).pop(document.id, None)
+        for name in ("stateNodes", "stateContainers"):
+            edit.model.view.data.get(name, {}).pop(document.id, None)
         return
     for name in item["values"]:
         if name not in ("initial", "onReturn"):
@@ -716,6 +729,8 @@ def rename_state(edit, item):
     nodes = edit.model.view.data.get("stateNodes", {}).get(document.id, {})
     if item["id"] in nodes:
         nodes[item["to"]] = nodes.pop(item["id"])
+    for container in _state_containers(edit, document):
+        container["states"] = [item["to"] if id == item["id"] else id for id in container["states"]]
 
 
 @operation
@@ -739,8 +754,13 @@ def delete_state(edit, item):
     document = _machine_scene(edit, item)
     found = _state(edit, document, item["id"])
     _refuse_state(edit, document, found)
+    containers, corners = _state_containers(edit, document), []
+    if containers:
+        shown = edit.filled()
+        corners = state_graph.corners(shown, shown.scenes[document.id])
     document.data["stateMachine"]["states"].remove(found)
     edit.model.view.data.get("stateNodes", {}).get(document.id, {}).pop(item["id"], None)
+    _leave_containers(containers, corners, "states", item["id"])
 
 
 @operation
@@ -758,8 +778,25 @@ def set_state_position(edit, item):
 def arrange_states(edit, item):
     _machine(edit, edit.scene(item["scene"]))
     shown = edit.filled()
-    places = state_graph.arranged(shown, shown.scenes[item["scene"]])
+    places, blank = state_graph.arrangement(shown, shown.scenes[item["scene"]])
     edit.model.view.data.setdefault("stateNodes", {})[item["scene"]] = {id: dict(position=list(place)) for id, place in places.items()}
+    for index, place in blank.items():
+        edit.model.view.data["stateContainers"][item["scene"]][index]["position"] = list(place)
+
+
+@operation
+def set_state_containers(edit, item):
+    """1 つのシーンの、ステートのコンテナをすべて置き換える。"""
+    document = edit.scene(item["scene"])
+    _machine(edit, document)
+    table = edit.model.view.data.setdefault("stateContainers", {})
+    table[document.id] = copy.deepcopy(item["containers"])
+    edit.check(edit.model.view)
+    for container in item["containers"]:
+        for id in container["states"]:
+            _state(edit, document, id)
+    if not item["containers"]:
+        del table[document.id]
 
 
 # ---- スタイル、登録した Tween、素材

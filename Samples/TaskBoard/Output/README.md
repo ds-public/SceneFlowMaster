@@ -103,7 +103,7 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 - `visible` が `false` の部品は、子も含めて表示せず、操作も受け付けません。最初の状態であり、ランタイムが切り替えることがあります。
 - `enabled` が `false` の部品は、子も含めて無効です。
 
-自動の整列（`Panel` の `arrange` が `None` 以外）:
+自動の整列（`Panel` の `arrange` が `None` 以外のときと、`TabView`）:
 
 - 子の大きさは `sizeDelta`（`Grow` か `Shrink` のリストは、第 10 章で求めた大きさ）、位置は整列の結果で決め、子の `position` とアンカーは使いません。`visible` が `false` の子は詰めます。
 - `Horizontal` は左から右、`Vertical` は上から下、`Grid` は `columns` 個ごとに折り返します。間は `spacing` です。
@@ -156,17 +156,18 @@ Unity の RectTransform と同じ計算です。部品の `rect` は、`anchorMi
 | `Placeholder` | ランタイムが別のものを表示する場所。`content` は `Sprite`、`Video`、`Model3D`、`Other`。表示するものは `memo` に従う。PNG の枠と文は目印なので、実装しない | なし |
 | `Button` | ボタン。`longPress` は `LongPress` になるまでの秒数。`input` があれば、その論理的な入力でも `Click` を起こす（6.1）。`scaleFromCenter` は、状態の `scale` の中心（4.2 の表の `scale`） | `Click`、`LongPress` |
 | `TabButton` | タブ。同じ `group` で 1 つだけが選ばれる。`selected` は最初の選択。`layout` があれば、選んだときにそのレイアウトを開いてから、`Selected` の動作を実行する | `Selected` |
+| `TabView` | `TabButton` を並べる土台。`children` を、`arrange`（`Horizontal`、`Vertical`）に従って自動で整列する（第 2 章） | なし |
 | `CheckBox` | オンとオフ。`checked` | `ValueChanged` |
 | `RadioButton` | 同じ `group` から 1 つを選ぶ。`value` は選んだときの値、`selected` は最初の選択 | `ValueChanged` |
 | `Slider` | `min`〜`max` の数値。`step` ずつ動く（0 なら連続）。`value`、`direction`（`Horizontal`、`Vertical`）、`handleSize` | `ValueChanged` |
 | `ProgressBar` | 割合の表示。`min`、`max`、`value`、`direction` | なし |
-| `TextInput` | 文字の入力。`inputType` は `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 は制限なし）、`multiline`、`hint`、`value` | `ValueChanged`、`Submit` |
+| `TextInput` | インプットフィールド（文字の入力）。`inputType` は `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 は制限なし）、`multiline`、`hint`、`value` | `ValueChanged`、`Submit` |
 | `DropDown` | 一覧から 1 つを選ぶ。`options` の `id` と `text`、`selected`、`visibleRows`（一度に見せる行の数） | `ValueChanged` |
 | `ScrollArea` | 広い内容の一部を見せる。`children` は `contentSize` の広さを親として配置し、部品の範囲で切り抜く。初めは内容の左上を見せる。`horizontal`、`vertical` は動かせる向き、`showScrollBar` | なし |
 | `ListView` | 同じ形の項目を並べる。第 10 章 | `ItemFocused`、`ItemSubmit` |
 | `Prefab` | プレハブを置いたもの。`prefab` は `Prefabs/` の ID。その `root` を、置いた部品の範囲の全体に広げて表示する。`root` の `rect` は、`pivot` のほかを使わない | プレハブが `events` で公開した操作 |
 
-タブとラジオボタンの `group` の範囲は、シーンの中です。
+タブとラジオボタンの `group` の範囲は、シーンの中です。`TabView` の中のタブは、`group` を見ずに、その `TabView` の中で 1 つのグループとします。外のタブで `group` が `null` のものどうしは、1 つのグループです。
 
 **プレハブ（`Prefabs/`）**
 
@@ -644,7 +645,16 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 | `valueType` | `Text`、`Integer`、`Number`、`Boolean`、`Image`、`List` |
 | `sample` | 見本の値。`Image` では素材の ID。あれば、PNG では部品の値の代わりに表示している |
 | `format` | 表示の書式。`{value}` に値を入れる |
+| `indexKeys` | 内容を決めるのに使う、選んだ番号の名前。空でなければ、その番号に当たる内容を表示し、番号が変わるたびに更新する |
 | `memo` | 更新する時期や、条件 |
+
+**選んだ番号**（`indexKey`）: `ListView` と `TabView` の `indexKey` は、選んだ要素の番号を入れる名前です。番号は、並びの先頭を 0 とします。`null` なら入れません。
+
+- `ListView` では、項目を決めたときに、その番号を入れてから、`ItemSubmit` の動作を始めます。最初は値がありません。
+- `TabView` では、選ばれているタブの番号を、表示を始めたときと、`Selected` の動作（`layout` を開く動作も含む）を始める前に入れます。
+- 番号は、プロジェクト全体で共有し、シーンを移っても保ちます。
+
+**タブビュー**（`TabView`）: `data` が `null` なら、`children` のタブをそのまま並べます。`data` があれば、`children` の 1 つのタブをひな形として、データの数だけ並べます。`text.value` は要素ごとの文に置き換え、大きさ、見た目、`interactions`、`layout` は、どのタブでもひな形と同じです。ひな形の `selected` が `true` なら、最初は先頭のタブを選びます。`sampleItems` は見本で、`text` は文、`state` の `Disabled` は無効のタブです。
 
 **リスト**（`ListView`）: `itemPrefab` をひな形として、項目の数だけ並べます。`direction` が `Vertical` なら縦に動かし、`columns` 列ごとに折り返します。`Horizontal` なら横に動かし、`columns` 行ごとに折り返します。`spacing` は間、`padding` は内側の余白です。項目の大きさは、ひな形の `root` の `sizeDelta` です。`fitItems` が `true` で、`direction` が `Vertical` なら、項目の幅だけを `(リストの幅 - padding の左右 - (columns - 1) × spacing の横) ÷ columns`（0 未満なら 0）に替え、中の部品を、その幅を親として配置し直します。リストの幅が変わるたびに計算します。`Horizontal` では `fitItems` を使いません。どちらでも、項目の内容に合わせてリストの幅を変えることはありません。`sampleItems` は見本で、`values` のキーはひな形の `properties` の名前、`state` は `Normal`、`Selected`、`Disabled` です。`Disabled` の項目は、カーソルを合わせられますが、決められません。どの項目を `Disabled` と `Selected` にするかは `memo` に従います。
 
@@ -689,16 +699,20 @@ Bounce の B は次表の区分関数。係数 k = 121 / 16 を使う。境界�
 
 ### プログラムが渡す情報（`data`）
 
-| `key` | 型 | 場所 | 説明 |
-| --- | --- | --- | --- |
-| task.name | Text | EditTask / TaskName |  |
-| task.limit | Text | EditTask / TaskLimit | 月/日。日付でなければ、保存を無効にする |
-| task.state | Text | EditTask / TaskState |  |
-| loading.progress | Number | Loading / Progress | 0〜1 |
-| setting.sort | Text | Preference / Sort |  |
-| setting.textSize | Integer | Preference / TextSize |  |
-| setting.hideDone | Boolean | Preference / Hide |  |
-| tasks | List | TaskList / Tasks |  |
+| `key` | 型 | 場所 | 使う番号 | 説明 |
+| --- | --- | --- | --- | --- |
+| task.name | Text | EditTask / TaskName |  |  |
+| task.limit | Text | EditTask / TaskLimit |  | 月/日。日付でなければ、保存を無効にする |
+| task.state | Text | EditTask / TaskState |  |  |
+| loading.progress | Number | Loading / Progress |  | 0〜1 |
+| setting.sort | Text | Preference / Sort |  |  |
+| setting.textSize | Integer | Preference / TextSize |  |  |
+| setting.hideDone | Boolean | Preference / Hide |  |  |
+| tasks | List | TaskList / Tasks |  |  |
+
+### 選んだ番号（`indexKey`）
+
+このプロジェクトにはありません。
 
 ### プログラムが決める、トーストと汎用ダイアログの文（`key`）
 

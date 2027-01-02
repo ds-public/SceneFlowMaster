@@ -133,7 +133,14 @@
 					"options": [ { "id": "Limit", "text": "期限の順" }, { "id": "Name", "text": "名前の順" }, { "id": "Made", "text": "作った順" } ],
 					"selected": "Limit",
 					"visibleRows": 5,
-					"data": { "key": "setting.sort", "valueType": "Text", "sample": "Limit", "format": "{value}", "memo": "" },
+					"data": {
+						"key": "setting.sort",
+						"valueType": "Text",
+						"sample": "Limit",
+						"format": "{value}",
+						"indexKeys": [],
+						"memo": ""
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -198,7 +205,14 @@
 					"value": 18,
 					"direction": "Horizontal",
 					"handleSize": null,
-					"data": { "key": "setting.textSize", "valueType": "Integer", "sample": 18, "format": "{value}", "memo": "" },
+					"data": {
+						"key": "setting.textSize",
+						"valueType": "Integer",
+						"sample": 18,
+						"format": "{value}",
+						"indexKeys": [],
+						"memo": ""
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },
@@ -236,7 +250,14 @@
 						"padding": [0, 0, 0, 0]
 					},
 					"checked": false,
-					"data": { "key": "setting.hideDone", "valueType": "Boolean", "sample": false, "format": "{value}", "memo": "" },
+					"data": {
+						"key": "setting.hideDone",
+						"valueType": "Boolean",
+						"sample": false,
+						"format": "{value}",
+						"indexKeys": [],
+						"memo": ""
+					},
 					"tweens": { "enter": [], "exit": [] },
 					"interactions": [],
 					"navigation": { "up": "Auto", "down": "Auto", "left": "Auto", "right": "Auto" },

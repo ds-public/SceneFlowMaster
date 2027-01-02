@@ -25,8 +25,8 @@ class Spot:
 
 
 def holder(node):
-    """プレハブの中の部品を、シーンに置いたもの。直接置いた部品なら、それ自身。"""
-    while not node.direct:
+    """プレハブの中の部品を、シーンに置いたもの。直接置いた部品か、ひな形から並べたタブなら、それ自身。"""
+    while not (node.direct or node.copy and node.parent.direct):
         node = node.parent
     return node
 
@@ -39,7 +39,13 @@ def front(scenes, document=lambda shown: shown):
 
 def solid(node):
     """部品に当たらなくても、後ろへのポインター操作を止める、塗った土台か。"""
-    return node.element["type"] in ("Panel", "ScrollArea") and bool(node.look["image"] or not node.look["background"].startswith("#00"))
+    return node.element["type"] in ("Panel", "ScrollArea", "TabView") and bool(node.look["image"] or not node.look["background"].startswith("#00"))
+
+
+def group_of(node):
+    """タブとラジオボタンの、1 つだけを選ぶグループ。タブビューの中では、そのタブビューとする。"""
+    parent = node.parent
+    return ("TabView", parent.key) if parent is not None and parent.element["type"] == "TabView" else ("group", node.element["group"])
 
 
 def in_list(node):

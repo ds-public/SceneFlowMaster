@@ -400,7 +400,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `Placeholder` | `content`（`Sprite`）: `Sprite`、`Video`、`Model3D`、`Other` |
 | `InputGuide` | `source`（`Input`）: `Input`、`Directions`、`Pointer`、`Scroll`。`input`（`Submit`）: `source` が `Input` のときに示す論理的な入力。`button`（`null`）: 入力を合わせる `Button` か `Prefab`。あれば `source` と `input` より優先する。`tint`（`#FFFFFFFF`） |
 | `Button` | `longPress`（0.5）: `LongPress` になるまでの秒数。`input`（`null`）: 対応する論理的な入力。`Submit`、`Cancel`、方向は指定できない。`scaleFromCenter`（`true`）: 状態の `scale` を、ピボットではなく、部品の中央を中心に掛ける |
-| `TabButton` | `group`（必須）、`selected`（`false`）、`layout`（`null`）、`scaleFromCenter`（`true`） |
+| `TabButton` | `group`（`null`）、`selected`（`false`）、`layout`（`null`）、`scaleFromCenter`（`true`） |
+| `TabView` | `arrange`（`Horizontal`）: `Horizontal`、`Vertical`。`padding`（すべて 0）、`spacing`（`[0, 0]`）、`childAlign`（`TopLeft`）、`indexKey`（`null`）、`sampleItems`（`[]`）。`children` は `TabButton` だけ。`data` があれば、ひな形の 1 つだけ |
 | `CheckBox` | `checked`（`false`） |
 | `RadioButton` | `group`（必須）、`value`（必須）、`selected`（`false`） |
 | `Slider` | `min`（0）、`max`（1）、`step`（0.1）、`value`（0）、`direction`（`Horizontal`）、`handleSize` |
@@ -408,11 +409,12 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `TextInput` | `inputType`（`Text`）: `Text`、`Integer`、`Number`、`Password`。`maxLength`（0 で制限なし）、`multiline`（`false`）、`hint`、`value` |
 | `DropDown` | `options`（`[ { "id", "text" } ]`）、`selected`（`null`）、`visibleRows`（5） |
 | `ScrollArea` | `horizontal`（`false`）、`vertical`（`true`）、`contentSize`（必須）、`showScrollBar`（`true`） |
-| `ListView` | `itemPrefab`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`fitItems`（`false`）: 項目の幅をリストに合わせる。`direction` が `Vertical` のときだけ使う。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`sampleItems`（`[]`） |
+| `ListView` | `itemPrefab`（必須）、`direction`（`Vertical`）、`columns`（1）、`spacing`（`[0, 0]`）、`padding`（すべて 0）、`showScrollBar`（`true`）、`sizeMode`（`Fixed`）: `Fixed`、`Grow`、`Shrink`。`fitItems`（`false`）: 項目の幅をリストに合わせる。`direction` が `Vertical` のときだけ使う。`edge`（`Exit`）: `Exit`、`Stop`、`Loop`。`indexKey`（`null`）: 決定した項目の番号の名前。`sampleItems`（`[]`） |
 | `Prefab` | `prefab`（必須）、`overrides`（`{}`）: 公開された項目の名前をキーとする値 |
 
 - `childAlign` は、`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`MiddleCenter`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight` とする。
 - 同じグループで `selected` を `true` にできる `TabButton` と `RadioButton` は、1 つだけとする。グループの範囲は、シーンの中とする。
+- `TabView` の中の `TabButton` では、`group` を使わない。その `TabView` の中で 1 つのグループとする。外では、`group` が `null` のものどうしを、1 つのグループとする。
 
 ### 5.5 ランタイムで表示する情報
 
@@ -432,11 +434,12 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 | `valueType` | 必須 | `Text`、`Integer`、`Number`、`Boolean`、`Image`、`List` |
 | `sample` | `null` | 見本の値。`Image` では素材の ID。`List` では使わず、`sampleItems` を使う |
 | `format` | `{value}` | 表示の書式 |
+| `indexKeys` | `[]` | 内容を決めるのに使う番号の名前。`ListView` か `TabView` の `indexKey` を並べる |
 | `memo` | 空文字 | 更新する時期や、条件の説明 |
 
 `sample` があれば、`text.value`、`value`、`image` などの代わりに表示する。
 
-### 5.6 リストビュー
+### 5.6 リストビューとタブビュー
 
 ```json
 {
@@ -462,7 +465,24 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 }
 ```
 
-`values` のキーは、ひな形の部品が公開した項目の名前とする。`state` は `Normal`（既定）、`Selected`、`Disabled` とし、ひな形の根の部品と、その子孫に当てはめる。
+動的なタブビューは、次のように書く。`data` の `valueType` は `List` とする。
+
+```json
+{
+	"id": "Small",
+	"type": "TabView",
+	"rect": { "sizeDelta": [192, 20] },
+	"data": { "key": "shop.smallCategories", "valueType": "List", "indexKeys": ["shop.category"] },
+	"indexKey": "shop.smallCategory",
+	"children": [ { "id": "SmallTab", "type": "TabButton", "rect": { "sizeDelta": [60, 20] }, "selected": true } ],
+	"sampleItems": [ { "text": "剣" }, { "text": "斧" }, { "text": "弓", "state": "Disabled" } ]
+}
+```
+
+- タブビューの見本の項目は、`text`（ひな形の `text.value` の代わりに示す文）と、`state`（`Normal`、`Disabled`）を持つ。見本がなければ、ひな形だけを示す。
+- ひな形の `selected` が `true` なら、最初は先頭のタブを選ぶ。
+
+リストビューの見本の項目では、`values` のキーは、ひな形の部品が公開した項目の名前とする。`state` は `Normal`（既定）、`Selected`、`Disabled` とし、ひな形の根の部品と、その子孫に当てはめる。
 
 ## 6. きっかけと動作
 
@@ -679,7 +699,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 	"notes": [ { "text": "ここから本編", "position": [400, 200], "size": [240, 60] } ],
 	"containers": [ { "name": "序盤", "memo": "遊び始めるまで", "scenes": [ "Title", "Opening" ] } ],
 	"order": [ "Title", "Opening" ],
-	"stateNodes": { "Shop": { "TopMenu": { "position": [0, 0] } } }
+	"stateNodes": { "Shop": { "TopMenu": { "position": [0, 0] } } },
+	"stateContainers": { "Shop": [ { "name": "品を選ぶ", "states": [ "TopMenu" ] } ] }
 }
 ```
 
@@ -702,6 +723,8 @@ Screen、Layout、Dialog の範囲は、仮想画面の全体とする。
 `order` は、シーンの一覧に示す順の ID とする。順は種類ごとに数える。ここにないシーンは、その種類の最後に置き、開始スクリーン、ID の順とする。指示書には含めない。
 
 `stateNodes` は、ステートの遷移図のノードの位置とする。シーンの ID、ステートの ID の順にキーとし、値は `nodes` と同じ形とする。
+
+`stateContainers` は、ステートの遷移図のコンテナとする。シーンの ID をキーとし、値は `containers` と同じ形の配列とする。ただし、`scenes` の代わりに、`states`（必須。ステートの ID の配列。空にできる）を持つ。同じステートを、2 つのコンテナには入れられない。
 
 ## 12. 指示書の遷移の一覧
 

@@ -167,6 +167,74 @@
 			},
 			"default": []
 		},
+		"stateContainers": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+				"x-id": true
+			},
+			"additionalProperties": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"maxLength": 100,
+							"default": ""
+						},
+						"memo": {
+							"type": "string",
+							"maxLength": 4000,
+							"default": ""
+						},
+						"closed": {
+							"type": "boolean",
+							"default": false
+						},
+						"position": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": [
+								0,
+								0
+							]
+						},
+						"size": {
+							"type": [
+								"array",
+								"null"
+							],
+							"items": {
+								"type": "number",
+								"minimum": 1
+							},
+							"minItems": 2,
+							"maxItems": 2,
+							"default": null
+						},
+						"states": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+								"x-id": true
+							}
+						}
+					},
+					"required": [
+						"states"
+					],
+					"additionalProperties": false
+				}
+			},
+			"default": {}
+		},
 		"sceneGroups": {
 			"type": "array",
 			"items": {

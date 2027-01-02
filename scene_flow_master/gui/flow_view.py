@@ -381,7 +381,7 @@ class ContainerItem(QGraphicsItem):
 
     @property
     def marks(self):
-        """中のシーンの、エラーと警告の数。"""
+        """中のものの、エラーと警告の数。"""
         return tuple(sum(self.view.node_items[id].marks[side] for id in self.members) for side in (0, 1))
 
     def badge(self):
@@ -428,7 +428,7 @@ class ContainerItem(QGraphicsItem):
         self.size = box.width(), box.height()
 
     def text(self):
-        return "\n".join(filter(None, (f"コンテナ {self.data['name']}".rstrip(), self.data["memo"], f"シーン {len(self.members)} 個", "見出しのダブルクリックで、折り畳むか開きます", "" if self.closed else "辺か角のドラッグで、大きさを変えられます")))
+        return "\n".join(filter(None, (f"コンテナ {self.data['name']}".rstrip(), self.data["memo"], f"{self.view.member_word} {len(self.members)} 個", "見出しのダブルクリックで、折り畳むか開きます", "" if self.closed else "辺か角のドラッグで、大きさを変えられます")))
 
     def paint(self, painter, option, widget=None):
         view, box, color = self.view, self.frame(), theme.color("container")
@@ -455,11 +455,11 @@ class ContainerItem(QGraphicsItem):
             if self.closed:
                 painter.setPen(theme.color("text"))
                 painter.setFont(view.fonts[11, False])
-                painter.drawText(QRectF(FOLD, graph.TITLE, 120, 20), way, f"シーン {len(self.members)} 個")
+                painter.drawText(QRectF(FOLD, graph.TITLE, 120, 20), way, f"{view.member_word} {len(self.members)} 個")
             elif not self.members:
                 painter.setPen(theme.color("weak"))
                 painter.setFont(view.fonts[13, False])
-                painter.drawText(QRectF(0, graph.TITLE, box.width(), box.height() - graph.TITLE), Qt.AlignmentFlag.AlignCenter, "ここにシーンを入れます")
+                painter.drawText(QRectF(0, graph.TITLE, box.width(), box.height() - graph.TITLE), Qt.AlignmentFlag.AlignCenter, f"ここに{view.member_word}を入れます")
         if self.closed and (errors or warnings):
             badge = self.badge()
             painter.setPen(Qt.PenStyle.NoPen)
@@ -474,6 +474,8 @@ class ContainerItem(QGraphicsItem):
 
 
 class FlowView(QGraphicsView):
+    # コンテナと、その中に入れるもの
+    box_class, member_word = ContainerItem, "シーン"
     # 選んでいるものが変わった
     chosen = Signal()
     # ノードを動かした。{ID: (X, Y)} と、コンテナの出入り ((ID の並び), コンテナの番号か None)。出入りがなければ None。最後は、一緒に動いた枠の {番号: (動いた X, Y)}
@@ -549,14 +551,7 @@ class FlowView(QGraphicsView):
                 item.show_node(shape, id == first, shape.document.data["locked"])
             item.setPos(places[id][0], -places[id][1])
         self.rows = {(id, self.key_of(port)): row for id, shape in shapes.items() for row, port in enumerate(shape.ports)}
-        for item in self.container_items:
-            self.scene().removeItem(item)
-        self.container_items = [ContainerItem(self, index, data, members, graph.frame(data, members, shapes, places)) for index, data, members in graph.containers(model, shapes)]
-        self.owners = {id: item for item in self.container_items for id in item.members}
-        for item in self.container_items:
-            self.scene().addItem(item)
-        for id, item in self.node_items.items():
-            item.setVisible(not self.hidden(id))
+        self._containers(graph.containers(model, shapes), shapes, places)
         self._edges(model, shapes)
         for item in self.note_items:
             self.scene().removeItem(item)
@@ -566,6 +561,17 @@ class FlowView(QGraphicsView):
         self.keep_chosen()
         self.fit_scene()
         self.viewport().update()
+
+    def _containers(self, boxes, shapes, places):
+        """コンテナを作り直し、折り畳んだものの中のノードを隠す。"""
+        for item in self.container_items:
+            self.scene().removeItem(item)
+        self.container_items = [self.box_class(self, index, data, members, graph.frame(data, members, shapes, places)) for index, data, members in boxes]
+        self.owners = {id: item for item in self.container_items for id in item.members}
+        for item in self.container_items:
+            self.scene().addItem(item)
+        for id, item in self.node_items.items():
+            item.setVisible(not self.hidden(id))
 
     def _edges(self, model, shapes):
         for item in self.edge_items:
